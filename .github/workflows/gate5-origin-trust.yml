@@ -1,0 +1,90 @@
+name: Gate 5 origin trust diagnostic (read only)
+on:
+  push:
+    branches: [gate5/origin-trust-20261205]
+permissions:
+  contents: read
+  pages: read
+  deployments: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASELINE: 86a59616e6070c40febd1c75ca5c3bd1a78f277a
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 86a59616e6070c40febd1c75ca5c3bd1a78f277a
+          persist-credentials: false
+      - name: Read actual Pages configuration and deployment identity
+        run: |
+          set -eu
+          mkdir -p /tmp/origin-evidence
+          git rev-parse HEAD > /tmp/origin-evidence/source.txt
+          test "$(git rev-parse HEAD)" = "$BASELINE"
+          date -u +%FT%TZ >> /tmp/origin-evidence/source.txt
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{url,html_url,cname,build_type,status,https_enforced,https_certificate,source,public}' > /tmp/origin-evidence/pages.json 2>/tmp/origin-evidence/pages-error.txt; then
+            cat /tmp/origin-evidence/pages.json
+          else
+            echo "Pages configuration API unavailable; not inferred."
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&sha=$BASELINE&per_page=5" --jq '[.[]|{id,sha,environment,created_at,statuses_url}]' > /tmp/origin-evidence/deployments.json 2>/tmp/origin-evidence/deployments-error.txt; then
+            cat /tmp/origin-evidence/deployments.json
+          else
+            echo "Deployment metadata unavailable."
+          fi
+      - name: Compare public and direct origin trust with strict TLS
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess, hashlib, pathlib, datetime
+          out=pathlib.Path('/tmp/origin-evidence')
+          def run(args):
+              try:
+                  p=subprocess.run(args,input='',capture_output=True,text=True,timeout=20)
+                  return {"exit":p.returncode,"stdout":p.stdout,"stderr":p.stderr[:1000]}
+              except subprocess.TimeoutExpired:
+                  return {"exit":124,"stdout":"","stderr":"timeout"}
+          hosts=['infofaqs.com','www.infofaqs.com','eternalimit.github.io']
+          ips=['185.199.108.153','185.199.109.153','185.199.110.153','185.199.111.153']
+          receipt={"timestamp":datetime.datetime.now(datetime.timezone.utc).isoformat(),"method":"Strict TLS only. Certificate inspection is diagnostic, not trusted content. No DNS changes.","dns":{},"probes":[]}
+          expected=hashlib.sha256(pathlib.Path('index.html').read_bytes()).hexdigest()
+          for host in hosts:
+              receipt['dns'][host]={t:run(['dig','+short','+time=4','+tries=1',host,t]) for t in ['A','AAAA','CNAME','NS']}
+              for ip in [None]+ips:
+                  target=ip or host
+                  url='https://'+host+('/infoFAQs/' if host.endswith('github.io') else '/')
+                  cert=run(['openssl','s_client','-connect',target+':443','-servername',host,'-verify_hostname',host,'-verify_return_error','-brief'])
+                  peer=run(['openssl','s_client','-connect',target+':443','-servername',host,'-showcerts'])
+                  pem=peer['stdout']; meta={}
+                  start=pem.find('-----BEGIN CERTIFICATE-----'); end=pem.find('-----END CERTIFICATE-----')
+                  if start>=0 and end>=0:
+                      p=subprocess.run(['openssl','x509','-noout','-subject','-issuer','-dates','-ext','subjectAltName','-fingerprint','-sha256'],input=pem[start:end+25],capture_output=True,text=True)
+                      meta={'exit':p.returncode,'metadata':p.stdout}
+                  body=out/'temporary-body'
+                  body.unlink(missing_ok=True)
+                  cmd=['curl','--noproxy','*','--silent','--show-error','--connect-timeout','5','--max-time','12','--max-redirs','0','--output',str(body),'--write-out','%{http_code} %{redirect_url}']
+                  if ip:cmd+=['--resolve',host+':443:'+ip]
+                  http=run(cmd+[url])
+                  sha=hashlib.sha256(body.read_bytes()).hexdigest() if body.exists() and http['exit']==0 else None
+                  receipt['probes'].append({'host':host,'ip':ip,'url':url,'strict_tls':cert,'peer_certificate_untrusted_metadata':meta,'strict_http':http,'sha256':sha,'matches_homepage':sha==expected})
+                  body.unlink(missing_ok=True)
+          (out/'origin-trust.json').write_text(json.dumps(receipt,indent=2)+'\n')
+          for p in receipt['probes']:
+              print(p['host'],p['ip'] or 'public', 'tls_exit',p['strict_tls']['exit'],'http',p['strict_http']['exit'],p['strict_http']['stdout'],'source_match',p['matches_homepage'])
+          PY
+      - name: Preserve receipt and checksum manifest
+        if: always()
+        run: |
+          cd /tmp/origin-evidence
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate5-origin-trust
+          path: /tmp/origin-evidence/
+          if-no-files-found: error
+          retention-days: 30
