@@ -1,0 +1,200 @@
+name: Gate 5 external verification (no deployment)
+on:
+  push:
+    branches: [gate5/external-verification-20261205]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CANDIDATE_SHA: 4671e7d4c85bb46baba0b2ad35ceb13343c8e423
+      BASE_SHA: 50024de56279bd62d02f901fb7654371617b790f
+      EVIDENCE: /tmp/infofaqs-gate5-evidence
+    steps:
+      - name: Initialize receipt
+        run: |
+          mkdir -p "$EVIDENCE"
+          printf 'candidate=%s\nbaseline=%s\nrun=%s\nstarted=%s\n' "$CANDIDATE_SHA" "$BASE_SHA" "$GITHUB_RUN_ID" "$(date -u +%FT%TZ)" | tee "$EVIDENCE/identity.txt"
+      - name: Checkout exact candidate (not verifier branch)
+        uses: actions/checkout@v4
+        with:
+          ref: 4671e7d4c85bb46baba0b2ad35ceb13343c8e423
+          persist-credentials: false
+      - name: Verify candidate identity and permitted diff
+        run: |
+          set -euo pipefail
+          {
+            test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            git diff --name-status "$BASE_SHA" "$CANDIDATE_SHA"
+            test "$(git diff --name-only "$BASE_SHA" "$CANDIDATE_SHA")" = "$(printf 'index.html\nmarketplace.html')"
+            git diff --stat "$BASE_SHA" "$CANDIDATE_SHA"
+            sha256sum index.html marketplace.html .github/workflows/pages.yml
+          } 2>&1 | tee "$EVIDENCE/source.txt"
+      - name: Execute actual candidate unit tests
+        run: |
+          set -euo pipefail
+          node --test scripts/craft-engine.test.mjs scripts/artifact-library.test.mjs 2>&1 | tee "$EVIDENCE/unit.txt"
+      - name: Build exact Pages artifact without deployment
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+            python3 tools/echo_miner.py --list-id latest --count 1000
+            python3 - <<'PY'
+          from pathlib import Path
+          import re, textwrap
+          source = Path(".github/workflows/pages.yml").read_text()
+          block = re.search(r"(?m)^      - name: Prepare public allowlist only\n        run: \|\n((?:          [^\n]*\n)+)", source)
+          if not block:
+              raise SystemExit("Exact allowlist step not found")
+          Path("/tmp/gate5-build.sh").write_text(textwrap.dedent(block.group(1)))
+          PY
+            bash /tmp/gate5-build.sh
+            python3 scripts/gate5_artifact_preflight.py
+            find _site -type f -print0 | sort -z | xargs -0 sha256sum > "$EVIDENCE/staging-sha256.txt"
+            cat "$EVIDENCE/staging-sha256.txt"
+          } 2>&1 | tee "$EVIDENCE/build.txt"
+      - name: Authoritative DNS and TLS
+        if: always()
+        run: |
+          set -uo pipefail
+          {
+            rc=0
+            date -u +%FT%TZ
+            if ! command -v dig >/dev/null; then echo 'FAIL: dig unavailable'; exit 1; fi
+            if ! dig +time=5 +tries=2 +short infofaqs.com NS > /tmp/gate5-ns; then rc=1; fi
+            cat /tmp/gate5-ns
+            test -s /tmp/gate5-ns || rc=1
+            while IFS= read -r ns; do
+              for host in infofaqs.com www.infofaqs.com; do
+                for type in A AAAA CNAME; do
+                  echo "QUERY authoritative @$ns $host $type"
+                  if ! dig @"$ns" "$host" "$type" +norecurse +time=5 +tries=2 +comments +answer > /tmp/gate5-dns; then rc=1; fi
+                  cat /tmp/gate5-dns
+                  grep -Eq 'flags:.*[[:space:]]aa([[:space:]]|;)' /tmp/gate5-dns || rc=1
+                  grep -q 'status: NOERROR' /tmp/gate5-dns || rc=1
+                done
+              done
+            done < /tmp/gate5-ns
+            for host in infofaqs.com www.infofaqs.com; do
+              echo "TLS $host"
+              if timeout 20 openssl s_client -connect "$host:443" -servername "$host" -verify_hostname "$host" -verify_return_error -brief </dev/null; then
+                echo "TLS verified $host"
+              else rc=1; fi
+              echo "Resolved addresses:"
+              getent ahosts "$host" || rc=1
+            done
+            exit "$rc"
+          } 2>&1 | tee "$EVIDENCE/dns-tls.txt"
+      - name: Read-only HTTP endpoints and deployed baseline byte comparisons
+        if: always()
+        run: |
+          set -uo pipefail
+          {
+            rc=0
+            mkdir -p /tmp/gate5-http
+            for url in http://infofaqs.com/ http://www.infofaqs.com/ https://www.infofaqs.com/ https://infofaqs.com/; do
+              echo "REDIRECT $url"
+              result=$(curl --fail --silent --show-error --location --max-redirs 6 --connect-timeout 10 --max-time 30 --proto '=http,https' --proto-redir '=https' -o /dev/null -w '%{http_code} %{url_effective}' "$url") || rc=1
+              echo "$result"
+              test "$result" = '200 https://infofaqs.com/' || rc=1
+            done
+            for path in index.html robots.txt sitemap.xml catbot100.html 10-faqs.html marketplace.html mine/uni/index.html; do
+              file="/tmp/gate5-http/$(echo "$path" | tr / _)"
+              url="https://infofaqs.com/$path"
+              if [ "$path" = index.html ]; then url=https://infofaqs.com/; fi
+              echo "GET $url"
+              if curl --fail --silent --show-error --location --max-redirs 6 --connect-timeout 10 --max-time 30 --proto '=https' --proto-redir '=https' -o "$file" -w 'HTTP %{http_code} FINAL %{url_effective}\n' "$url"; then
+                sha256sum "$file"
+                if git show "$BASE_SHA:$path" > /tmp/gate5-baseline; then
+                  sha256sum /tmp/gate5-baseline
+                  if cmp -s "$file" /tmp/gate5-baseline; then
+                    echo "BASELINE BYTE MATCH $path"
+                  else
+                    echo "BASELINE BYTE MISMATCH $path (not proof of corruption; serving transformations or release drift require attribution)"
+                    rc=1
+                  fi
+                else rc=1; fi
+              else rc=1; fi
+            done
+            echo 'Shopify public product GET only; no cart, checkout, order or inventory changes.'
+            if curl --fail --silent --show-error --location --max-redirs 6 --connect-timeout 10 --max-time 30 --proto '=https' --proto-redir '=https' -o /tmp/gate5-product -w 'HTTP %{http_code} FINAL %{url_effective}\n' 'https://1prpez-a6.myshopify.com/products/1-1'; then
+              sha256sum /tmp/gate5-product
+              echo 'Product URL response captured; public sellability and checkout are separate checks.'
+            else rc=1; fi
+            exit "$rc"
+          } 2>&1 | tee "$EVIDENCE/http.txt"
+      - name: Isolated desktop and mobile staging browser
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            test -f _site/index.html
+            mkdir -p /tmp/gate5-browser
+            npm install --prefix /tmp/gate5-browser --no-save --ignore-scripts playwright@1.51.1
+            /tmp/gate5-browser/node_modules/.bin/playwright install chromium --with-deps
+            python3 -m http.server 8765 --bind 127.0.0.1 --directory _site >/tmp/gate5-server.log 2>&1 &
+            trap 'kill $! 2>/dev/null || true' EXIT
+            for attempt in $(seq 1 20); do
+              curl -fsS http://127.0.0.1:8765/ >/dev/null && break
+              sleep 1
+            done
+            cat >/tmp/gate5-browser/check.cjs <<'JS'
+          const { chromium } = require("playwright");
+          const assert = require("node:assert/strict");
+          (async () => {
+            const browser = await chromium.launch({headless:true});
+            const base = "http://127.0.0.1:8765";
+            let failures = 0;
+            try {
+              for (const [name,viewport] of [["desktop",{width:1440,height:900}],["mobile",{width:390,height:844}]]) {
+                const context = await browser.newContext({viewport});
+                // No live external requests, no orders, no button activation.
+                await context.route("**/*", r => r.request().url().startsWith(base+"/") ? r.continue() : r.abort());
+                const page = await context.newPage();
+                let errors = [];
+                page.on("pageerror", e => errors.push(String(e)));
+                for (const path of ["/","/catbot100.html","/10-faqs.html","/marketplace.html","/mine/uni/"]) {
+                  try {
+                    errors = [];
+                    const response = await page.goto(base+path,{waitUntil:"domcontentloaded",timeout:20000});
+                    assert.equal(response.status(),200);
+                    if(path === "/"){
+                      const text = await page.locator("body").innerText();
+                      for(const label of ["CATBOT 100","10 FAQs","Human Green Button","MINE.UNI"]) assert.ok(text.includes(label),label);
+                    }
+                    if(path === "/" || path === "/marketplace.html"){
+                      assert.equal(await page.locator('a[href="https://1prpez-a6.myshopify.com/products/1-1"]').count(),1);
+                    }
+                    assert.deepEqual(errors,[]);
+                    console.log("PASS",name,path);
+                  }catch(e){failures++; console.error("FAIL",name,path,String(e));}
+                }
+                await context.close();
+              }
+            } finally {await browser.close();}
+            if(failures)process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+            node /tmp/gate5-browser/check.cjs
+          } 2>&1 | tee "$EVIDENCE/browser.txt"
+      - name: Finish receipt (test only, not release approval)
+        if: always()
+        run: |
+          printf 'finished=%s\nscope=staging and read-only network diagnostics\nrelease_authorization=NOT_GRANTED\n' "$(date -u +%FT%TZ)" >> "$EVIDENCE/identity.txt"
+          cd "$EVIDENCE"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          cat SHA256SUMS
+      - name: Preserve all receipts even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate5-external-verification
+          path: /tmp/infofaqs-gate5-evidence/
+          if-no-files-found: error
+          retention-days: 30
