@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      CANDIDATE_SHA: 4671e7d4c85bb46baba0b2ad35ceb13343c8e423
+      CANDIDATE_SHA: 90d3f58f28cb6c53d0d6b35ff2ac79e654d466d6
       BASE_SHA: 50024de56279bd62d02f901fb7654371617b790f
       EVIDENCE: /tmp/infofaqs-gate5-evidence
     steps:
@@ -21,7 +21,7 @@ jobs:
       - name: Checkout exact candidate (not verifier branch)
         uses: actions/checkout@v4
         with:
-          ref: 4671e7d4c85bb46baba0b2ad35ceb13343c8e423
+          ref: 90d3f58f28cb6c53d0d6b35ff2ac79e654d466d6
           persist-credentials: false
       - name: Verify candidate identity and permitted diff
         run: |
