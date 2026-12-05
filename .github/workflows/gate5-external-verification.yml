@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       CANDIDATE_SHA: 4671e7d4c85bb46baba0b2ad35ceb13343c8e423
