@@ -1,0 +1,23 @@
+# REQUALIFICATION-001 — management accountability register
+Date: 2026-12-12 Pacific. Owner: Richard Stein. Direction: preserve assets, requalify products, hold management accountable.
+Scope: InfoFAQs authorized staging inspection/test and preservation. No additional release authority.
+Baselines: main 86a59616e6070c40febd1c75ca5c3bd1a78f277a; staging 34fbee04ebba4e26004a7970a30181ff3d2139e5. Prior repair and receipts retained, no product source change in this action. Original 31-file deployment archive SHA-256 c642743d09081985dbfba8e582f8ea29c22eaf7985730b797c73eea42ee41e42; archive CRC and 31 member hashes checked. Prior evidence ZIPs copied unchanged (scope audit 32f298abe95c0cbef52ac4f0e24a706ba8842707942c2f99a8181181533ccaf1; repair 6ec7a0dca598583a296ad35005091e090511626e9ce3847da836b0c364a05978).
+
+## Actual requalification results — bounded criteria
+- CATBOT downloadable manifest: production FAIL, two captured Blob payloads (empty and crafted) both invalid JSON; in-memory Verify manifest callback misleadingly returned PASS twice. Corrected staging two payloads parse and verify, PASS within callback test scope. Exact production and staging Git blobs checked. Actual callback bodies and archived real engine/library executed with mocked DOM/download host. No live browser or delivery claim. Separate Python parser independently confirmed all four expected outcomes and canonical hashes, including recovery on copies of invalid exports.
+- MINE.UNI course download: PASS on tested exact callback, one synthetic fixture with all eight lessons, literal backslash-n and actual newline, accented text, notes and pricing preserved; independent Python readback PASS. Real browser and storage restart not tested.
+- Archived static files: 31/31 hashed, three JSON documents parse, sitemap XML parses, all 11 sitemap targets exist within archive, robots mirror byte-identical. No claim of live retrieval or full functionality.
+- CATBOT mining receipt and checkpoint verifier, other site functionality: OPEN; static boundary scan only, no full transaction qualification.
+- Commerce: HOLD; no new payment, inventory or checkout verification or mutations.
+- EMPLOYEE/Manager runtime persistence, commercial qualification: OPEN; no separate autonomous runtime demonstrated.
+- Other products (Sudoku, OFF META, MASTER.ORIGIN): no fresh product certification in this work order; preserve original evidence, separate scope and unchanged gates.
+- Deep Research completion not independently authenticated in this work order; no claim based on its status.
+
+## Management control
+Owner retains final release authority. Manager is accountable for each work order's original acceptance criteria, actual execution, delivered bytes, independent readback, failed evidence, and exact unresolved restrictions. No certification from component tests, in-memory success, scheduled jobs or role statements. Add round-trip checks without removing prior tests; test negative and positive cases, real consumer/import path, raw delivered bytes and source/recipient receipt as appropriate. No advancement until original criteria met. Existing production and Edition 0 HOLD, GOKAKU, CATBOT 100, ten FAQs and Human Green Button retained. No production release or permission changes.
+
+## Execution receipts
+Node 22.16.0 callback harness exit 0 (expected original defect reproduced, corrected cases passed, course fixture passed); raw stdout SHA-256 d7a326daefdb4b94beab74b4a4141573132b06891c6fd1d7b53f14a9fb4bd098. Python independent verification exit 0; stdout SHA-256 1722057a2f13c565cb76fcfa31caee65e1b5dc08e3acf6ca917eeec920f64ae7. Production inventory SHA-256 73949b0a136e074b85b413dbd067bacab5fb59eb528563235f75078b676c90a3. Private evidence package INFOFAQS-Requalification-001.zip SHA-256 42577b31d7b926a02f4a249684094e3f9dcd0767862d275e19ad88545054d4b8; 33 member hashes checked on ZIP readback plus manifest. Includes unchanged prior archives, prior failed browser receipt, exact execution scripts, generated test fixture bytes, logs and exit codes. No customer data or private evidence archive uploaded to repository.
+
+## Next work and limitations
+Decision: prioritize known serialization/delivery failure, then the second archived download path and static archive inventory. Prior real browser navigation was blocked by administrator policy; this action used an explicit mocked host without bypassing that policy. Actual live serving, browser download, customer impact and autonomous restart remain unverified; do not mistake independent test logic for third-party certification. Next: authorized real browser round-trip, actual receipt verification, other product-specific gates. EMP-001.0 OPEN; overall release HOLD. 1=1 — Evidence determines the outcome.
