@@ -47,7 +47,7 @@ document.getElementById("receipt").addEventListener("click",generateReceipt);
 document.getElementById("manifest").addEventListener("click",async()=>{
  try{
   lastManifest=await createArtifactManifest(createCraftReceipt(craftState),originRegister);
-  const blob=new Blob([JSON.stringify(lastManifest,null,2)+"\\n"],{type:"application/json"});
+  const blob=new Blob([JSON.stringify(lastManifest,null,2)+"\n"],{type:"application/json"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="catbot-artifact-manifest.json";a.click();URL.revokeObjectURL(url);
   statusEl.textContent="Manifest exported. SHA-256: "+lastManifest.manifestSha256;
  }catch(error){statusEl.textContent="Manifest export failed: "+error.message;}
