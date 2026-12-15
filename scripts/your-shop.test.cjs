@@ -32,9 +32,9 @@ test('Home is persistent in header and every game dialogue',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../games/your-shop/index.html'),'utf8');
   const source=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8');
   assert.match(html,/<header[^>]*>[\s\S]*?<a class="home-link" href="\/" aria-label="Return to InfoFAQs home">Home<\/a>[\s\S]*?<\/header>/);
-  assert.match(html,/\.topbar\{position:sticky;top:0;z-index:6\}/);
+  assert.match(html,/\.app-header\{position:sticky;top:0;z-index:6/);
   assert.match(html,/\.modal-nav\{position:sticky;/);
-  assert.match(html,/<script src="game\.js\?v=market-20261215-1"><\/script>/);
+  assert.match(html,/<script src="game\.js\?v=play-20261215-1"><\/script>/);
   const root={innerHTML:''};
   const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
   vm.createContext(box);
@@ -83,7 +83,7 @@ test('heavy purchases increase subsequent market pressure',()=>{
  assert.ok(G.market(b,0).lowPrice>G.market(a,0).lowPrice);
 });
 test('legacy campaign migrates inventory at prior book cost without changing funds or week',()=>{
- const s=G.create('loan','lee',21);s.stock=[14,10,6,1];s.week=7;delete s.stockValue;delete s.marketVersion;
+ const s=G.create('loan','lee',21);delete s.competitionVersion;delete s.rivals;s.stock=[14,10,6,1];s.week=7;delete s.stockValue;delete s.marketVersion;
  const t=G.hydrate(s);assert.deepEqual(t.stock,s.stock);assert.equal(t.week,7);
  assert.equal(t.cash,s.cash);assert.equal(t.debt,s.debt);
  assert.deepEqual(t.stockValue,s.stock.map((q,i)=>Math.round(q*G.PRODUCTS[i].cost*100)/100));
@@ -111,7 +111,81 @@ test('wholesale market screen exposes rivals, supplier lots, and acquisition quo
  const root={innerHTML:''},box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
  vm.createContext(box);vm.runInContext(source.replace(/render\(\);\s*$/,''),box);
  const html=vm.runInContext('state=G.auto(G.create("self","diaz",21));marketPage()',box);
- assert.match(html,/Rival buy orders/);assert.match(html,/Riverbank Citrus Cooperative/);assert.match(html,/Available to YOUR.SHOP/);assert.match(html,/Purchase cost/);
+ assert.match(html,/Rival buy orders/);assert.match(html,/Riverbank Citrus Cooperative/);assert.match(html,/Available to YOUR.SHOP/);assert.doesNotMatch(html,/Yolo Rice Cooperative/);const summary=vm.runInContext('tab="market";viewByTab.market="orders";marketPage()',box);assert.match(summary,/Purchase cost/);
  const cards=vm.runInContext('productCards()',box);assert.match(cards,/Wholesale from/);assert.match(cards,/average order cost/);
 });
+
+test('legacy saves retain original economic results and four victory targets',()=>{
+ const s=G.create('loan','lee',123);delete s.competitionVersion;delete s.rivals;
+ const t=G.advance(G.auto(G.hydrate(s)));
+ assert.equal(t.cash,27984.70);assert.equal(t.debt,11500);assert.equal(t.profit,1448.46);
+ assert.deepEqual(t.stock,[16,0,14,2]);assert.deepEqual(t.stockValue,[16.64,0,22.12,5]);assert.equal(t.rep,44.9);
+ assert.equal(G.metrics(t).length,4);assert.equal(t.rivals,undefined);
+});
+test('daily challenge is repeatable with identical capital, manager and economy',()=>{
+ const a=G.daily('2026-12-15'),b=G.daily('2026-12-15'),c=G.daily('2026-12-16');
+ assert.deepEqual(a,b);assert.notEqual(a.seed,c.seed);assert.equal(a.finance,'self');assert.equal(a.manager,'diaz');assert.deepEqual(G.advance(G.auto(a)),G.advance(G.auto(b)));
+});
+test('rival decisions alter player demand, and rival store expansion puts pressure on harvests',()=>{
+ const s=G.create('self','diaz',21),t=structuredClone(s);for(const r of t.rivals)r.prices[0]=G.PRODUCTS[0].min;
+ assert.ok(G.estimate(t,0)<G.estimate(s,0));
+ for(const r of t.rivals){r.stores=3;r.cash=100000}
+ assert.ok(G.market(t,0).outsideDemand>G.market(s,0).outsideDemand);
+ assert.ok(G.market(t,0).available<G.market(s,0).available);
+});
+test('rival profit, purchases, growth and cash reconcile across entire careers',()=>{
+ let weeks=0;
+ for(const seed of [1,7,21,41,20261215]){
+ let s=G.create('self','diaz',seed);
+ while(s.status==='playing'){
+  const t=G.advance(G.auto(s));assert.ok(t);const receipt=t.last;
+  for(const m of receipt.market){
+   assert.equal(m.gross,m.available+m.competitorFilled);
+   assert.ok(m.rivals.reduce((a,r)=>a+r.filled,0)<=m.competitorFilled);
+   for(const r of m.rivals)assert.ok(r.filled<=r.orders);
+  }
+  for(const [j,r] of t.rivals.entries()){
+   const old=s.rivals[j],last=r.last;
+   assert.equal(cents(r.cash),cents(old.cash+last.operating-(last.expanded?8500:0)));
+   assert.equal(cents(r.profit),cents(old.profit+last.operating));
+   assert.equal(cents(last.procurement),receipt.market.reduce((a,m)=>a+m.rivals.find(q=>q.id===r.id).filled*cents(m.lowPrice),0));
+   assert.equal(r.stores,old.stores+(last.expanded?1:0));assert.ok(r.stores<=3);
+  }
+  assert.deepEqual(G.ranking(t).map(x=>x.profit),G.ranking(t).map(x=>x.profit).sort((a,b)=>b-a));
+  s=t;weeks++;
+ }
+ assert.ok(s.rivals.some(r=>r.stores>1));
+ }
+ assert.equal(weeks,80);
+});
+test('victory requires beating both rivals as well as stores and reputation',()=>{
+ let s=G.create('self','diaz',21);s.stores=3;s.rep=90;s.profit=10000;
+ s.rivals[0].profit=11000;assert.ok(!G.metrics(s).every(g=>g.current>=g.target));
+ s.profit=11000;assert.ok(!G.metrics(s).every(g=>g.current>=g.target));
+ s.profit=11000.01;assert.ok(G.metrics(s).every(g=>g.current>=g.target));
+});
+test('forecast reacts to a price and order change without mutating the campaign',()=>{
+ const s=G.create('self','diaz',21),prior=structuredClone(s),before=G.weeklyForecast(s,0);
+ assert.equal(before.sold,0);const n=G.amend(s,'order',0,100),after=G.weeklyForecast(n,0);
+ assert.ok(after.sold>0);assert.ok(after.margin>0);assert.deepEqual(s,prior);
+ assert.ok(G.weeklyForecast(G.amend(n,'price',0,7),0).demand<after.demand);
+});
+test('ribbons show one product, setup and receipts use dropdowns, market stays reachable after completion',()=>{
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const source=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8'),root={innerHTML:''},box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
+ vm.createContext(box);vm.runInContext(source.replace(/render\(\);\s*$/,''),box);
+ const ui=x=>vm.runInContext(x,box);
+ ui('state=G.auto(G.create("self","diaz",21));tab="floor";renderRibbon()');assert.match(root.innerHTML,/class="main-ribbon"/);assert.match(root.innerHTML,/<select id="pageView"/);assert.match(root.innerHTML,/Market/);
+ let html=ui('viewByTab.floor="1";floor()');assert.match(html,/Delta Rice Bowls/);assert.doesNotMatch(html,/Sunshine Lemonade/);assert.match(html,/Likely sales/);
+ html=ui('viewByTab.floor="promotion";floor()');assert.match(html,/Weekly promotion/);assert.doesNotMatch(html,/Sunshine Lemonade/);
+ html=ui('tab="market";viewByTab.market="1";marketPage()');assert.match(html,/Yolo Rice Cooperative/);assert.doesNotMatch(html,/Riverbank Citrus Cooperative/);assert.match(html,/Delta Discount/);
+ html=ui('tab="finance";viewByTab.finance="balance";financePage()');assert.match(html,/Balance sheet/);assert.doesNotMatch(html,/Performance/);
+ html=ui('tab="empire";viewByTab.empire="location1";empire()');assert.match(html,/Yolo Crossing/);assert.doesNotMatch(html,/River District/);
+ html=ui('setup()');assert.match(html,/<select id="campaignMode"/);assert.match(html,/<select id="financeChoice"/);
+ html=ui('state=G.advance(state);receiptView="wholesale";receipt()');assert.match(html,/Actual wholesale purchases/);assert.match(html,/Receipt details/);
+ html=ui('receiptView="rank";receipt()');assert.match(html,/Orchard Select/);
+ ui('state.status="finished";tab="market";renderRibbon()');assert.match(root.innerHTML,/Market/);
+ html=ui('viewByTab.market="1";marketPage()');assert.match(html,/Week 1 wholesale settlement/);assert.match(html,/Delta Rice Bowls/);
+});
+
 console.log(n+' checks passed');
