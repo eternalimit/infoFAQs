@@ -23,6 +23,8 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Test crafting engine core
         run: node --test scripts/craft-engine.test.mjs scripts/artifact-library.test.mjs
+      - name: Test YOUR.SHOP game engine
+        run: node scripts/your-shop.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000
       - name: Prepare public allowlist only
@@ -72,9 +74,15 @@ jobs:
           test -f infofaq/index.html
           test ! -L infofaq/index.html
           cp infofaq/index.html _site/infofaq/index.html
+          mkdir -p _site/games/your-shop
+          for file in index.html engine.js game.js; do
+            test -f "games/your-shop/$file"
+            test ! -L "games/your-shop/$file"
+            cp "games/your-shop/$file" "_site/games/your-shop/$file"
+          done
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 31
+          test "$(find _site -type f | wc -l)" -eq 34
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube

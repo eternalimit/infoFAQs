@@ -13,6 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test crafting engine core
         run: node --test scripts/craft-engine.test.mjs scripts/artifact-library.test.mjs
+      - name: Test YOUR.SHOP game engine
+        run: |
+          node --check games/your-shop/engine.js
+          node --check games/your-shop/game.js
+          node scripts/your-shop.test.cjs
       - name: Validate public site and crawl files
         run: |
           python3 - <<'PY'
