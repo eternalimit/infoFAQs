@@ -34,7 +34,7 @@ test('Home is persistent in header and every game dialogue',()=>{
   assert.match(html,/<header[^>]*>[\s\S]*?<a class="home-link" href="\/" aria-label="Return to InfoFAQs home">Home<\/a>[\s\S]*?<\/header>/);
   assert.match(html,/\.app-header\{position:sticky;top:0;z-index:6/);
   assert.match(html,/\.modal-nav\{position:sticky;/);
-  assert.match(html,/<script src="game\.js\?v=touch-20261215-1"><\/script>/);
+  assert.match(html,/<script src="game\.js\?v=live-20261215-1"><\/script>/);
   const root={innerHTML:''};
   const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
   vm.createContext(box);
@@ -196,4 +196,74 @@ test('sticky header has separate 48px touch targets and no dropdown',()=>{
  assert.match(html,/\.sub-ribbon select,\.sub-ribbon \.secondary\{min-height:48px/);
  assert.match(src,/\$\{subRibbon\(\)\}\$\{content\}/);
 });
+
+test('live shift locks orders and refuses premature or duplicate settlement',()=>{
+ const s=G.auto(G.create('self','diaz',21)),n=G.startShift(s);assert.ok(n.shift);assert.equal(n.cash,s.cash);
+ assert.equal(G.startShift(n),null);assert.equal(G.advance(n),null);assert.equal(G.finishShift(n),null);
+ assert.deepEqual(G.amend(n,'order',0,0),n);assert.deepEqual(G.auto(n),n);assert.equal(G.expand(n),null);assert.equal(G.upgrade(n,'cold'),null);
+ let t=n;while(t.shift.tick<G.SHIFT_TICKS)t=G.stepShift(t);
+ assert.equal(G.stepShift(t),null);const closed=G.finishShift(t);assert.ok(closed);assert.equal(closed.shift,undefined);assert.equal(closed.week,s.week+1);assert.equal(G.finishShift(closed),null);
+});
+test('live shift conserves shoppers, reserved stock and cents on every pulse',()=>{
+ for(let seed=1;seed<=12;seed++){
+ let prior=G.create('loan','diaz',seed);prior=G.amend(prior,'marketing',0,200);prior=G.auto(prior);
+ let s=G.startShift(prior);for(let pulse=0;pulse<G.SHIFT_TICKS;pulse++){
+  s=G.stepShift(s);if(pulse===3)s=G.shiftPrice(s,0,.5);if(pulse===4)s=G.hireClerk(s)||s;s=G.assistCheckout(s)||s;const sh=s.shift;
+  for(let i=0;i<4;i++){
+   const queued=sh.queue.filter(q=>q.i===i).reduce((a,q)=>a+q.qty,0);
+   assert.equal(sh.initialStock[i],sh.shelf[i]+sh.sales[i]+queued);
+   assert.equal(sh.demand[i],sh.sales[i]+sh.stockouts[i]+sh.abandoned[i]+queued);
+   assert.ok(sh.shelf[i]>=0&&sh.revenueCents[i]>=0);
+  }
+ }
+ const t=G.finishShift(s),r=t.last,sh=s.shift;
+ assert.equal(cents(r.revenue),sh.revenueCents.reduce((a,b)=>a+b,0));
+ assert.equal(cents(t.cash),cents(prior.cash-G.budget(prior)+r.revenue-r.fixed-r.interest-r.share-r.principal));
+ assert.equal(cents(r.operating),cents(r.revenue-r.cogs-r.wasteCost-r.fixed-r.promo));
+ assert.equal(r.fixed,G.overhead(prior)+sh.staffCost);assert.equal(sh.queue.length,0);
+ for(let i=0;i<4;i++){
+  const q=r.market[i];assert.equal(sh.shelf[i],r.stock[i]+r.waste[i]);
+  assert.equal(prior.stock[i]+q.filled,r.sales[i]+r.stock[i]+r.waste[i]);
+  assert.equal(cents(q.openingBook)+cents(q.cost),cents(q.cogs)+cents(q.spoilage)+cents(q.endingBook));
+  assert.equal(r.demand[i],r.sales[i]+r.live.stockouts[i]+r.live.abandoned[i]);
+ }
+ }
+});
+test('cashier and manual checkout change throughput under high traffic',()=>{
+ let a=G.create('partner','diaz',21);a.rep=95;a.stores=2;a=G.amend(a,'marketing',0,600);a=G.amend(a,'event',0,true);
+ for(let i=0;i<4;i++)a=G.amend(a,'price',i,G.PRODUCTS[i].min);
+ const base=G.startShift(G.auto(a));let slow=base,staff=G.hireClerk(base),help=base;
+ assert.ok(staff);assert.equal(staff.shift.staffCost,360);assert.equal(G.hireClerk(staff),null);
+ while(slow.shift.tick<G.SHIFT_TICKS){slow=G.stepShift(slow);staff=G.stepShift(staff);help=G.stepShift(help);const n=G.assistCheckout(help);if(n){assert.equal(G.assistCheckout(n),null);help=n}}
+ assert.ok(G.shiftStats(staff).sold>G.shiftStats(slow).sold);
+ assert.ok(G.shiftStats(help).sold>G.shiftStats(slow).sold);
+ assert.ok(G.shiftStats(staff).missed<G.shiftStats(slow).missed);
+});
+test('repricing preserves prices for customers already waiting and changes future receipts',()=>{
+ let s=G.create('partner','lee',21);s.rep=98;s.marketing=600;s.acceptEvent=true;
+ for(let i=0;i<4;i++)s=G.amend(s,'price',i,G.PRODUCTS[i].min);
+ let t=G.startShift(G.auto(s));while(!t.shift.queue.length&&t.shift.tick<G.SHIFT_TICKS)t=G.stepShift(t);
+ assert.ok(t.shift.queue.length);const i=t.shift.queue[0].i,old=t.shift.queue.map(x=>x.priceCents),n=G.shiftPrice(t,i,.5);
+ assert.deepEqual(n.shift.queue.map(x=>x.priceCents),old);assert.ok(n.prices[i]>t.prices[i]);
+ assert.deepEqual(n.shift.revenueCents,t.shift.revenueCents);
+});
+test('interrupted shift resumes deterministically from serialized state',()=>{
+ let s=G.startShift(G.auto(G.daily('2026-12-15')));for(let i=0;i<7;i++)s=G.stepShift(s);
+ let t=G.hydrate(JSON.parse(JSON.stringify(s)));assert.deepEqual(s,t);
+ while(s.shift.tick<G.SHIFT_TICKS){s=G.stepShift(s);t=G.stepShift(t)}
+ assert.deepEqual(G.finishShift(s),G.finishShift(t));
+});
+test('empty shelves and absent products create missed sales without phantom revenue',()=>{
+ let s=G.startShift(G.create('self','diaz',21));while(s.shift.tick<G.SHIFT_TICKS)s=G.stepShift(s);
+ const st=G.shiftStats(s),r=G.finishShift(s).last;assert.equal(st.sold,0);assert.equal(st.revenue,0);assert.equal(st.missed,st.arrived);assert.equal(r.revenue,0);assert.equal(r.sales.reduce((a,b)=>a+b,0),0);
+});
+test('a full live career can win without bypassing service or settlement',()=>{
+ let s=G.create('self','diaz',21);while(s.status==='playing'){
+ s=G.expand(s)||s;s=G.upgrade(s,'cold')||s;s=G.upgrade(s,'loyalty')||s;
+ s=G.amend(s,'event',0,true);s=G.amend(s,'marketing',0,200);s=adaptPrices(s);s=G.startShift(G.auto(s));
+ while(s.shift.tick<G.SHIFT_TICKS){s=G.stepShift(s);const st=G.shiftStats(s);if(st.queued>st.capacity*.65&&!s.shift.clerk)s=G.hireClerk(s)||s;s=G.assistCheckout(s)||s}
+ s=G.finishShift(s);
+ }assert.equal(s.status,'won');assert.equal(s.history.length,16);assert.ok(s.history.every(r=>r.live.ticks===G.SHIFT_TICKS));
+});
+
 console.log(n+' checks passed');
