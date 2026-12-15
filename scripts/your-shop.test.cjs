@@ -34,7 +34,7 @@ test('Home is persistent in header and every game dialogue',()=>{
   assert.match(html,/<header[^>]*>[\s\S]*?<a class="home-link" href="\/" aria-label="Return to InfoFAQs home">Home<\/a>[\s\S]*?<\/header>/);
   assert.match(html,/\.app-header\{position:sticky;top:0;z-index:6/);
   assert.match(html,/\.modal-nav\{position:sticky;/);
-  assert.match(html,/<script src="game\.js\?v=play-20261215-1"><\/script>/);
+  assert.match(html,/<script src="game\.js\?v=touch-20261215-1"><\/script>/);
   const root={innerHTML:''};
   const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
   vm.createContext(box);
@@ -175,7 +175,7 @@ test('ribbons show one product, setup and receipts use dropdowns, market stays r
  const source=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8'),root={innerHTML:''},box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
  vm.createContext(box);vm.runInContext(source.replace(/render\(\);\s*$/,''),box);
  const ui=x=>vm.runInContext(x,box);
- ui('state=G.auto(G.create("self","diaz",21));tab="floor";renderRibbon()');assert.match(root.innerHTML,/class="main-ribbon"/);assert.match(root.innerHTML,/<select id="pageView"/);assert.match(root.innerHTML,/Market/);
+ ui('state=G.auto(G.create("self","diaz",21));tab="floor";renderRibbon()');assert.match(root.innerHTML,/class="main-ribbon"/);assert.doesNotMatch(root.innerHTML,/<select/);assert.match(root.innerHTML,/Market/);assert.match(ui("subRibbon()"),/<select id="pageView"/);
  let html=ui('viewByTab.floor="1";floor()');assert.match(html,/Delta Rice Bowls/);assert.doesNotMatch(html,/Sunshine Lemonade/);assert.match(html,/Likely sales/);
  html=ui('viewByTab.floor="promotion";floor()');assert.match(html,/Weekly promotion/);assert.doesNotMatch(html,/Sunshine Lemonade/);
  html=ui('tab="market";viewByTab.market="1";marketPage()');assert.match(html,/Yolo Rice Cooperative/);assert.doesNotMatch(html,/Riverbank Citrus Cooperative/);assert.match(html,/Delta Discount/);
@@ -188,4 +188,12 @@ test('ribbons show one product, setup and receipts use dropdowns, market stays r
  html=ui('viewByTab.market="1";marketPage()');assert.match(html,/Week 1 wholesale settlement/);assert.match(html,/Delta Rice Bowls/);
 });
 
+test('sticky header has separate 48px touch targets and no dropdown',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const html=fs.readFileSync(path.join(__dirname,'../games/your-shop/index.html'),'utf8');
+ const src=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8');
+ assert.match(html,/\.main-ribbon button\{min-height:48px;min-width:48px/);
+ assert.match(html,/\.sub-ribbon select,\.sub-ribbon \.secondary\{min-height:48px/);
+ assert.match(src,/\$\{subRibbon\(\)\}\$\{content\}/);
+});
 console.log(n+' checks passed');
