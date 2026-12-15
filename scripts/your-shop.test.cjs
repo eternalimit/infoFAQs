@@ -21,6 +21,7 @@ test('Home is persistent in header and every game dialogue',()=>{
   assert.match(html,/<header[^>]*>[\s\S]*?<a class="home-link" href="\/" aria-label="Return to InfoFAQs home">Home<\/a>[\s\S]*?<\/header>/);
   assert.match(html,/\.topbar\{position:sticky;top:0;z-index:6\}/);
   assert.match(html,/\.modal-nav\{position:sticky;/);
+  assert.match(html,/<script src="game\.js\?v=home-nav-20261215-1"><\/script>/);
   const root={innerHTML:''};
   const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
   vm.createContext(box);
