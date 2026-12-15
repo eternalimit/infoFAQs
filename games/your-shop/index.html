@@ -17,10 +17,22 @@
 .modal-nav{position:sticky;top:-24px;z-index:2;background:var(--paper);margin:-12px -8px 12px;padding:8px;border-bottom:1px solid var(--line)}
 .modal-nav .home-link{display:inline-flex;align-items:center;min-height:40px;padding:8px 12px;border:1px solid #a8bda9;border-radius:9px;color:var(--green);font-size:15px;font-weight:800;text-decoration:none;background:#edf2e7}
 @media(max-width:720px){.topbar{flex-wrap:wrap;gap:8px}.topbar .actions{gap:6px;flex-wrap:wrap}.topbar .home-link{font-size:12px;padding:7px 9px;min-height:32px}.modal-nav{top:-17px}}
+
+.market-quote{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-radius:8px;background:#edf2e8;padding:9px;margin:9px 0;color:#284937;font-size:13px}
+.market-quote span{display:block;color:var(--muted);font-size:12px}
+.market-quote b,.market-quote strong{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.market-quote strong{font-size:20px}
+.market-heading{display:flex;align-items:center;gap:10px}
+.market-card .summary-grid{margin-top:0}
+.offer-list{display:grid;gap:6px;margin-top:6px}
+.offer-list>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;background:#f6f4e9;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.offer-list small{display:block}
+.market-order{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}
+@media(max-width:420px){.product .market-quote{grid-template-columns:1fr;gap:3px;padding:7px}.market-quote span{font-size:12px}}
 </style>
 </head>
 <body>
 <header class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">y.</div><div><h1>YOUR.SHOP</h1><p>Farm to Fortune</p></div></div><div class="actions"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">Home</a><button data-action="help">How to play</button><button data-action="reset">New game</button></div></header>
 <main id="app" class="shell"></main><div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>
-<script src="engine.js"></script><script src="game.js?v=home-nav-20261215-1"></script>
+<script src="engine.js?v=market-20261215-1"></script><script src="game.js?v=market-20261215-1"></script>
 </body></html>
