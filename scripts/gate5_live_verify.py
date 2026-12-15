@@ -19,6 +19,9 @@ URLS = [
     BASE + "/sitemap.xml",
     BASE + "/10-faqs.html",
     BASE + "/catbot100.html",
+    BASE + "/games/your-shop/",
+    BASE + "/games/your-shop/engine.js",
+    BASE + "/games/your-shop/game.js",
     BASE + "/marketplace.html",
     BASE + "/mine/uni/",
     BASE + "/board/lipin.html",
@@ -89,6 +92,7 @@ for url in URLS:
                 html = data.decode("utf-8", errors="replace").lower()
                 for name, token in (
                     ("catbot100", "catbot"),
+                    ("your_shop", "/games/your-shop/"),
                     ("ten_faqs", "10-faqs"),
                     ("human_green_button", "human"),
                     ("mind_uni", "mine/uni"),
@@ -140,6 +144,9 @@ for url, relative in (
     (BASE + "/sitemap.xml", "sitemap.xml"),
     (BASE + "/10-faqs.html", "10-faqs.html"),
     (BASE + "/catbot100.html", "catbot100.html"),
+    (BASE + "/games/your-shop/", "games/your-shop/index.html"),
+    (BASE + "/games/your-shop/engine.js", "games/your-shop/engine.js"),
+    (BASE + "/games/your-shop/game.js", "games/your-shop/game.js"),
     (BASE + "/marketplace.html", "marketplace.html"),
     (BASE + "/mine/uni/", "mine/uni/index.html"),
     (BASE + "/board/lipin.html", "board/lipin.html"),
