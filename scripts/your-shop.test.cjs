@@ -14,4 +14,23 @@ test('save round trip deterministic',()=>{let s=G.auto(G.create('partner','lee',
 test('complete victorious campaigns all three financing options',()=>{for(const f of G.FINANCE){let s=G.create(f.id,'diaz',21);while(s.status==='playing'){s=G.expand(s)||s;s=G.amend(s,'event',0,true);s=G.amend(s,'marketing',0,200);s=G.auto(s);s=G.advance(s)}assert.equal(s.status,'won',f.id);assert.equal(s.history.length,16);assert.ok(G.metrics(s).every(g=>g.current>=g.target));assert.equal(G.advance(s),null)}});
 test('bankruptcy achievable',()=>{let s=G.create('self','park',7);while(s.status==='playing')s=G.advance(s);assert.equal(s.status,'bankrupt');assert.ok(s.cash<0)});
 test('campaign can finish without winning',()=>{let s=G.create('self','lee',7);while(s.status==='playing'){s=G.auto(s);s=G.advance(s)}assert.equal(s.status,'finished');assert.equal(s.history.length,16);assert.equal(s.stores,1)});
+test('Home is persistent in header and every game dialogue',()=>{
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+  const html=fs.readFileSync(path.join(__dirname,'../games/your-shop/index.html'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8');
+  assert.match(html,/<header[^>]*>[\s\S]*?<a class="home-link" href="\/" aria-label="Return to InfoFAQs home">Home<\/a>[\s\S]*?<\/header>/);
+  assert.match(html,/\.topbar\{position:sticky;top:0;z-index:6\}/);
+  assert.match(html,/\.modal-nav\{position:sticky;/);
+  const root={innerHTML:''};
+  const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
+  vm.createContext(box);
+  assert.match(source,/render\(\);\s*$/);
+  vm.runInContext(source.replace(/render\(\);\s*$/,''),box);
+  vm.runInContext('state=G.advance(G.auto(G.create("self","diaz",123)));',box);
+  for(const mode of ['setup','receipt','ending','help','reset']){
+    vm.runInContext('overlay='+JSON.stringify(mode)+';renderModal()',box);
+    assert.match(root.innerHTML,/<nav class="modal-nav"[^>]*><a class="home-link" href="\/" aria-label="Return to InfoFAQs home">InfoFAQs Home<\/a>/,mode);
+    assert.equal(vm.runInContext('state.week',box),2,'home rendering cannot reset progress');
+  }
+});
 console.log(n+' checks passed');
