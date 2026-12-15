@@ -1,0 +1,33 @@
+name: Gate5 isolated artifact discovery
+on:
+  push:
+    branches: [gate5/artifact-poll-20261215]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create synthetic public fixture
+        run: |
+          mkdir fixture
+          printf 'artifact discovery probe\n' > fixture/index.html
+          sha256sum fixture/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: fixture
+      - name: Bounded discovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')
+            echo "$(date -u +%FT%TZ) attempt=$attempt count=$count"
+            if [ "$count" = 1 ]; then exit 0; fi
+            if [ "$count" -gt 1 ]; then exit 1; fi
+            sleep 5
+          done
+          exit 1
