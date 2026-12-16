@@ -1,4 +1,6 @@
-# YOUR.SHOP — live retail release candidate (HOLD)
+# YOUR.SHOP — frozen rule set 2 candidate
+
+See [RULESET.md](RULESET.md) for the owner-directed rule freeze, shared inventory accounting and historical save compatibility. Rival business decisions remain a simplified weekly simulation; their inventory accounting now follows the player's weighted-average method. Rule set 2 daily scores are kept separately from earlier records.
 
 ## Start playing
 Serve this checkout from its root, for example `python3 -m http.server 8765`,
