@@ -26,11 +26,11 @@ async function main(){
     for(const el of await page.locator('.main-ribbon button:visible, .bottom button:visible, .live-dock button:visible, .live-side button:visible, .live-side select:visible').all()){
      const box=await el.boundingBox();assert.ok(box&&box.width>=44&&box.height>=44,label+' undersized touch target');
     }};
-   await page.locator('#campaignMode').selectOption('daily');await tap('Open my shop');await check('storefront');
+   await page.locator('#campaignMode').selectOption('daily');await tap('Open my shop');await check('storefront');assert.ok(await page.getByText('Opening plan ready',{exact:true}).isVisible());assert.equal(await page.locator('#pageView').count(),1);
    await tap('Team');await page.locator('[data-action="staff"][data-id="cashier"]').tap();await tap('Shop');
    await page.locator('[data-action="plan-product"][data-i="0"]').tap();await tap('Raise Sunshine Lemonade price');await tap('Restock all');
-   await tap('Market');await check('market');await tap('Shop');
-   await tap('Open doors');await check('live floor');await page.clock.runFor(1700);
+   await tap('Market');await check('market');await tap('Set order');assert.ok(await page.getByRole('button',{name:'Raise Sunshine Lemonade price'}).isVisible());await tap('Shop');assert.ok(await page.getByText('Opening plan ready',{exact:true}).isVisible());
+   await tap('Open doors');await check('live floor');assert.ok(await page.locator('.live-street canvas').isVisible());assert.ok(await page.locator('#nextMove').isVisible());assert.ok(await page.locator('.live-street').evaluate(e=>e.getBoundingClientRect().bottom<document.querySelector('.shelf-grid').getBoundingClientRect().top));await page.clock.runFor(1700);
    const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')));
    const pre=await state();assert.equal(pre.liveVersion,3);assert.ok(pre.shift.backroom.some(Boolean));
    assert.ok(pre.shift.lastArrivals>0);assert.ok(await page.locator('#arrivalWalkers .walker').count()>0);
