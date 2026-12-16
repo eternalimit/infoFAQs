@@ -23,11 +23,14 @@ async function main(){
    const b=(name)=>page.getByRole('button',{name,exact:true});
    const tap=async name=>{const l=b(name);await l.scrollIntoViewIfNeeded();await l.tap();if(name.startsWith('Visit '))await page.clock.runFor(1800)};
    const check=async(label)=>{const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1,label+' horizontal overflow');
-    for(const el of await page.locator('.main-ribbon button:visible, .bottom button:visible, .live-dock button:visible, .live-side button:visible, .live-side select:visible, .phantom-toggle:visible, .story-bulletin:visible, button.story-character:visible, .world-interior button:visible, .world-controls button:visible, .town-building:visible, .town-compare button:visible, .town-back:visible, .town-visit button:visible, .town-arrival button:visible').all()){
+    for(const el of await page.locator('.main-ribbon button:visible, .bottom button:visible, .live-dock button:visible, .live-side button:visible, .live-side select:visible, .phantom-toggle:visible, .story-bulletin:visible, button.story-character:visible, .world-interior button:visible, .world-controls button:visible, .town-building:visible, .town-compare button:visible, .town-back:visible, .town-visit button:visible, .town-arrival button:visible, .guide-link:visible').all()){
      const box=await el.boundingBox();assert.ok(box&&box.width>=44&&box.height>=44,label+' undersized touch target');
     }};
+   await tap('Read the rules');await check('player guide');assert.ok(await page.getByRole('heading',{name:'YOUR.SHOP — How to play'}).isVisible());assert.ok(await page.getByText(/Negative cash at weekly closing/).isVisible());await tap('Back to setup');assert.ok(await b('Open my shop').isVisible());
    await page.locator('#campaignMode').selectOption('daily');await tap('Open my shop');await check('storefront');assert.ok(await page.getByText('Opening plan ready',{exact:true}).isVisible());assert.equal(await page.locator('#pageView').count(),1);
    const beforeNarration=await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1'));
+   await tap('How to play');await check('active player guide');assert.ok(await page.getByText(/A tie is not a win/).isVisible());await tap('Back to game');assert.equal(await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1')),beforeNarration);
+
    assert.ok(await page.getByRole('region',{name:'Neighborhood story'}).isVisible());
    await tap('Review Maya Ortiz’s favorite product');assert.ok(await b('Raise Sunshine Lemonade price').isVisible());await tap('Shop');
    await tap('Compare Dana’s rival prices');assert.ok(await b('Set order').isVisible());await tap('Shop');

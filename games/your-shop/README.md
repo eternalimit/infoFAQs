@@ -16,8 +16,8 @@ copy is not the same save storage as infofaqs.com.
    Shop or compare supplier prices and competition in Market.
 4. Hire a permanent cashier or stock clerk under Team. Wages and hiring costs matter.
    Expand when reputation, reserves and time allow it.
-5. Beat both competitors in operating profit, reach 85 reputation, and build three
-   locations before week 16 ends. A negative closing cash balance ends the campaign.
+5. Earn positive cumulative operating profit strictly higher than both competitors, reach 85 reputation, and build three
+   locations before week 16 ends. A negative closing cash balance ends the campaign. The in-game How to play guide explains the goal, weekly actions, town controls, expansion gates and loss conditions, and preserves historical campaign rules.
 
 ## Preservation and decisions
 - Existing financing, the four local goods, named competing stores, finite grower supply

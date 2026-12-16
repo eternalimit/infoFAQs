@@ -44,6 +44,8 @@ function client(store=new Map()){
 }
 let c=client();
 assert.match(c.all(),/Open my shop/);assert.match(c.all(),/The Invisible Hand/);
+assert.match(c.all(),/Read the rules/);c.click('help');assert.match(c.all(),/YOUR.SHOP — How to play/);assert.match(c.all(),/positive cumulative operating profit strictly higher than both Delta Discount and Orchard Select/);assert.match(c.all(),/Negative cash at weekly closing/);assert.match(c.all(),/tap a building to walk inside/);assert.match(c.all(),/65 reputation for shop two, 80 for shop three/);assert.equal(c.current(),null);c.click('close');assert.match(c.all(),/Open my shop/);
+
 c.change('campaignMode','daily');c.click('start');
 assert.equal(c.current().liveVersion,3);assert.equal(c.current().competitionVersion,2);assert.equal(c.current().challenge,'2026-12-15');
 assert.notEqual(c.view('dailyKey("2026-12-15",3,1)'),c.view('dailyKey("2026-12-15",3,2)'));
@@ -52,6 +54,11 @@ assert.match(c.all(),/READY TO OPEN/);assert.match(c.all(),/Opening plan ready/)
 assert.equal((c.all().match(/id="pageView"/g)||[]).length,1);
 assert.match(c.all(),/Phantom · Market narrator/);
 assert.match(c.all(),/Neighborhood story/);assert.match(c.all(),/Dana Mercer/);assert.match(c.all(),/Maya Ortiz/);assert.match(c.all(),/Meet the neighborhood/);
+const helpBefore=c.current();c.click('help');assert.match(c.all(),/A week has 18 traffic pulses/);assert.match(c.all(),/Rule set 2/);c.click('close');assert.deepEqual(c.current(),helpBefore);
+const legacyGuide=c.view(`(()=>{const saved=state;try{state={...state,liveVersion:0,competitionVersion:0,rivals:[]};return help()}finally{state=saved}})()`);
+assert.match(legacyGuide,/\$110,000 business value and \$100,000 cumulative operating profit/);assert.doesNotMatch(legacyGuide,/Explore the neighborhood|18 traffic pulses/);
+const v1Guide=c.view(`(()=>{const saved=state;try{state={...state,competitionVersion:1};return help()}finally{state=saved}})()`);assert.match(v1Guide,/rivals expense purchases immediately/);assert.deepEqual(c.current(),helpBefore);
+console.log('PASS player guide before setup, current and historical campaigns; no persistent mutation.');
 const beforeStory=c.current();assert.equal(c.view('storyLoyalty(state,0)'),0);
 const relationships=c.view(`(()=>{const a={...state,history:[1,2,3,4].map(week=>({week,demand:[100,0,0,0],sales:[week===4?10:95,0,0,0]}))};return [storyLoyalty(a,0,3),storyLoyalty(a,0),storyLoyalty(a,1)]})()`);
 assert.equal(JSON.stringify(relationships),'[6,4,0]');assert.equal(c.view('storyMarket(state).headline'),G.eventFor(beforeStory).name);
