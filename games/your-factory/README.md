@@ -24,7 +24,9 @@ ledger reconciliation and physical stock conservation are tested.
 
 The factory uses `your-factory-cannery-v1` storage, separate from both
 YOUR.SHOP and the outlet prototype. No old campaign is imported or overwritten.
-The game is staged for private development only; deployment allowlist unchanged.
+The public release candidate adds only the four factory game assets to the
+exact deployment allowlist. The gameplay files are unchanged from the tested
+cannery development build.
 
 Artwork: Richard's supplied Cheerful Tuna Cannery Factory concept; optimized
 web-size WebP derivative. Original retained in Library.

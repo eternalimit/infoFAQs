@@ -14,7 +14,8 @@ required = ["index.html", "site-index.html", "site-index.json", "404.html", "rob
             "marketplace.html", "marketplace-preview.html", "writing-assistant.html", "images/infoFAQs_logo_full.png", "top-sites.html", "data/top-sites.json", "craft-engine.mjs", "artifact-library.mjs", "mine/uni/index.html",
             "gateway/genesis/index.html", "gateway/genesis/README.md",
             "gateway/genesis/COSMO8.md", "gateway/genesis/BACKWARDS_PROTOCOL.md", "bin/index.html", "receipt/index.html",
-            "genesis/by-monroe.html", "board/lipin.html", "infofaq/index.html", "ers-control-test.html", "games/your-shop/index.html", "games/your-shop/engine.js", "games/your-shop/game.js", ".nojekyll"]
+            "genesis/by-monroe.html", "board/lipin.html", "infofaq/index.html", "ers-control-test.html", "games/your-shop/index.html", "games/your-shop/engine.js", "games/your-shop/game.js",
+            "games/your-factory/index.html", "games/your-factory/engine.js", "games/your-factory/game.js", "games/your-factory/cannery.webp", ".nojekyll"]
 errors = []
 for name in required:
     p = root / name
@@ -39,6 +40,8 @@ if (root / "index.html").is_file():
         errors.append("Homepage does not link to final marketplace")
     if 'href="/games/your-shop/"' not in home:
         errors.append("Homepage does not link to YOUR.SHOP")
+    if 'href="/games/your-factory/"' not in home:
+        errors.append("Homepage does not link to YOUR.FACTORY")
     if "marketplace-preview.html" in home:
         errors.append("Homepage still links to preview marketplace")
 if (root / "marketplace-preview.html").is_file():
