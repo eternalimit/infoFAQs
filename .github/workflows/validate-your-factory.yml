@@ -1,0 +1,66 @@
+name: Validate YOUR.FACTORY
+on:
+  pull_request:
+    paths:
+      - 'games/your-factory/**'
+      - 'scripts/your-factory*.cjs'
+      - '.github/workflows/validate-your-factory.yml'
+      - '.github/workflows/pages.yml'
+      - 'scripts/gate5_artifact_preflight.py'
+      - 'index.html'
+      - 'site-index.html'
+      - 'site-index.json'
+      - 'sitemap.xml'
+jobs:
+  factory-core:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test engine and full campaign
+        run: |
+          node --check games/your-factory/engine.js
+          node --check games/your-factory/game.js
+          node scripts/your-factory.test.cjs
+          node scripts/your-factory-ui.test.cjs
+  factory-touch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Test rendered mobile touch and isolated saves
+        run: node scripts/your-factory-browser.test.cjs ${{ matrix.browser }}
+  factory-artifact:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ranked Top 1,000 directory data
+        run: python3 tools/echo_miner.py --list-id latest --count 1000
+      - name: Build the exact public allowlist from the publish workflow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import textwrap
+
+          workflow = Path(".github/workflows/pages.yml").read_text()
+          marker = "      - name: Prepare public allowlist only\n        run: |\n"
+          assert workflow.count(marker) == 1, "Missing or ambiguous allowlist step"
+          block = workflow.split(marker, 1)[1].split("\n      - name:", 1)[0]
+          assert block.strip() and all(not line.strip() or line.startswith("          ") for line in block.splitlines())
+          subprocess.run(["bash", "-e", "-c", textwrap.dedent(block)], check=True)
+          PY
+      - name: Gate 5 validate exact public artifact before merge
+        run: python3 scripts/gate5_artifact_preflight.py

@@ -27,6 +27,10 @@ jobs:
         run: |
           node scripts/your-shop.test.cjs
           node scripts/your-shop-ui.test.cjs
+      - name: Test YOUR.FACTORY game engine
+        run: |
+          node scripts/your-factory.test.cjs
+          node scripts/your-factory-ui.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000
       - name: Prepare public allowlist only
@@ -82,9 +86,15 @@ jobs:
             test ! -L "games/your-shop/$file"
             cp "games/your-shop/$file" "_site/games/your-shop/$file"
           done
+          mkdir -p _site/games/your-factory
+          for file in index.html engine.js game.js cannery.webp; do
+            test -f "games/your-factory/$file"
+            test ! -L "games/your-factory/$file"
+            cp "games/your-factory/$file" "_site/games/your-factory/$file"
+          done
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 34
+          test "$(find _site -type f | wc -l)" -eq 38
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
@@ -122,3 +132,28 @@ jobs:
             echo "PASS: $url matches deployed artifact byte-for-byte"
           done
 
+      - name: Verify live YOUR.FACTORY assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in index.html engine.js game.js cannery.webp; do
+            target="_site/games/your-factory/$path"
+            url="https://infofaqs.com/games/your-factory/$path"
+            tmp="$(mktemp)"
+            ok=0
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --location --max-time 20 "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
+                ok=1
+                break
+              fi
+              sleep 10
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Published cannery asset unavailable or mismatched: $url"
+              rm -f "$tmp"
+              exit 1
+            fi
+            sha256sum "$target" "$tmp"
+            rm -f "$tmp"
+            echo "PASS: $url matches deployed artifact byte-for-byte"
+          done

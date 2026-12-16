@@ -1,0 +1,42 @@
+# YOUR.FACTORY — Tuna Cannery · Development build
+
+Original game built on the independent YOUR.FACTORY development branch. The
+user's cheerful cannery illustration is the playable board, with seven
+touchable stations and animated workers. This replaces the former outlet-only
+prototype on the development branch; the prior commit remains recoverable.
+
+## Play
+1. Tap the loading dock and stock recommended tuna portions and empty cans.
+2. Start a shift. Select a worker, then tap the prep/filler, sealer, inspection,
+   maintenance or dispatch station. Worker placement changes capacity; tapping
+   filler boosts a cycle, QC inspects a batch, and dispatch ships ready cans.
+3. Close the week, review results, hire workers and build production lines.
+   Win by week 16 with three lines, 85 reputation and positive operating profit
+   above Dana's. Negative closing cash means bankruptcy.
+
+The simulation uses fictional market quotes, production cycles and simplified
+processing, not real-world food-production instructions. Raw tuna, empty
+containers, filled cans, sealed cans and inspected finished cans are separate
+costed inventory pools. One tuna portion and one container make one filled can.
+Assignment, machine jams, runtime capacity, rival supply allocation, actual
+buyer orders, spoilage, wages and finance costs affect results. Integer-cent
+ledger reconciliation and physical stock conservation are tested.
+
+The factory uses `your-factory-cannery-v1` storage, separate from both
+YOUR.SHOP and the outlet prototype. No old campaign is imported or overwritten.
+The public release candidate adds only the four factory game assets to the
+exact deployment allowlist. The gameplay files are unchanged from the tested
+cannery development build.
+
+Artwork: Richard's supplied Cheerful Tuna Cannery Factory concept; optimized
+web-size WebP derivative. Original retained in Library.
+
+## Checks
+```
+node scripts/your-factory.test.cjs
+node scripts/your-factory-ui.test.cjs
+node scripts/your-factory-browser.test.cjs chromium
+node scripts/your-factory-browser.test.cjs webkit
+```
+
+© 2026 Richard Nathan Stein. All rights reserved. Your Company Incorporated.
