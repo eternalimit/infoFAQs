@@ -492,6 +492,16 @@ body{background:#f4f0e2}.storefront{padding:12px;overflow:hidden}.store-hero{pos
 @media(max-width:360px){.town-interact{min-width:78px;flex-basis:29%}.town-walk-controls{gap:4px}.town-direction{gap:2px}.town-direction button{font-size:20px}.walk-map .town-building{padding:3px 1px}.walk-map .town-building b{font-size:10px}.walk-map .town-building small{font-size:9px}.walk-map .town-sign{font-size:7px;line-height:10px}}
 @media(prefers-reduced-motion:reduce){.town-avatar{transition:none!important}.town-avatar-leg{animation:none!important}}
 
+.walk-map{cursor:pointer}
+.walk-map .town-path{position:absolute;z-index:2;min-width:44px;width:15.5%;height:8%;min-height:24px;transform:translate(-50%,-50%);padding:0;background:transparent;border:0;border-radius:0;touch-action:manipulation}
+.walk-map .town-path:active{transform:translate(-50%,-50%);background:#ffe3a833}
+.walk-map .town-building{z-index:3}
+.walk-map .town-doorstep{z-index:4}
+.walk-map .town-avatar{z-index:5}
+.town-arrival>span:not(.story-portrait){flex:1;min-width:0}
+.town-arrival>.story-portrait{width:36px;height:36px;flex:0 0 36px}
+.town-arrival button{flex:none}
+@media(max-width:720px){.town-arrival{scroll-margin:130px 0 155px}.town-walk-controls{scroll-margin:110px 0 155px}}
 </style>
 </head>
 <body>

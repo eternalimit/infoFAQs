@@ -229,7 +229,7 @@ test('sticky header has separate 48px touch targets and no dropdown',()=>{
  const src=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8');
  assert.match(html,/\.main-ribbon button\{min-height:48px;min-width:48px/);
  assert.match(html,/\.sub-ribbon select,\.sub-ribbon \.secondary\{min-height:48px/);
- assert.match(src,/subRibbon\(\)\}\$\{townArrival\(\)\}\$\{content\}/);assert.match(src,/friendly\?[^\n]*subRibbon\(\)/);
+ assert.match(src,/subRibbon\(\)\}\$\{content\}/);assert.match(src,/friendly\?[^\n]*subRibbon\(\)/);
 });
 
 test('live shift locks orders and refuses premature or duplicate settlement',()=>{
