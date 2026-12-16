@@ -51,7 +51,9 @@ c.click('tab',{id:'floor'});c.click('plan-product',{i:0});assert.match(c.all(),/
 const price=c.current().prices[0];c.click('price',{i:0,d:0.5});assert.equal(c.current().prices[0],price+.5);
 c.click('auto');c.click('advance');assert.ok(c.current().shift);c.tick();
 assert.ok(c.current().shift.sales.some(Boolean));assert.notEqual(c.query('#liveRevenue').textContent,'$0');
-const before=c.current();c.click('live-refill');assert.deepEqual(c.current().shift.purchases,before.shift.purchases);assert.ok(c.current().shift.refilled.some(Boolean));
+assert.match(c.query('#arrivalWalkers').innerHTML,/walker arriving/);assert.match(c.query('#exitWalkers').innerHTML,/walker departing/);
+const animatedBefore=c.query('#arrivalWalkers').innerHTML;
+const before=c.current();c.click('live-refill');assert.deepEqual(c.current().shift.purchases,before.shift.purchases);assert.ok(c.current().shift.refilled.some(Boolean));assert.equal(c.query('#arrivalWalkers').innerHTML,animatedBefore);
 c.click('tab',{id:'market'});c.change('liveMarketProduct','1');c.click('live-market-buy');assert.ok(c.current().shift.restocked[1]>0);const liveTick=c.current().shift.tick;c.tick();assert.equal(c.current().shift.tick,liveTick+1);
 c.click('tab',{id:'finance'});assert.match(c.all(),/Trading this week/);assert.notEqual(c.query('#moneyRevenue').textContent,'');c.click('tab',{id:'floor'});
 c.click('live-pause');const snapshot=c.current();c.tick();assert.deepEqual(c.current(),snapshot);

@@ -33,12 +33,29 @@ async function main(){
    await tap('Open doors');await check('live floor');await page.clock.runFor(1700);
    const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')));
    const pre=await state();assert.equal(pre.liveVersion,3);assert.ok(pre.shift.backroom.some(Boolean));
+   assert.ok(pre.shift.lastArrivals>0);assert.ok(await page.locator('#arrivalWalkers .walker').count()>0);
+   assert.ok(await page.locator('#exitWalkers .walker').count()>0);
+   const walking=await page.evaluate(()=>{
+    const before=localStorage.getItem('your-shop-farm-to-fortune-v1');
+    const figure=document.querySelector('#arrivalWalkers .walker'), animation=figure.getAnimations().find(a=>a.animationName==='shop-enter')||figure.getAnimations()[0];
+    if(!animation||!animation.effect)return null;
+    const when=animation.currentTime, timing=animation.effect.getTiming();
+    animation.currentTime=timing.delay+Number(timing.duration)*.2;const left=figure.getBoundingClientRect().left;
+    animation.currentTime=timing.delay+Number(timing.duration)*.7;const right=figure.getBoundingClientRect().left;
+    animation.currentTime=when;return {left,right,animation:getComputedStyle(figure).animationName,stateUnchanged:before===localStorage.getItem('your-shop-farm-to-fortune-v1')};
+   });
+   assert.ok(walking&&walking.animation==='shop-enter'&&walking.right>walking.left+10,'shoppers must visibly cross the aisle');
+   assert.ok(walking.stateUnchanged,'visual movement cannot change the account or inventory state');
+
    await page.locator('#liveRefill').tap();const filled=await state();assert.deepEqual(pre.shift.purchases,filled.shift.purchases);assert.ok(filled.shift.refilled.some(Boolean));
    await tap('Market');await check('live market');await page.locator('#liveMarketProduct').selectOption('1');await page.locator('#liveMarketQuantity').selectOption('100');
    const beforeBuy=await state();await page.locator('#liveMarketBuy').tap();const bought=await state();assert.ok(bought.shift.purchases[1].filled>beforeBuy.shift.purchases[1].filled);
    const tick=bought.shift.tick;await page.clock.runFor(1600);assert.ok((await state()).shift.tick>tick);
    await tap('Money');await check('live money');assert.ok(await page.getByRole('heading',{name:'Trading this week'}).isVisible());await tap('Team');await check('live team');assert.ok(await page.getByRole('heading',{name:'Team on duty'}).isVisible());await tap('Shop');
-   await tap('Pause');const record=await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1'));
+   await tap('Pause');assert.equal(await page.locator('#shopAisle').getAttribute('data-paused'),'true');
+   assert.equal(await page.locator('#arrivalWalkers .walker').first().evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
+   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#arrivalWalkers .walker').first().evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
+   const record=await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1'));
    await page.reload();assert.equal(await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1')),record);
    await page.locator('[data-action="live-restock"]').tap();await tap('Resume');
    await tap('1× speed');await tap('2× speed');await page.clock.runFor(9000);
@@ -47,7 +64,7 @@ async function main(){
    assert.ok(await page.getByText('Saved campaigns (1)',{exact:true}).isVisible());
    await tap('Open my shop');await page.locator('.topbar .home-link').tap();
    await page.waitForURL('http://127.0.0.1:'+server.address().port+'/');
-   assert.deepEqual(errors,[]);console.log('PASS rendered v3 live market, shelf refill, navigation, touch and saved shift',engine,width,height);
+   assert.deepEqual(errors,[]);console.log('PASS rendered customer walking, pause, reduced motion, live market, touch and saved shift',engine,width,height);
    if(process.env.SCREENSHOT_DIR){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,engine+'-'+width+'.png')})}
    await page.close();
   }

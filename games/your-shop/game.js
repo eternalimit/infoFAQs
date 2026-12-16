@@ -178,6 +178,7 @@ function liveBoard(){
  ${v3&&!showFloor?liveSecondary():''}<div class="live-floor-content" ${showFloor?'':'hidden'}>
  <div class="shop-scene"><div class="shop-scene-title"><b>YOUR.SHOP</b><span>FARM FRESH MARKET</span></div>
  <div class="shelf-grid">${G.PRODUCTS.map((p,i)=>`<button type="button" class="shelf-item" data-action="live-select" data-i="${i}" aria-pressed="${liveProduct===i}" style="--product-color:${p.color}"><span class="shelf-icon">${p.icon}</span><span class="shelf-name">${p.name}</span><strong id="shelf${i}">${sh.shelf[i]}</strong><small>${v3?"on shelf / "+G.shelfCapacity(state):"on shelf"}</small>${v3?'<small class="backroom-count">Stockroom <b id="backroom'+i+'"></b></small>':''}<span class="shelf-meter"><i id="shelfBar${i}"></i></span><b id="shelfPrice${i}">${decimal(state.prices[i])}</b></button>`).join('')}</div>
+ <div class="shop-aisle" id="shopAisle" aria-hidden="true"><span class="aisle-entry">ENTRANCE</span><span class="aisle-exit">EXIT</span><div id="arrivalWalkers" class="walkers"></div><div id="exitWalkers" class="walkers"></div></div>
  <div class="checkout-area"><div class="checkout-queue"><b>CHECKOUT LINE</b><div id="queuePeople" class="queue-people"></div><span id="liveQueue">0 waiting</span></div><div class="register"><span>REGISTER</span><strong>▤</strong><small id="liveCapacity"></small><span id="liveCashier"></span></div></div>
  </div>
  <div class="live-score"><div><small>Sales this shift</small><strong id="liveRevenue"></strong></div><div><small>Served</small><strong id="liveServed"></strong></div><div><small>Missed sales</small><strong id="liveMissed"></strong></div></div>
@@ -190,6 +191,24 @@ function liveBoard(){
  </section>`;
  updateLive();
 }
+// A visual crowd represents actual arrivals and completed checkouts; the engine
+// remains the only source of customers, stock and revenue. No animation timer
+// changes trading state or replays a pulse on an unrelated control click.
+const WALK_COLORS=['#c8614b','#347c71','#d59b35','#8060ad','#416e9e'];
+let arrivalLayer=null,exitLayer=null,arrivalPulse=-1,exitPulse=-1,exitServed=-1,queueLayer=null,queueCount=-1;
+function renderShopWalkers(sh,stats){
+ const lane=$('#shopAisle'),arrivals=$('#arrivalWalkers'),exits=$('#exitWalkers'),queue=$('#queuePeople');
+ const motion=(kind,count,max)=>Array.from({length:Math.min(max,Math.ceil(Math.max(0,count||0)/Math.max(1,state.stores*9)))},(_,i)=>
+   '<span class="walker '+kind+'" style="--shirt:'+WALK_COLORS[(i+sh.tick)%WALK_COLORS.length]+';--offset:'+i+';--skin:'+['#bd8962','#805338','#e7b991'][(i+sh.tick)%3]+'"><i class="walker-head"></i><i class="walker-torso"></i><i class="walker-leg left"></i><i class="walker-leg right"></i>'+(kind==='departing'?'<i class="walker-bag"></i>':'')+'</span>').join('');
+ if(lane&&arrivals&&exits){
+  lane.setAttribute('data-paused',String(livePaused));
+  lane.setAttribute('data-speed',String(liveSpeed));
+  if(arrivalLayer!==arrivals||arrivalPulse!==sh.tick){arrivalLayer=arrivals;arrivalPulse=sh.tick;arrivals.innerHTML=motion('arriving',sh.lastArrivals,5);}
+  if(exitLayer!==exits||exitPulse!==sh.tick||exitServed!==sh.lastServed){exitLayer=exits;exitPulse=sh.tick;exitServed=sh.lastServed;exits.innerHTML=motion('departing',sh.lastServed,3);}
+ }
+ const count=Math.min(6,Math.ceil(stats.queued/Math.max(1,state.stores*10)));
+ if(queue&&(queueLayer!==queue||queueCount!==count)){queueLayer=queue;queueCount=count;queue.innerHTML=count?Array.from({length:count},(_,i)=>'<span class="shopper" aria-hidden="true" style="--shirt:'+WALK_COLORS[i%WALK_COLORS.length]+'"></span>').join(''):'Line clear';}
+}
 function updateLive(){
  if(!state?.shift||!$('#liveTime'))return;
  const sh=state.shift,stats=G.shiftStats(state),put=(id,t)=>{const e=$('#'+id);if(e)e.textContent=t};
@@ -199,7 +218,7 @@ function updateLive(){
  put('liveTime',state.liveVersion>=3?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][Math.min(6,Math.floor(sh.tick*7/G.SHIFT_TICKS))]+' · '+sh.tick+'/'+G.SHIFT_TICKS:'Trading '+sh.tick+' / '+G.SHIFT_TICKS);put('liveCash','Cash '+money(stats.cash));put('liveQueue',fmt(stats.queued)+' waiting');
  put('liveRevenue',money(stats.revenue));put('liveServed',fmt(stats.sold));put('liveMissed',fmt(stats.missed));
  put('liveCapacity',stats.capacity+' per pulse');put('liveCashier',(1+Number(sh.clerk)+Number(!!state.staff?.cashier))+' CASHIERS / SHOP');
- const people=$('#queuePeople');people.innerHTML=stats.queued?Array.from({length:Math.min(6,Math.ceil(stats.queued/Math.max(1,state.stores*10)))},(_,i)=>'<span class="shopper" style="--shirt:'+['#c8624b','#56877d','#e0a52f','#8d83b7'][i%4]+'"></span>').join(''):'Line clear';
+ renderShopWalkers(sh,stats);
  put('liveNews',sh.tick===0?'Doors open. Shoppers are on their way.':fmt(sh.lastArrivals)+' arrived · '+fmt(sh.lastServed)+' checked out'+(sh.lastMissed?' · '+fmt(sh.lastMissed)+' left without buying':''));
  for(let i=0;i<G.PRODUCTS.length;i++){put('shelf'+i,fmt(sh.shelf[i]));put('backroom'+i,fmt(sh.backroom?.[i]||0));put('shelfPrice'+i,decimal(state.prices[i]));const cap=sh.backroom?G.shelfCapacity(state):sh.initialStock[i];$('#shelfBar'+i).style.width=(cap?Math.min(100,100*sh.shelf[i]/cap):0)+'%';
   const b=$('.shelf-item[data-i="'+i+'"]');if(b)b.setAttribute('aria-pressed',String(i===liveProduct));

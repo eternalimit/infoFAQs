@@ -145,10 +145,28 @@ body{background:#f4f0e2}.storefront{padding:12px;overflow:hidden}.store-hero{pos
 /* v3 keeps the navigation and operational controls separate during every shift. */
 .live-floor-content[hidden]{display:none!important}.backroom-count{margin-top:3px;color:#486853}.backroom-count b{font-variant-numeric:tabular-nums}.live-tip{background:#fff5d1;border:1px solid #dbca8a;border-radius:8px;padding:8px;font-size:12px;margin:8px 0;line-height:1.35}.live-side{margin:10px 0;background:#f7f8ef;border:1px solid #d8e2d2;border-radius:12px;padding:14px;display:grid;gap:12px}.live-side h2{font-size:20px}.live-side p{font-size:13px}.live-side button,.live-side select{min-height:48px}.v3-dock .live-actions{grid-template-columns:1fr 1fr}.v3-dock .live-actions button{min-height:50px;font-weight:850}.live-dock-status{font-size:11px;text-align:center;font-weight:750;color:#365a43;margin-top:5px;line-height:1.35}
 @media(max-width:720px){.live-v3 .live-dock{bottom:calc(63px + env(safe-area-inset-bottom));padding:8px 10px;background:#fffefa}.live-v3 .shell:has(.shop-live){padding-bottom:185px}.live-v3 .live-restock{margin-bottom:8px}.live-v3 .shelf-item{min-height:130px}.live-v3 .live-price{margin-top:6px}.live-v3 .shelf-item small{font-size:10px}.live-v3 .live-side{padding:10px}.live-v3 .live-time{gap:3px}.live-v3 .live-time .speed{padding:5px 6px}}
+
+/* Traffic is represented by original, animated figures in the aisle. Their
+   count is proportional to real arrivals/sales, not a second simulation. */
+.shop-aisle{--walk-time:1120ms;--walk-gap:72ms;position:relative;height:57px;overflow:hidden;margin-top:6px;border:1px solid #c5ba9c;border-radius:8px;background:repeating-linear-gradient(90deg,#f2e9cf 0,#f2e9cf 31px,#e3d7b9 32px,#f2e9cf 33px);pointer-events:none;isolation:isolate}
+.shop-aisle:after{content:'';position:absolute;left:0;right:0;top:28px;border-top:1px dashed #bfb28e;z-index:0}
+.aisle-entry,.aisle-exit{position:absolute;bottom:3px;color:#776d52;font-size:8px;font-weight:850;letter-spacing:.04em;z-index:1}.aisle-entry{left:5px}.aisle-exit{right:5px}
+.walkers{position:absolute;inset:0;pointer-events:none;z-index:2}
+.walker{position:absolute;width:15px;height:25px;top:2px;left:-18px;filter:drop-shadow(0 1px 1px #523f3130);animation-duration:var(--walk-time);animation-delay:calc(var(--offset)*var(--walk-gap));animation-timing-function:linear;animation-fill-mode:both;opacity:0}
+.walker.arriving{animation-name:shop-enter}.walker.departing{top:27px;animation-name:shop-leave;left:50%}
+.walker-head{position:absolute;left:4px;top:0;width:9px;height:9px;border-radius:50%;background:var(--skin);border-top:3px solid #45352e}
+.walker-torso{position:absolute;left:2px;top:8px;width:12px;height:11px;border-radius:4px 4px 2px 2px;background:var(--shirt);box-shadow:inset -2px 0 #0002}
+.walker-leg{position:absolute;top:17px;left:4px;width:3px;height:8px;background:#344c4d;border-radius:1px;transform-origin:50% 0;animation:shop-step calc(var(--walk-time)/4) ease-in-out infinite alternate}.walker-leg.right{left:10px;animation-direction:alternate-reverse}.walker-bag{position:absolute;left:12px;top:13px;width:7px;height:9px;border-radius:1px;background:#d1a449;border-top:2px solid #967439}
+.shop-aisle[data-speed="2"]{--walk-time:560ms;--walk-gap:36ms}.shop-aisle[data-speed="4"]{--walk-time:280ms;--walk-gap:18ms}
+.shop-aisle[data-paused="true"] .walker,.shop-aisle[data-paused="true"] .walker-leg{animation-play-state:paused}
+@keyframes shop-enter{0%{left:-18px;opacity:0}10%{opacity:1}85%{opacity:1}100%{left:calc(64% - 12px);opacity:0}}
+@keyframes shop-leave{0%{left:52%;opacity:0}12%{opacity:1}86%{opacity:1}100%{left:100%;opacity:0}}
+@keyframes shop-step{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
+@media(prefers-reduced-motion:reduce){.walker,.walker-leg{animation:none!important;opacity:1}.walker.arriving{left:calc(10% + var(--offset)*8%)}.walker.departing{left:calc(63% + var(--offset)*8%)}}
 </style>
 </head>
 <body>
 <header class="app-header"><div class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">y.</div><div><h1>YOUR.SHOP</h1><p>Farm to Fortune</p></div></div><div class="actions"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">Home</a><button data-action="help">How to play</button><button data-action="reset">New game</button></div></div><div id="ribbon-root"></div></header>
 <div id="save-warning" class="save-warning" hidden>Device storage is unavailable. Progress may not save; export your records from Money.</div><main id="app" class="shell"></main><div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>
-<script src="engine.js?v=playable-20261215-3"></script><script src="game.js?v=playable-20261215-3"></script>
+<script src="engine.js?v=playable-20261215-3-motion1"></script><script src="game.js?v=playable-20261215-3-motion1"></script>
 </body></html>
