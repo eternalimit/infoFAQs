@@ -23,14 +23,20 @@ async function main(){
    const b=(name)=>page.getByRole('button',{name,exact:true});
    const tap=async name=>{const l=b(name);await l.scrollIntoViewIfNeeded();await l.tap()};
    const check=async(label)=>{const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1,label+' horizontal overflow');
-    for(const el of await page.locator('.main-ribbon button:visible, .bottom button:visible, .live-dock button:visible, .live-side button:visible, .live-side select:visible').all()){
+    for(const el of await page.locator('.main-ribbon button:visible, .bottom button:visible, .live-dock button:visible, .live-side button:visible, .live-side select:visible, .phantom-toggle:visible').all()){
      const box=await el.boundingBox();assert.ok(box&&box.width>=44&&box.height>=44,label+' undersized touch target');
     }};
    await page.locator('#campaignMode').selectOption('daily');await tap('Open my shop');await check('storefront');assert.ok(await page.getByText('Opening plan ready',{exact:true}).isVisible());assert.equal(await page.locator('#pageView').count(),1);
+   const beforeNarration=await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1'));
+   assert.ok(await page.getByRole('region',{name:'The Invisible Hand'}).isVisible());
+   await tap('Hide Invisible Hand');assert.equal(await page.locator('#phantom-message-opening').isVisible(),false);
+   await page.reload();assert.equal(await page.locator('#phantom-message-opening').isVisible(),false);
+   await tap('Show Invisible Hand');assert.ok(await page.locator('#phantom-message-opening').isVisible());
+   assert.equal(await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1')),beforeNarration);
    await tap('Team');await page.locator('[data-action="staff"][data-id="cashier"]').tap();await tap('Shop');
    await page.locator('[data-action="plan-product"][data-i="0"]').tap();await tap('Raise Sunshine Lemonade price');await tap('Restock all');
    await tap('Market');await check('market');await tap('Set order');assert.ok(await page.getByRole('button',{name:'Raise Sunshine Lemonade price'}).isVisible());await tap('Shop');assert.ok(await page.getByText('Opening plan ready',{exact:true}).isVisible());
-   await tap('Open doors');await check('live floor');assert.ok(await page.locator('.live-street canvas').isVisible());assert.ok(await page.locator('#nextMove').isVisible());assert.ok(await page.locator('.live-street').evaluate(e=>e.getBoundingClientRect().bottom<document.querySelector('.shelf-grid').getBoundingClientRect().top));await page.clock.runFor(1700);
+   await tap('Open doors');await check('live floor');assert.ok(await page.locator('.live-street canvas').isVisible());assert.ok(await page.locator('#nextMove').isVisible());assert.equal(await page.locator('#nextMove').count(),1);assert.ok(await page.locator('.live-street').evaluate(e=>e.getBoundingClientRect().bottom<document.querySelector('.shelf-grid').getBoundingClientRect().top));await page.clock.runFor(1700);
    const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')));
    const pre=await state();assert.equal(pre.liveVersion,3);assert.ok(pre.shift.backroom.some(Boolean));
    assert.ok(pre.shift.lastArrivals>0);assert.ok(await page.locator('#arrivalWalkers .walker').count()>0);
@@ -48,11 +54,11 @@ async function main(){
    assert.ok(walking.stateUnchanged,'visual movement cannot change the account or inventory state');
 
    await page.locator('#liveRefill').tap();const filled=await state();assert.deepEqual(pre.shift.purchases,filled.shift.purchases);assert.ok(filled.shift.refilled.some(Boolean));
-   await tap('Market');await check('live market');await page.locator('#liveMarketProduct').selectOption('1');await page.locator('#liveMarketQuantity').selectOption('100');
-   const beforeBuy=await state();await page.locator('#liveMarketBuy').tap();const bought=await state();assert.ok(bought.shift.purchases[1].filled>beforeBuy.shift.purchases[1].filled);
+   await tap('Market');await check('live market');await page.locator('#liveMarketProduct').selectOption('1');assert.match(await page.locator('#nextMove').innerText(),/Delta Rice Bowls/);assert.equal(await page.locator('#nextMove').count(),1);await page.locator('#liveMarketQuantity').selectOption('100');
+   const beforeBuy=await state();await page.locator('#liveMarketBuy').tap();const bought=await state();assert.ok(bought.shift.purchases[1].filled>beforeBuy.shift.purchases[1].filled);assert.ok((await page.locator('#nextMove').innerText()).includes((bought.shift.purchases[1].available-bought.shift.purchases[1].filled).toLocaleString('en-US')));
    const tick=bought.shift.tick;await page.clock.runFor(1600);assert.ok((await state()).shift.tick>tick);
    await tap('Money');await check('live money');assert.ok(await page.getByRole('heading',{name:'Trading this week'}).isVisible());await tap('Team');await check('live team');assert.ok(await page.getByRole('heading',{name:'Team on duty'}).isVisible());await tap('Shop');
-   await tap('Pause');assert.equal(await page.locator('#shopAisle').getAttribute('data-paused'),'true');
+   await tap('Pause');assert.match(await page.locator('#nextMove').innerText(),/Time stands still/);assert.equal(await page.locator('#shopAisle').getAttribute('data-paused'),'true');
    assert.equal(await page.locator('#arrivalWalkers .walker').first().evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
    await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#arrivalWalkers .walker').first().evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
    const record=await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1'));
@@ -64,7 +70,7 @@ async function main(){
    assert.ok(await page.getByText('Saved campaigns (1)',{exact:true}).isVisible());
    await tap('Open my shop');await page.locator('.topbar .home-link').tap();
    await page.waitForURL('http://127.0.0.1:'+server.address().port+'/');
-   assert.deepEqual(errors,[]);console.log('PASS rendered customer walking, pause, reduced motion, live market, touch and saved shift',engine,width,height);
+   assert.deepEqual(errors,[]);console.log('PASS narrator accuracy, preference and state isolation; rendered customer walking, pause, reduced motion, live market, touch and saved shift',engine,width,height);
    if(process.env.SCREENSHOT_DIR){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,engine+'-'+width+'.png')})}
    await page.close();
   }

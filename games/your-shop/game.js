@@ -1,6 +1,8 @@
 'use strict';
 const G=window.SHOP,$=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('en-US'),money=n=>(n<0?'−$':'$')+fmt(Math.abs(n));const decimal=n=>'$'+Number(n).toFixed(2);
 const SAVE='your-shop-farm-to-fortune-v1',ARCHIVE=SAVE+'-archive';
+const PHANTOM_PREF=SAVE+'-phantom-hidden';let phantomHidden=false;
+try{phantomHidden=localStorage.getItem(PHANTOM_PREF)==='1'}catch{}
 let state=null,tab='floor',finance='self',manager='diaz',overlay='setup',noticeTimer,receiptView='summary',campaignMode='career',livePaused=true,liveProduct=0,liveSpeed=1,liveOrder='50';
 const viewByTab={overview:'goals',floor:'0',market:'0',finance:'performance',empire:'location0'};
 const PRODUCT_VIEWS=G.PRODUCTS.map((p,i)=>[String(i),p.name]);
@@ -44,6 +46,83 @@ function archiveMarkup(){const all=archives();return all.length?'<details class=
 function downloadRecords(){if(!state)return;const data=JSON.stringify({campaign:state,archived:archives()},null,2),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='YOUR-SHOP-campaign-records.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function toast(msg){$('#toast-root').innerHTML='<div class="toast">'+msg+'</div>';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#toast-root').innerHTML='',2400)}
 function set(n){if(!n)return false;state=n;save();render();return true}
+// The Phantom explains the market; it never changes the market or plays for you.
+// All amounts come from the current campaign or settled accounting records.
+function phantomSignal(s,phase,context={}){
+ const name=i=>G.PRODUCTS[i].name, event=()=>G.eventFor(s);
+ const say=(key,text)=>({key,text});
+ const sum=a=>a.reduce((n,q)=>n+q,0);
+ if(!s)return say('welcome','Every great market begins with a shopkeeper. Choose your capital and manager; I’ll watch the market while you run the store.');
+ if(phase==='close'){
+  const r=s.last;if(!r)return say('no-record','The books are not closed yet.');
+  if(s.status==='bankrupt')return say('bankrupt','The market doesn’t forgive unpaid bills. Cash ended at '+money(r.cash)+'. Your records will show where the money went.');
+  const missed=r.live?sum(r.live.stockouts)+sum(r.live.abandoned):Math.max(0,sum(r.demand)-sum(r.sales));
+  if(r.operating<0)return say('loss','You rang up '+money(r.revenue)+', but operations lost '+money(-r.operating)+'. Review the costs before your next opening.');
+  if(missed>0)return say('missed','You earned '+money(r.operating)+' in operating profit, but missed '+fmt(missed)+' potential sales. Empty shelves and long lines have a price.');
+  if(r.operating>0)return say('profit','The market rewarded your choices: '+money(r.operating)+' in operating profit. Keep enough cash for the next delivery.');
+  return say('break-even','You broke even on operations. Look for a better balance between price, sales volume and expenses.');
+ }
+ if(phase==='live'&&s.shift){
+  const sh=s.shift,stats=G.shiftStats(s),i=context.product??0;
+  if(context.paused)return say('paused','Time stands still while you plan. Check your stock, prices or cash, then resume when you’re ready.');
+  const bills=G.overhead(s)+Math.min(s.debt,500)+s.debt*.01;
+  if(stats.cash<bills)return say('reserve','Cash is '+money(stats.cash)+', below estimated wages, overhead and debt payments of '+money(bills)+'. Be careful buying more stock.');
+  if(context.tab==='market'){
+   const p=sh.purchases[i],remaining=Math.max(0,p.available-p.filled);
+   if(!remaining)return say('wholesale-empty-'+i,name(i)+' has no supplier units left this week. Scarcity is real; try another product or wait for the next harvest.');
+   return say('wholesale-'+i,'The growers have '+fmt(remaining)+' '+name(i)+' units left for you. Purchases use up those lots; choose the delivery size with cash in mind.');
+  }
+  if(context.tab==='finance')return say('cash','So far: '+money(stats.revenue)+' sales received, '+money(stats.cash)+' cash. Inventory expense and operating profit settle when the week closes.');
+  if(context.tab==='empire')return say('staff','Your checkout capacity is '+fmt(stats.capacity)+' sales per trading pulse. '+(sh.clerk?'Your extra cashier is already on duty.':'An extra cashier costs '+money(180*s.stores)+' this week; hire only if the line justifies it.'));
+  if(context.tab==='overview')return say('rivals','Your rivals compete for the same harvest and customers. Standings update at the end of each week; more revenue alone is not victory.');
+  if(stats.queued>0){
+   if(sh.assistTick!==sh.tick)return say('queue','I see '+fmt(stats.queued)+' waiting at checkout. Ring up before they lose patience.');
+   return say('queue-served','There are still '+fmt(stats.queued)+' waiting. You’ve helped this pulse.'+(sh.clerk?' Let the checkout team work.':' An extra cashier may improve throughput.'));
+  }
+  const low=sh.shelf.findIndex((q,j)=>q<=Math.floor(G.shelfCapacity(s)/3)&&sh.backroom?.[j]>0);
+  if(low>=0)return say('refill-'+low,name(low)+' is down to '+fmt(sh.shelf[low])+' on the shelf. Refill from the '+fmt(sh.backroom[low])+' already paid for in your backroom.');
+  const empty=sh.shelf.findIndex((q,j)=>q===0&&!sh.backroom?.[j]);
+  if(empty>=0){const remaining=Math.max(0,sh.purchases[empty].available-sh.purchases[empty].filled);return say('empty-'+empty,remaining?name(empty)+' is out of sellable stock. The Market has '+fmt(remaining)+' units left this week.':name(empty)+' is out of stock and suppliers are sold out. You can’t buy what the market doesn’t have.');}
+  if(sh.tick===0)return say('doors','The doors are open. Watch what the neighborhood chooses to buy; the customers set the pace.');
+  if(sh.lastMissed>0)return say('misses',fmt(sh.lastMissed)+' potential sales were missed this pulse. Check for stock shortages or checkout delays.');
+  if(sh.tick%5===0){const p=sh.purchases[i],r=(p.rivals||[]).filter(x=>x.price<s.prices[i]).sort((a,b)=>a.price-b.price)[0];if(r)return say('rival-'+i,r.name+' offers '+name(i)+' at '+decimal(r.price)+', versus your '+decimal(s.prices[i])+'. Lower prices may attract more demand, but reduce margin.');}
+  const room=sh.shelf.some((q,j)=>q<G.shelfCapacity(s)&&sh.backroom?.[j]>0);
+  if(room)return say('steady-refill','Sales are coming in. You can refill shelves with inventory you already own—no new wholesale charge.');
+  return say('steady','I counted '+fmt(sh.lastServed)+' completed sales this pulse. Keep an eye on customer demand and your cash reserve.');
+ }
+ if(G.budget(s)>s.cash)return say('opening-risk','Your opening plan is '+money(G.budget(s)-s.cash)+' more than you have in cash. Reduce orders or optional expenses before opening.');
+ const product=context.product??0;
+ if(context.tab==='market'){
+  const m=G.market(s,product),q=G.quote(s,product);
+  return say('open-market-'+product,name(product)+': '+fmt(m.available)+' units remain after competing buyers; best quote '+decimal(m.lowPrice)+(q.short?'. Your order is short '+fmt(q.short)+' units.':'. Compare actual supplier lots before committing.'));
+ }
+ if(context.tab==='finance')return say('opening-cash','You have '+money(s.cash)+' cash and a '+money(G.budget(s))+' opening commitment. Cash on hand and profit are different things.');
+ if(context.tab==='empire')return say('opening-team','Employees reduce missed sales only when they solve a real capacity problem. Their wages are due even on quiet weeks.');
+ if(context.tab==='overview')return say('opening-goal','Build three locations, earn 85 reputation and beat both rivals in cumulative operating profit by week 16.');
+ const short=G.PRODUCTS.findIndex((p,i)=>G.quote(s,i).short>0);
+ if(short>=0)return say('opening-short-'+short,name(short)+' is in short supply. Your order cannot be fully filled. Check the Market before opening.');
+ const order=sum(G.PRODUCTS.map((p,i)=>G.quote(s,i).filled));
+ if(s.week===1)return say('first',order?'Your manager has planned '+fmt(order)+' units for your first delivery. Open the doors when you’re ready; I’ll watch the market.':'Your lease is signed. Plan your first stock order before welcoming customers.');
+ const changes=G.PRODUCTS.map((p,i)=>({i,m:G.market(s,i)})).sort((a,b)=>Math.abs(b.m.priceChange)-Math.abs(a.m.priceChange)),move=changes[0];
+ if(move.m.priceChange!==0)return say('market-move-'+move.i,'New week, new prices. '+name(move.i)+' wholesale is '+(move.m.priceChange>0?'up ':'down ')+decimal(Math.abs(move.m.priceChange))+' from last week, now from '+decimal(move.m.lowPrice)+'. '+event().name+'.');
+ return say('new-week',event().text+' The opening order is ready to review.');
+}
+const PHANTOM_SLOTS=['setup','opening','planning','live','close'];
+function phantomCard(slot,signal,legacyId=''){
+ const safe=signal.text.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+ return '<section class="phantom-card" id="phantom-'+slot+'" aria-label="The Invisible Hand"><div class="phantom-head"><span class="phantom-mark" aria-hidden="true"><i></i><i></i></span><div><b>The Invisible Hand</b><small>Phantom · Market narrator</small></div><button type="button" class="phantom-toggle" id="phantom-toggle-'+slot+'" data-action="phantom-toggle" aria-expanded="'+(!phantomHidden)+'" aria-label="'+(phantomHidden?'Show':'Hide')+' Invisible Hand">'+(phantomHidden?'Show':'Hide')+'</button></div><p id="'+(legacyId||'phantom-message-'+slot)+'" data-phantom-message '+(phantomHidden?'hidden':'')+'>'+safe+'</p></section>';
+}
+function updatePhantom(s,context){
+ const el=$('#nextMove');if(!el)return;
+ const signal=phantomSignal(s,'live',context);
+ // Refresh only changed text; the message always agrees with the live figures,
+ // and never schedules its own simulation or modifies the campaign.
+ if(el.textContent!==signal.text)el.textContent=signal.text;
+}
+function togglePhantom(){
+ phantomHidden=!phantomHidden;try{localStorage.setItem(PHANTOM_PREF,phantomHidden?'1':'0')}catch{}
+ for(const slot of PHANTOM_SLOTS){const message=$(slot==='live'?'#nextMove':'#phantom-message-'+slot),btn=$('#phantom-toggle-'+slot);if(message)message.hidden=phantomHidden;if(btn){btn.textContent=phantomHidden?'Show':'Hide';btn.setAttribute('aria-expanded',String(!phantomHidden));btn.setAttribute('aria-label',(phantomHidden?'Show':'Hide')+' Invisible Hand');}}
+}
 function metric(g){if(g.name==='Lead rival operating profit')return (g.current<0?'−':'')+decimal(Math.abs(g.current))+' / '+decimal(g.target);return g.name.includes('value')||g.name.includes('profit')?money(g.current)+' / '+money(g.target):fmt(g.current)+' / '+g.target}
 function goals(){return G.metrics(state).map(g=>'<div><div class="goal-label"><span>'+g.name+'</span><span>'+metric(g)+'</span></div><div class="bar"><span style="width:'+Math.max(0,Math.min(100,g.current/g.target*100))+'%"></span></div></div>').join('')}
 function setup(){
@@ -54,7 +133,7 @@ function setup(){
  <div class="setup-select">${daily?'<b>Fixed financing: Bootstrap</b>':dropdown('financeChoice','Financing',G.FINANCE.map(x=>[x.id,x.name+' · '+money(x.cash)]),finance)}<p class="muted">${f.desc}</p></div>
  <div class="setup-select">${daily?'<b>Fixed manager: Alex Diaz</b>':dropdown('managerChoice','Manager',G.MANAGERS.map(x=>[x.id,x.name+' · '+money(x.wage)+'/wk']),manager)}<p class="muted"><b>${m.role}</b> · ${m.desc}</p></div>
  <div class="setup-total"><div><b>Signed lease & recruitment</b><small style="display:block">Opening costs: $6,800</small></div><strong>${money(f.cash-6800)} left</strong></div>
- <p class="muted">Your manager will prepare your first delivery. You can change the plan any time before opening.</p><button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}`;
+ ${phantomCard('setup',phantomSignal(null,'setup'))}<button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}`;
 }
 function productCards(only=null){
 return G.PRODUCTS.map((p,i)=>{
@@ -101,7 +180,7 @@ function storefront(){
  return `<section class="storefront panel compact-panel">
  <div class="store-hero"><canvas id="scene" width="600" height="210" aria-label="Your market in the Sacramento Valley"></canvas><span class="store-sign">READY TO OPEN</span><span class="store-place">${state.stores===1?'West Sacramento':state.stores+' shops'} · Week ${state.week}</span></div>
  <div class="store-head"><div><h2>${state.week===1?'Your first shop':'Ready for week '+state.week}?</h2><small>${e.name} · ${e.text}</small></div></div>
- ${friendly?'<div class="opening-guide"><span aria-hidden="true">'+(ready?'✓':'!')+'</span><div><b>'+(ready?'Opening plan ready':'Adjust your opening order')+'</b><small>'+(ready?'Open the doors when you’re ready. Your manager has prepared the order below.':'Your opening expenses exceed cash available. Reduce stock or expenses.')+'</small></div></div>'+subRibbon():''}
+ ${friendly?'<div class="opening-guide compact-ready"><span aria-hidden="true">'+(ready?'✓':'!')+'</span><b>'+(ready?'Opening plan ready':'Adjust your opening order')+'</b></div>'+phantomCard('opening',phantomSignal(state,'opening',{tab:'floor'}))+subRibbon():''}
  <div class="opening-shelves">${G.PRODUCTS.map((p,i)=>{const q=G.quote(state,i);return `<button class="opening-item" data-action="plan-product" data-i="${i}"><span class="product-icon" style="background:${p.color}">${p.icon}</span><span><b>${p.name}</b><small>${fmt(state.stock[i]+q.filled)} ready · ${fmt(G.estimate(state,i))} expected</small></span><strong>${decimal(state.prices[i])}</strong></button>`}).join('')}</div>
  <div class="opening-tools"><button class="secondary" data-action="auto">Plan stock</button><button class="secondary" data-action="promo">Promote shop</button></div>
  <div class="opening-cost"><span>Stock purchase <b>${money(order)}</b></span><span>Weekly bills <b>${money(G.overhead(state)+Math.min(state.debt,500)+state.debt*.01)}</b></span></div>
@@ -154,7 +233,7 @@ function receipt(){
  else if(receiptView==='rank')detail=standings();
  else if(receiptView==='shift')detail='<div class="summary-grid"><div><span>Customers served</span><b>'+fmt(r.sales.reduce((a,b)=>a+b,0))+'</b></div><div><span>Empty shelf losses</span><b>'+fmt(r.live.stockouts.reduce((a,b)=>a+b,0))+'</b></div><div><span>Left checkout line</span><b>'+fmt(r.live.abandoned.reduce((a,b)=>a+b,0))+'</b></div><div><span>Temporary cashier wages</span><b>'+money(r.live.staffCost)+'</b></div><div><span>Units restocked during trading</span><b>'+fmt((r.live.restocked||[]).reduce((a,b)=>a+b,0))+'</b></div></div>';
  else detail='<div class="summary-grid"><div><span>Cost of goods sold</span><b>'+money(r.cogs)+'</b></div><div><span>Spoilage</span><b>'+money(r.wasteCost)+'</b></div><div><span>Fixed costs, hiring & promotions</span><b>'+money(r.fixed+r.promo+(r.hiringCost||0))+'</b></div><div><span>Interest & investor share</span><b>'+money(r.interest+r.share)+'</b></div><div><span>Loan principal paid</span><b>'+money(r.principal)+'</b></div><div class="total"><span>Net profit</span><b>'+money(r.net)+'</b></div></div>';
- return '<div class="eyebrow">Trading results</div><h2>Week '+r.week+' complete</h2><p>'+r.event+' · '+fmt(r.sales.reduce((a,x)=>a+x,0))+' products sold.</p><div class="receipt-metrics"><div class="stat"><small>Revenue</small><strong>'+money(r.revenue)+'</strong></div><div class="stat"><small>Operating profit</small><strong class="'+(r.operating>=0?'positive':'negative')+'">'+money(r.operating)+'</strong></div><div class="stat"><small>Ending cash</small><strong>'+money(r.cash)+'</strong></div><div class="stat"><small>Reputation</small><strong>'+Math.round(r.rep)+'/100</strong></div></div>'+dropdown('receiptView','Receipt details',available,receiptView)+detail+'<button class="primary full" data-action="continue">'+(state.status==='playing'?'Plan week '+state.week:'See campaign result')+'</button>';
+ return '<div class="eyebrow">Trading results</div><h2>Week '+r.week+' complete</h2><p>'+r.event+' · '+fmt(r.sales.reduce((a,x)=>a+x,0))+' products sold.</p>'+(state.liveVersion>=3?phantomCard('close',phantomSignal(state,'close')):'')+'<div class="receipt-metrics"><div class="stat"><small>Revenue</small><strong>'+money(r.revenue)+'</strong></div><div class="stat"><small>Operating profit</small><strong class="'+(r.operating>=0?'positive':'negative')+'">'+money(r.operating)+'</strong></div><div class="stat"><small>Ending cash</small><strong>'+money(r.cash)+'</strong></div><div class="stat"><small>Reputation</small><strong>'+Math.round(r.rep)+'/100</strong></div></div>'+dropdown('receiptView','Receipt details',available,receiptView)+detail+'<button class="primary full" data-action="continue">'+(state.status==='playing'?'Plan week '+state.week:'See campaign result')+'</button>';
 }
 function ending(){let won=state.status==='won',dead=state.status==='bankrupt';return '<div class="result-badge">'+(won?'🏆':dead?'📉':'🏪')+'</div><div class="eyebrow">Campaign complete</div><h2>'+(won?'Retail empire achieved!':dead?'The shop ran out of cash.':'Good business. Not yet an empire.')+'</h2><p>'+(won?'You reached every campaign target and built a thriving local business.':dead?'Your liabilities exceeded available cash. Try smaller orders and lower fixed costs next time.':'Review the objectives below, adjust your strategy, and try another campaign.')+'</p><div class="end-goals">'+G.metrics(state).map(g=>'<div class="end-goal"><span>'+(g.current>=g.target?'✅':'◻️')+' '+g.name+'</span><span>'+metric(g)+'</span></div>').join('')+'</div>'+(competitive()?standings():'')+'<div class="receipt-metrics"><div class="stat"><small>Total sales</small><strong>'+money(state.revenue)+'</strong></div><div class="stat"><small>Products sold</small><strong>'+fmt(state.served)+'</strong></div></div><button class="primary full" data-action="reset-confirm">Start another campaign</button><button class="ghost full" style="width:100%;margin-top:10px" data-action="review">Review business records</button>'}
 function help(){return '<div class="eyebrow">Owner’s guide</div><h2>How to play</h2><div class="help-list"><div><h3>1. Start with capital</h3><p>Choose financing and a manager, then pay setup and recruitment costs for your 1,200 sq ft shop.</p></div><div><h3>2. Plan each week</h3><p>Visit the wholesale market to compare finite supplier lots and prices. Set retail prices, order inventory and select promotions. Demand changes by price, weather, events, reputation and stores. Smart restock is a forecast constrained by actual available supply.</p></div><div><h3>3. Trade and review</h3><p>In a live campaign, open the doors and serve customers over 18 traffic pulses. Help at checkout or hire a temporary cashier to clear busy lines. Change prices while trading. In new campaigns the shelf holds a limited quantity, with additional stock in the backroom. Refill shelves without paying again. Buy more in Market or hire a stock clerk between weeks. Between weeks, hire permanent checkout and stock staff in Team. The week settles automatically and pays operating costs, loan payments and investor share. Older campaigns still settle instantly. Unsold goods carry over, with some spoilage. Stockouts harm reputation.</p></div><div><h3>4. Expand</h3><p>Use Empire to buy upgrades and open stores. Each new location costs $8,500 and requires cash, reputation and time. Plan larger orders afterward.</p></div><div><h3>5. Win after 16 weeks</h3><p>'+(!state||competitive()?'Finish with 3 stores, 85 reputation and more cumulative operating profit than either rival. Rival prices and expansion react to market results. Rivals expense their purchases immediately; their unsold goods are not carried into the next week.':'Finish with 3 stores, 85 reputation, $110,000 business value and $100,000 operating profit.')+' Negative cash ends the campaign immediately.</p></div></div><div class="callout">All amounts and business outcomes are simulated. Progress is saved automatically in this browser.</div><button class="primary full" data-action="close">Back to game</button>'}
@@ -179,8 +258,8 @@ function liveBoard(){
  $('#app').innerHTML=`<section class="shop-live" aria-label="Live shop floor">
  <div class="live-top"><div><span class="live-open" id="liveStatus"></span><h2>Week ${state.week} · ${location}</h2></div><button type="button" class="secondary live-toggle" data-action="live-pause" id="livePause">Pause</button></div>
  <div class="live-progress"><span id="liveProgress"></span></div><div class="live-time"><span id="liveTime"></span><strong id="liveCash"></strong><button type="button" class="speed" data-action="live-speed" id="liveSpeed">1× speed</button></div>
- ${v3&&!showFloor?liveSecondary():''}<div class="live-floor-content" ${showFloor?'':'hidden'}>
- ${v3?'<div class="live-street"><canvas id="scene" width="600" height="210" aria-label="Illustration of your local shop, with animated customers on the sidewalk"></canvas><span class="street-sign" id="streetSign">Open</span>'+aisle+'</div>'+queue+'<div class="next-move" id="nextMove"></div>'+scores:''}
+ ${v3&&!showFloor?phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove')+liveSecondary():''}<div class="live-floor-content" ${showFloor?'':'hidden'}>
+ ${v3?'<div class="live-street"><canvas id="scene" width="600" height="210" aria-label="Illustration of your local shop, with animated customers on the sidewalk"></canvas><span class="street-sign" id="streetSign">Open</span>'+aisle+'</div>'+queue+(showFloor?phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove'):'')+scores:''}
  <div class="shop-scene"><div class="shop-scene-title"><b>${v3?'Your shelves':'YOUR.SHOP'}</b><span>${v3?'Tap to set price':'FARM FRESH MARKET'}</span></div>
  <div class="shelf-grid">${G.PRODUCTS.map((p,i)=>`<button type="button" class="shelf-item" data-action="live-select" data-i="${i}" aria-pressed="${liveProduct===i}" style="--product-color:${p.color}"><span class="shelf-icon">${p.icon}</span><span class="shelf-name">${p.name}</span><strong id="shelf${i}">${sh.shelf[i]}</strong><small>${v3?"on shelf / "+G.shelfCapacity(state):"on shelf"}</small>${v3?'<small class="backroom-count">Stockroom <b id="backroom'+i+'"></b></small>':''}<span class="shelf-meter"><i id="shelfBar${i}"></i></span><b id="shelfPrice${i}">${decimal(state.prices[i])}</b></button>`).join('')}</div>
  ${v3?'':aisle+queue}
@@ -234,7 +313,7 @@ function updateLive(){
   put('liveRefill',room?'Refill '+fmt(room)+' items':'Refill shelves');$('#liveRefill').disabled=!room;
   put('liveAssist',stats.queued?'Ring up · '+fmt(stats.queued)+' waiting':'Ring up');
   put('liveDockStatus',fmt(stats.sold)+' sold · '+money(stats.cash)+' cash · '+fmt(sh.backroom.reduce((a,b)=>a+b,0))+' in backroom');
-  put('nextMove',livePaused?'Take your time. Tap Resume when you’re ready.':stats.queued&&sh.assistTick!==sh.tick?'Customers are waiting. Tap Ring up!':room?'Stock is selling. Tap Refill to keep shelves full.':sh.shelf.some(q=>q===0)?'A shelf is empty. Shop the Market for more stock.':sh.tick===0?'Your doors are open. Welcome your first customers!':'You’re trading. Keep an eye on your shelves and checkout.');
+  updatePhantom(state,{paused:livePaused,tab,product:liveProduct});
   const quote=G.restockQuote(state,liveProduct,liveOrderSize()),current=sh.purchases[liveProduct];for(let j=0;j<current.offers.length;j++){const o=current.offers[j],used=current.fills.filter(f=>f.supplier===o.supplier).reduce((a,f)=>a+f.quantity,0);put('supplier'+j,o.supplier);put('supplierQuote'+j,decimal(o.unitPrice)+' · '+fmt(o.quantity-used)+' left');}
   put('marketRemaining',fmt(current.available-current.filled));put('marketBackroom',fmt(sh.backroom[liveProduct]));put('marketQuote',fmt(quote.filled)+' · '+money(quote.cost));put('marketCash',money(stats.cash));put('marketNote',quote.filled?'Your order uses only the remaining supplier lots.':quote.requested?'Suppliers are sold out for this week.':'Your remaining stock covers the forecast.');put('liveMarketBuy',quote.filled?'Buy '+fmt(quote.filled)+' · '+decimal(quote.cost):quote.requested?'Sold out':'Stock sufficient');if($('#liveMarketBuy'))$('#liveMarketBuy').disabled=!quote.filled||quote.cost>stats.cash;
   put('moneyCash',money(stats.cash));put('moneyRevenue',money(stats.revenue));put('moneyPurchases',money(sh.purchases.reduce((a,q)=>a+q.cost,0)));put('moneyBills',money(G.overhead(state)+sh.staffCost+Math.min(state.debt,500)+state.debt*.01));put('teamCashiers',1+Number(sh.clerk)+Number(!!state.staff?.cashier));put('teamCapacity',stats.capacity+' per pulse');
@@ -265,12 +344,13 @@ function render(){
  const time=Math.min(state.week,G.MAX_WEEKS),active=state.status==='playing';const rank=competitive()?1+G.ranking(state).filter(r=>r.profit>state.profit).length:null;
  const content=tab==='overview'?overview():tab==='floor'&&active?floor():tab==='market'?marketPage():tab==='empire'&&active?empire():financePage();
  $('#app').innerHTML=`<div class="weekbar"><h2>${active?'Week '+time:'Campaign complete'}</h2><span class="weekpill">${active?(state.challenge?'Daily · ':'')+(17-time)+' weeks remaining':state.status==='won'?'Victory':'Finished'}</span></div><div class="weeks">${Array.from({length:16},(_,i)=>'<div class="'+(i+1<state.week?'past':i+1===state.week?'current':'')+'"></div>').join('')}</div>
- <section class="stats compact-stats"><div class="stat"><small>Cash</small><strong class="num ${state.cash<0?'negative':''}">${money(state.cash)}</strong></div><div class="stat"><small>Op. profit</small><strong class="num">${money(state.profit)}</strong></div><div class="stat"><small>Reputation</small><strong>${Math.round(state.rep)}/100</strong></div><div class="stat"><small>Locations</small><strong>${state.stores}/3</strong></div></section>${rank?'<div class="race-status"><span>Race for profit · <b>Rank '+rank+' of 3'+(G.ranking(state).filter(r=>r.profit===state.profit).length>1?' (tied)':'')+'</b></span><button data-action="rank">Standings ›</button></div>':''}${active&&!(state.liveVersion>=2)?'<div class="migration compact-panel"><button class="primary full" data-action="enable-live">Switch to live trading</button><small>Keep your cash, stock, goals and all historical records. Live trading adds customer queues and staffing.</small></div>':''}${state.liveVersion>=3&&tab==='floor'&&currentView()==='shop'?'':subRibbon()}${content}${tab==='finance'?'<button class="ghost export-records" data-action="export">Export campaign records</button>':''}
+ <section class="stats compact-stats"><div class="stat"><small>Cash</small><strong class="num ${state.cash<0?'negative':''}">${money(state.cash)}</strong></div><div class="stat"><small>Op. profit</small><strong class="num">${money(state.profit)}</strong></div><div class="stat"><small>Reputation</small><strong>${Math.round(state.rep)}/100</strong></div><div class="stat"><small>Locations</small><strong>${state.stores}/3</strong></div></section>${rank?'<div class="race-status"><span>Race for profit · <b>Rank '+rank+' of 3'+(G.ranking(state).filter(r=>r.profit===state.profit).length>1?' (tied)':'')+'</b></span><button data-action="rank">Standings ›</button></div>':''}${active&&!(state.liveVersion>=2)?'<div class="migration compact-panel"><button class="primary full" data-action="enable-live">Switch to live trading</button><small>Keep your cash, stock, goals and all historical records. Live trading adds customer queues and staffing.</small></div>':''}${state.liveVersion>=3&&active&&!(tab==='floor'&&currentView()==='shop')?phantomCard('planning',phantomSignal(state,'opening',{tab,product:PRODUCT_VIEWS.some(v=>v[0]===currentView())?Number(currentView()):0})):''}${state.liveVersion>=3&&tab==='floor'&&currentView()==='shop'?'':subRibbon()}${content}${tab==='finance'?'<button class="ghost export-records" data-action="export">Export campaign records</button>':''}
  <p class="foot"><a href="/" style="color:inherit">InfoFAQs home</a> · YOUR.UNIVERSITY · © 2026 Richard Nathan Stein. All rights reserved. Your Company Incorporated.</p>
  <div class="bottom"><div><small>${active?'Opening order':'Final business value'}</small><strong>${money(active?G.budget(state):G.value(state))}</strong></div><button class="primary gold" data-action="${active?'advance':'ending'}" ${active&&G.budget(state)>state.cash?'disabled':''}> ${active?(state.liveVersion?'Open doors':'Trade & close week'):'View campaign result'}</button></div>`;
  drawScene();drawChart();renderModal();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,i=Number(b.dataset.i),d=Number(b.dataset.d),id=b.dataset.id;switch(a){
+case 'phantom-toggle':togglePhantom();break;
 case 'finance':finance=id;renderModal();break;case 'manager':manager=id;renderModal();break;
 case 'start':state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);state=G.enableLive(state,3);state.campaignId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);overlay='';tab='floor';viewByTab.market='0';viewByTab.floor='shop';viewByTab.empire='staff';set(G.auto(state));break;
 case 'help':if(state?.shift){livePaused=true;updateLive()}overlay='help';renderModal();break;case 'close':overlay=state?'':'setup';renderModal();break;case 'reset':if(state?.shift){livePaused=true;updateLive()}overlay=state?'reset':'setup';renderModal();break;
