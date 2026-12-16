@@ -66,7 +66,7 @@ c.click('tab',{id:'empire'});assert.match(c.all(),/Your team/);c.click('staff',{
 c.click('tab',{id:'floor'});c.click('plan-product',{i:0});assert.match(c.all(),/Sunshine Lemonade/);
 const price=c.current().prices[0];c.click('price',{i:0,d:0.5});assert.equal(c.current().prices[0],price+.5);
 c.click('auto');c.click('advance');assert.ok(c.current().shift);c.tick();
-assert.ok(c.current().shift.sales.some(Boolean));assert.match(c.all(),/live-street/);assert.notEqual(c.query('#nextMove').textContent,'');
+assert.ok(c.current().shift.sales.some(Boolean));assert.match(c.all(),/world-interior/);assert.match(c.all(),/world-storeroom/);assert.match(c.all(),/world-register/);assert.match(c.all(),/world-package/);assert.notEqual(c.query('#nextMove').textContent,'');
 assert.match(c.all(),/Check Maya Ortiz’s favorite product/);assert.notEqual(c.query('#storyLiveLine').textContent,'');
 const beforeCharacterCheck=c.current();c.click('story-favorite',{i:0});assert.equal(c.view('liveProduct'),0);assert.deepEqual(c.current(),beforeCharacterCheck);
 const beforeAdvice=c.current();

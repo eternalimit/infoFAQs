@@ -355,7 +355,34 @@ function liveSecondary(){
  if(tab==='empire')return '<section class="live-side"><h2>Team on duty</h2><div class="summary-grid"><div><span>Cashiers / shop</span><b id="teamCashiers"></b></div><div><span>Stock clerk</span><b>'+(state.staff?.stocker?'On duty':'Not hired')+'</b></div><div><span>Checkout capacity</span><b id="teamCapacity"></b></div></div><button type="button" class="secondary full" id="liveTeamHire" data-action="live-hire">Hire extra cashier</button><p class="muted">Temporary checkout help lasts this week. Hire permanent staff and expand between trading weeks.</p></section>';
  return '<section class="live-side"><h2>Rival standings</h2>'+standings()+'<p class="muted">Standings update when all stores close their weekly accounts.</p>'+goals()+'</section>';
 }
-function liveBoard(){
+// Real world objects use the original engine actions. All scenery is a read-only view.
+const WORLD_NAMES=['Lemonade','Rice bowls','Sprout bites','Lemon jars'];
+function worldShelf(p,i,s){
+ const sh=s.shift;
+ return '<button type="button" class="shelf-item world-shelf" data-action="live-select" data-i="'+i+'" aria-label="Select '+p.name+' shelf" aria-pressed="'+(liveProduct===i)+'" style="--product-color:'+p.color+'"><span class="world-shelf-label"><b>'+WORLD_NAMES[i]+'</b><strong id="shelfPrice'+i+'">'+decimal(s.prices[i])+'</strong></span><span class="world-fixture" aria-hidden="true">'+Array.from({length:8},(_,j)=>'<i class="world-package p'+i+'" id="worldPack'+i+'-'+j+'"><span>'+p.icon+'</span></i>').join('')+'</span><span class="world-shelf-count"><strong id="shelf'+i+'">'+fmt(sh.shelf[i])+'</strong> / '+G.shelfCapacity(s)+'<span class="backroom-count">Stock <b id="backroom'+i+'"></b></span></span><span class="shelf-meter" aria-hidden="true"><i id="shelfBar'+i+'"></i></span></button>';
+}
+function worldControls(){
+ return '<div class="world-controls"><div class="live-price"><div><small>Price tag</small><b id="liveProductName"></b></div><div class="stepper"><button type="button" data-action="live-price" data-d="-0.5" aria-label="Lower selected product price">−</button><strong id="livePrice"></strong><button type="button" data-action="live-price" data-d="0.5" aria-label="Raise selected product price">+</button></div></div><div class="live-restock"><button type="button" class="primary" data-action="live-restock" id="liveRestock"></button><small id="livePriceHint"></small><small id="liveRestockNote"></small></div></div>';
+}
+function worldAisle(){
+ return '<div class="shop-aisle world-aisle" id="shopAisle" aria-hidden="true"><span class="aisle-entry">ENTRANCE</span><span class="aisle-exit">EXIT</span><div id="arrivalWalkers" class="walkers"></div><div id="exitWalkers" class="walkers"></div></div>';
+}
+function worldCounter(active){
+ const refill=active?' id="liveRefill" data-action="live-refill"':' disabled';
+ const ring=active?' id="liveAssist" data-action="live-assist"':' disabled';
+ return '<div class="world-service"><button type="button" class="world-storeroom"'+refill+' aria-label="Refill shelves from stockroom"><span class="world-crates" aria-hidden="true"><i></i><i></i><i></i></span><b>Stockroom</b><span id="worldBackroom"></span><strong '+(active?'id="liveRefillLabel"':'')+'>Refill shelves</strong></button><div class="world-queue"><span id="liveQueue">0 waiting</span><div id="queuePeople" class="queue-people" aria-hidden="true"></div></div><button type="button" class="world-register"'+ring+' aria-label="Ring up customers at register"><span class="world-till" aria-hidden="true"><i></i><i></i><i></i></span><span id="liveCapacity"></span><b>Register</b><strong '+(active?'id="liveAssistLabel"':'')+'>Ring up</strong><small id="liveCashier"></small></button></div>';
+}
+function worldLiveBoard(){
+ const sh=state.shift,showFloor=tab==='floor',location=state.stores===1?'West Sacramento':state.stores+' locations';
+ const marketDock='<div class="live-dock v3-dock"><div class="live-actions"><button type="button" class="primary" id="liveAssist" data-action="live-assist">Ring up</button><button type="button" class="primary" id="liveRefill" data-action="live-refill">Refill shelves</button></div><div class="live-dock-status" id="liveDockStatus"></div></div>';
+ const world='<div class="world-interior" data-tier="'+(state.rep>=85?'favorite':state.rep>=65?'known':'new')+'" aria-label="Interactive shop interior"><div class="world-wall"><span class="world-window" aria-hidden="true"><i></i><i></i></span><div class="world-store-name">YOUR.SHOP<small>'+location+'</small></div><span class="world-open-sign" id="streetSign">OPEN</span></div><div class="world-floor"><div class="shelf-grid world-shelves">'+G.PRODUCTS.map((p,i)=>worldShelf(p,i,state)).join('')+'</div>'+worldAisle()+worldCounter(showFloor)+'</div><div class="world-event" id="liveNews" aria-live="off"></div></div>';
+ $('#app').innerHTML='<section class="shop-live world-live" aria-label="Live shop floor"><div class="live-top"><div><span class="live-open" id="liveStatus"></span><h2>Week '+state.week+' · '+location+'</h2></div><button type="button" class="secondary live-toggle" data-action="live-pause" id="livePause">Pause</button></div><div class="live-progress"><span id="liveProgress"></span></div><div class="live-time"><span id="liveTime"></span><strong id="liveCash"></strong><button type="button" class="speed" data-action="live-speed" id="liveSpeed">1× speed</button></div>'+
+  (!showFloor?phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove')+liveSecondary():'')+
+  '<div class="live-floor-content" '+(showFloor?'':'hidden')+'><div class="world-hud"><div><small>Sales</small><strong id="liveRevenue"></strong></div><div><small>Served</small><strong id="liveServed"></strong></div><div><small>Missed</small><strong id="liveMissed"></strong></div></div>'+storyLive(state)+world+worldControls()+(showFloor?phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove'):'')+'</div>'+(!showFloor?marketDock:'')+'</section>';
+ updateLive();
+}
+function liveBoard(){if(state.liveVersion>=3)worldLiveBoard();else legacyLiveBoard();}
+function legacyLiveBoard(){
  const sh=state.shift,stats=G.shiftStats(state),v3=state.liveVersion>=3,showFloor=!v3||tab==='floor',location=state.stores===1?'West Sacramento':state.stores+' locations';
  const aisle='<div class="shop-aisle" id="shopAisle" aria-hidden="true"><span class="aisle-entry">ENTRANCE</span><span class="aisle-exit">EXIT</span><div id="arrivalWalkers" class="walkers"></div><div id="exitWalkers" class="walkers"></div></div>';
  const queue='<div class="checkout-area"><div class="checkout-queue"><b>CHECKOUT LINE</b><div id="queuePeople" class="queue-people"></div><span id="liveQueue">0 waiting</span></div><div class="register"><span>REGISTER</span><strong>▤</strong><small id="liveCapacity"></small><span id="liveCashier"></span></div></div>';
@@ -410,13 +437,15 @@ function updateLive(){
  put('liveNews',sh.tick===0?'Doors open. Shoppers are on their way.':fmt(sh.lastArrivals)+' arrived · '+fmt(sh.lastServed)+' checked out'+(sh.lastMissed?' · '+fmt(sh.lastMissed)+' left without buying':''));
  for(let i=0;i<G.PRODUCTS.length;i++){put('shelf'+i,fmt(sh.shelf[i]));put('backroom'+i,fmt(sh.backroom?.[i]||0));put('shelfPrice'+i,decimal(state.prices[i]));const cap=sh.backroom?G.shelfCapacity(state):sh.initialStock[i];$('#shelfBar'+i).style.width=(cap?Math.min(100,100*sh.shelf[i]/cap):0)+'%';
   const b=$('.shelf-item[data-i="'+i+'"]');if(b)b.setAttribute('aria-pressed',String(i===liveProduct));
+  for(let j=0;j<8;j++){const pack=$('#worldPack'+i+'-'+j);if(pack)pack.setAttribute('data-stocked',String(j<Math.ceil(8*sh.shelf[i]/Math.max(1,cap))));}
+  if(b&&sh.backroom)b.setAttribute('data-stock',sh.shelf[i]===0?'empty':sh.shelf[i]<=cap/4?'low':'ready');
  }
  put('liveProductName',G.PRODUCTS[liveProduct].name);put('livePrice',decimal(state.prices[liveProduct])); $('[data-action="live-price"][data-d="-0.5"]').disabled=state.prices[liveProduct]<=G.PRODUCTS[liveProduct].min; $('[data-action="live-price"][data-d="0.5"]').disabled=state.prices[liveProduct]>=G.PRODUCTS[liveProduct].max;
  $('#liveAssist').disabled=livePaused||!stats.queued||sh.assistTick===sh.tick;
  for(const id of ['liveHire','liveTeamHire']){put(id,sh.clerk?'Extra cashier hired':'Hire cashier · '+money(180*state.stores));if($('#'+id))$('#'+id).disabled=sh.clerk;}
  if(sh.backroom){const room=sh.shelf.reduce((a,q,i)=>a+Math.min(sh.backroom[i],Math.max(0,G.shelfCapacity(state)-q)),0);
-  put('liveRefill',room?'Refill '+fmt(room)+' items':'Refill shelves');$('#liveRefill').disabled=!room;
-  put('liveAssist',stats.queued?'Ring up · '+fmt(stats.queued)+' waiting':'Ring up');
+  put($('#liveRefillLabel')?'liveRefillLabel':'liveRefill',room?'Refill '+fmt(room):'Refill shelves');put('worldBackroom',fmt(sh.backroom.reduce((a,b)=>a+b,0))+' in stock');$('#liveRefill').disabled=!room;
+  put($('#liveAssistLabel')?'liveAssistLabel':'liveAssist',stats.queued?'Ring up · '+fmt(stats.queued):'Ring up');
   put('liveDockStatus',fmt(stats.sold)+' sold · '+money(stats.cash)+' cash · '+fmt(sh.backroom.reduce((a,b)=>a+b,0))+' in backroom');
   updatePhantom(state,{paused:livePaused,tab,product:liveProduct});
   const quote=G.restockQuote(state,liveProduct,liveOrderSize()),current=sh.purchases[liveProduct];for(let j=0;j<current.offers.length;j++){const o=current.offers[j],used=current.fills.filter(f=>f.supplier===o.supplier).reduce((a,f)=>a+f.quantity,0);put('supplier'+j,o.supplier);put('supplierQuote'+j,decimal(o.unitPrice)+' · '+fmt(o.quantity-used)+' left');}
@@ -425,6 +454,11 @@ function updateLive(){
  }
  if(state.liveVersion>=2){const q=G.restockQuote(state,liveProduct,50*state.stores);put('liveRestock',q.filled?(sh.backroom?'Buy '+fmt(q.filled)+' for backroom':'Restock '+fmt(q.filled))+' · '+decimal(q.cost):'Supplier sold out');$('#liveRestock').disabled=!q.filled||q.cost>stats.cash;const current=sh.purchases[liveProduct],units=sh.initialStock[liveProduct],unitCost=units?(G.stockBook(state,liveProduct)+current.cost)/units:current.lowPrice;put('livePriceHint','Unit margin '+decimal(state.prices[liveProduct]-unitCost)+' · rival prices '+(current.rivals?.length?current.rivals.map(r=>decimal(r.price)).join(' / '):'not available'));put('liveRestockNote',state.staff?.stocker?'Stock clerk on duty · manual orders are optional':q.cost>stats.cash?'Not enough cash for this delivery':sh.backroom?'Delivery to backroom · use Refill to stock shelves':'Instant wholesale delivery · remaining market supply is finite');}
 
+}
+function worldFeedback(effect){
+ const world=$('.world-interior');if(!world)return;
+ world.setAttribute('data-effect',effect);
+ setTimeout(()=>world.setAttribute('data-effect',''),450);
 }
 function saveLive(next){if(!next)return false;state=next;save();updateLive();return true}
 let nextPulse=0;
@@ -456,7 +490,7 @@ function render(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,i=Number(b.dataset.i),d=Number(b.dataset.d),id=b.dataset.id;switch(a){
 case 'phantom-toggle':togglePhantom();break;
-case 'story-favorite':if(G.PRODUCTS[i]){if(state?.shift){liveProduct=i;updateLive();const priceBox=$('.live-price');if(priceBox?.scrollIntoView)priceBox.scrollIntoView({block:'center',behavior:'auto'});}else{tab='floor';viewByTab.floor=String(i);render();window.scrollTo({top:0,behavior:'auto'});}}break;
+case 'story-favorite':if(G.PRODUCTS[i]){if(state?.shift){liveProduct=i;updateLive();const priceBox=$('.live-price');if(state.liveVersion<3&&priceBox?.scrollIntoView)priceBox.scrollIntoView({block:'center',behavior:'auto'});}else{tab='floor';viewByTab.floor=String(i);render();window.scrollTo({top:0,behavior:'auto'});}}break;
 case 'story-rival':if(G.PRODUCTS[i]){tab='market';viewByTab.market=String(i);if(state?.shift)liveProduct=i;render();window.scrollTo({top:0,behavior:'auto'});}break;
 case 'finance':finance=id;renderModal();break;case 'manager':manager=id;renderModal();break;
 case 'start':state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);state=G.enableLive(state,3);state.campaignId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);overlay='';tab='floor';viewByTab.market='0';viewByTab.floor='shop';viewByTab.empire='staff';set(G.auto(state));break;
@@ -473,12 +507,12 @@ case 'promo':tab='floor';viewByTab.floor='promotion';render();break;
 case 'staff':{const n=G.staffChange(state,id,!state.staff?.[id]);if(n)set(n);else toast('Cannot change staff right now.');break}
 case 'export':downloadRecords();break;
 case 'restore':{const target=archives()[i];if(!target||!archiveCurrent())break;state=G.hydrate(target);overlay=state.status==='playing'?'':'ending';tab='floor';viewByTab.floor=state.liveVersion>=2?'shop':'0';viewByTab.empire=state.liveVersion>=2?'staff':'location0';livePaused=true;set(state);break}
-case 'live-refill':if(!saveLive(G.refillShelves(state)))toast('Shelves are full or backroom is empty.');break;
+case 'live-refill':if(!saveLive(G.refillShelves(state)))toast('Shelves are full or backroom is empty.');else worldFeedback('restocked');break;
 case 'live-market-buy':if(!saveLive(G.restock(state,liveProduct,liveOrderSize())))toast('This delivery is unavailable.');break;
 case 'live-restock':if(!saveLive(G.restock(state,liveProduct,50*state.stores)))toast('This delivery is unavailable.');break;
 case 'live-select':liveProduct=i;updateLive();break;
 case 'live-price':saveLive(G.shiftPrice(state,liveProduct,d));break;
-case 'live-assist':if(!livePaused)saveLive(G.assistCheckout(state));break;
+case 'live-assist':if(!livePaused&&saveLive(G.assistCheckout(state)))worldFeedback('checkout');break;
 case 'live-hire':if(!saveLive(G.hireClerk(state)))toast('Extra wages exceed available funds.');break;
 case 'advance':{if(!state.orders.some(x=>x>0)&&!state.stock.some(x=>x>0)&&!confirm('No products on your shelves. Trade anyway?'))break;if(state.liveVersion){beginLive();break}const n=G.advance(state);if(n){receiptView='summary';overlay='receipt';set(n)}else toast('Reduce your order to fit available cash.');break}
 case 'continue':overlay=state.status==='playing'?'':'ending';tab=state.status==='playing'?(state.liveVersion>=2?'floor':'market'):'overview';if(state.status==='playing'&&state.liveVersion>=2){viewByTab.floor='shop';state=G.auto(state);delete state.needsPlan;save()}render();window.scrollTo({top:0,behavior:'auto'});break;
