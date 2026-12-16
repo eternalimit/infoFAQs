@@ -443,10 +443,59 @@ body{background:#f4f0e2}.storefront{padding:12px;overflow:hidden}.store-hero{pos
  .town-building b{font-size:11px}.town-building small{font-size:10px}
 }
 
+/* A continuous pedestrian map. The owner walks the sidewalks and vertical alleys. */
+.town-page{max-width:480px}
+.town-map.walk-map{position:relative;isolation:isolate;aspect-ratio:1/1.1;padding:0;max-width:480px;background:repeating-linear-gradient(135deg,#a7c589 0 7px,#a2c087 7px 8px,#a7c589 8px 16px);border:3px solid #54734b;box-shadow:0 3px #d3c8a8;touch-action:manipulation}
+.walk-map .town-building{position:absolute;transform:translateX(-50%);width:26.5%;height:23%;min-height:0;z-index:2;gap:2px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#efdfbb;border:1px solid #b6a47d;box-shadow:0 3px #64784c;border-radius:5px}
+.walk-map .town-building:active{transform:translate(-50%,1px)}
+.walk-map .town-building b{font-size:clamp(10px,2.9vw,13px);line-height:1.03;max-width:100%}
+.walk-map .town-building small{font-size:clamp(9px,2.5vw,11px);line-height:1.04;max-width:100%}
+.walk-map .town-building-art{height:54%;min-height:29px;width:90%;max-width:none;flex:0 0 54%;margin:0}
+.walk-map .town-roof{height:36%}
+.walk-map .town-front{inset:29% 7% 0;border-top-width:6px}
+.walk-map .town-front>i:not(.town-door){height:55%}
+.walk-map .town-front>.town-door{height:83%}
+.walk-map .town-sign{top:18%;font-size:8px;line-height:12px}
+.walk-map .town-vacant{background:#d9d3b9;border-style:dashed}
+.walk-map .town-market .town-roof{clip-path:polygon(0 100%,0 60%,21% 2%,79% 2%,100% 60%,100% 100%)}
+.walk-map .town-market .town-front{border-top-color:#a77547;background:repeating-linear-gradient(90deg,#dab478 0 8px,#c59b60 8px 9px)}
+.walk-map .town-delta .town-roof,.walk-map .town-office .town-roof{clip-path:none;border-radius:2px}
+.walk-map .town-plaza .town-roof{background:repeating-linear-gradient(90deg,#d97a45 0 15%,#f9e0a0 15% 30%);clip-path:polygon(0 100%,50% 0,100% 100%)}
+.walk-map .town-plaza .town-front{background:#ad9561;border-top:4px solid #d58e47}
+.walk-map .town-orchard .town-roof{background:repeating-linear-gradient(110deg,#5f783f 0 12px,#859856 12px 16px)}
+.walk-map .town-owned .town-front{border-top-color:#346f49;background:#f6d69d}
+.town-alley{position:absolute;top:0;bottom:0;transform:translateX(-50%);width:6%;background:repeating-linear-gradient(0deg,#dbc9a1 0 14px,#b6a985 14px 15px);border-inline:1px solid #b0a37c;pointer-events:none}
+.walk-map .walk-road{position:absolute;left:0;right:0;height:7.1%;margin:0;transform:translateY(-50%);border-block:0;background:linear-gradient(0deg,#d8c8a2 0 22%,#888c7f 22% 77%,#d8c8a2 77% 100%);box-shadow:none;pointer-events:none;overflow:hidden;z-index:1}
+.walk-map .walk-road:before{border-top:1px dashed #e6deb9}
+.walk-map .town-car{height:11px;top:50%;transform:translateY(-50%);opacity:.75}
+.town-doorstep{width:14px;height:9px;position:absolute;z-index:3;background:#f7e9c1;border:1px solid #a79767;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.town-avatar{position:absolute;z-index:5;width:24px;height:35px;transform:translate(-50%,-89%);transition:left 100ms linear,top 100ms linear;pointer-events:none;filter:drop-shadow(1px 1px #273b36b0)}
+.town-avatar-label{position:absolute;left:50%;top:-10px;transform:translateX(-50%);background:#123d32;color:#fff;padding:1px 4px;font-size:8px;font-weight:900;line-height:11px;border-radius:4px;white-space:nowrap}
+.town-avatar-shadow{position:absolute;bottom:0;left:2px;width:20px;height:7px;border-radius:50%;background:#263c3750}
+.town-avatar-leg{position:absolute;bottom:2px;width:6px;height:10px;background:#2b4e51;border-radius:2px;transform-origin:50% 0}
+.town-avatar-leg.left{left:5px}.town-avatar-leg.right{right:5px}
+.town-avatar-body{position:absolute;left:3px;right:3px;bottom:8px;height:15px;background:#f0c554;border:2px solid #634d32;border-radius:5px 5px 3px 3px}
+.town-avatar-body i{position:absolute;inset:4px 2px 0;background:#397956;border-radius:2px 2px 0 0}
+.town-avatar-head{position:absolute;width:15px;height:15px;top:1px;left:4.5px;background:#d49a68;border:2px solid #76523e;border-top:6px solid #704b35;border-radius:50%}
+.town-avatar[data-walking="true"] .town-avatar-leg.left{animation:town-stride .22s ease-in-out infinite alternate}
+.town-avatar[data-walking="true"] .town-avatar-leg.right{animation:town-stride .22s ease-in-out infinite alternate-reverse}
+@keyframes town-stride{from{transform:rotate(25deg)}to{transform:rotate(-25deg)}}
+.town-walk-controls{display:flex;align-items:stretch;gap:5px;margin:7px 0 0}
+.town-direction{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:3px;flex:1}
+.town-direction button{min-width:44px;min-height:48px;display:grid;place-items:center;background:#ecdfbc;color:#284d39;border:1px solid #b2aa86;border-bottom:3px solid #968666;border-radius:8px;font-size:23px;font-weight:900;touch-action:manipulation}
+.town-interact{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:96px;flex:0 0 32%}
+.town-interact small{font-size:10px;line-height:1.05;min-height:11px;text-align:center;font-weight:800;color:#294f3a}
+.town-interact button{padding:5px;min-width:44px;min-height:44px;font-size:13px;line-height:1.1}
+.town-arrival{display:flex;justify-content:space-between;align-items:center;gap:7px;background:#e7edda;border:1px solid #bdcba6;border-radius:9px;padding:6px 7px;margin:6px auto;max-width:640px}
+.town-arrival b,.town-arrival small{display:block;line-height:1.15}.town-arrival b{font-size:12px}.town-arrival small{font-size:11px;margin-top:2px}
+.town-arrival button{min-height:44px;min-width:44px;padding:5px 8px;font-size:12px}
+@media(max-width:360px){.town-interact{min-width:78px;flex-basis:29%}.town-walk-controls{gap:4px}.town-direction{gap:2px}.town-direction button{font-size:20px}.walk-map .town-building{padding:3px 1px}.walk-map .town-building b{font-size:10px}.walk-map .town-building small{font-size:9px}.walk-map .town-sign{font-size:7px;line-height:10px}}
+@media(prefers-reduced-motion:reduce){.town-avatar{transition:none!important}.town-avatar-leg{animation:none!important}}
+
 </style>
 </head>
 <body>
 <header class="app-header"><div class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">y.</div><div><h1>YOUR.SHOP</h1><p>Farm to Fortune</p></div></div><div class="actions"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">Home</a><button data-action="help">How to play</button><button data-action="reset">New game</button></div></div><div id="ribbon-root"></div></header>
 <div id="save-warning" class="save-warning" hidden>Device storage is unavailable. Progress may not save; export your records from Money.</div><main id="app" class="shell"></main><div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>
-<script src="engine.js?v=playable-20261216-3-town1"></script><script src="game.js?v=playable-20261216-3-town1"></script>
+<script src="engine.js?v=playable-20261216-3-walk1"></script><script src="game.js?v=playable-20261216-3-walk1"></script>
 </body></html>

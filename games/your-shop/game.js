@@ -342,8 +342,8 @@ function storyEnding(s){
  return '<section class="story-finale '+(dead?'story-setback':'story-reward')+'" aria-label="Neighborhood story ending"><h3>'+title+'</h3><p>'+detail+'</p><p class="story-race">'+s.stores+' '+(s.stores===1?'shop':'shops')+' · '+loyal+'/4 loyal regulars'+(rival?' · '+(s.profit>=rival.profit?'Ahead of ':'Behind ')+rival.name+' by '+money(Math.abs(s.profit-rival.profit)):'')+'</p>'+storyCastList(s)+'</section>';
 }
 function ending(){let won=state.status==='won',dead=state.status==='bankrupt';return '<div class="result-badge">'+(won?'🏆':dead?'📉':'🏪')+'</div><div class="eyebrow">Campaign complete</div><h2>'+(won?'Retail empire achieved!':dead?'The shop ran out of cash.':'Good business. Not yet an empire.')+'</h2><p>'+(won?'You reached every campaign target and built a thriving local business.':dead?'Your liabilities exceeded available cash. Try smaller orders and lower fixed costs next time.':'Review the objectives below, adjust your strategy, and try another campaign.')+'</p>'+(state.liveVersion>=3?storyEnding(state):'')+'<div class="end-goals">'+G.metrics(state).map(g=>'<div class="end-goal"><span>'+(g.current>=g.target?'✅':'◻️')+' '+g.name+'</span><span>'+metric(g)+'</span></div>').join('')+'</div>'+(competitive()?standings():'')+'<div class="receipt-metrics"><div class="stat"><small>Total sales</small><strong>'+money(state.revenue)+'</strong></div><div class="stat"><small>Products sold</small><strong>'+fmt(state.served)+'</strong></div></div><button class="primary full" data-action="reset-confirm">Start another campaign</button><button class="ghost full" style="width:100%;margin-top:10px" data-action="review">Review business records</button>'}
-function help(){return '<div class="eyebrow">Owner’s guide</div><h2>How to play</h2><div class="help-list"><div><h3>1. Start with capital</h3><p>Choose financing and a manager, then pay setup and recruitment costs for your 1,200 sq ft shop.</p></div><div><h3>2. Plan each week</h3><p>Visit the wholesale market to compare finite supplier lots and prices. Set retail prices, order inventory and select promotions. Demand changes by price, weather, events, reputation and stores. Smart restock is a forecast constrained by actual available supply.</p></div><div><h3>3. Trade and review</h3><p>In a live campaign, open the doors and serve customers over 18 traffic pulses. Help at checkout or hire a temporary cashier to clear busy lines. Change prices while trading. In new campaigns the shelf holds a limited quantity, with additional stock in the backroom. Refill shelves without paying again. Buy more in Market or hire a stock clerk between weeks. Between weeks, hire permanent checkout and stock staff in Team. The week settles automatically and pays operating costs, loan payments and investor share. Older campaigns still settle instantly. Unsold goods carry over, with some spoilage. Stockouts harm reputation.</p></div><div><h3>4. Expand</h3><p>Use Empire to buy upgrades and open stores. Each new location costs $8,500 and requires cash, reputation and time. Plan larger orders afterward.</p></div><div><h3>5. Win after 16 weeks</h3><p>'+(!state||competitive()?'Finish with 3 stores, 85 reputation and more cumulative operating profit than either rival. Rival prices and expansion react to market results. '+(state?.competitionVersion===1?'This archived campaign keeps its original rival accounting: rivals expense purchases immediately.':'Rule set 2: all shops carry inventory forward, recognize weighted-average cost of goods sold and expense spoilage. Rival trading decisions remain a simplified weekly simulation.')+'':'Finish with 3 stores, 85 reputation, $110,000 business value and $100,000 operating profit.')+' Negative cash at weekly closing ends the campaign.</p></div></div><div class="callout">Neighborhood characters represent shopper groups, and their relationship hearts reflect actual product fulfillment. The story does not change market rules. All amounts and business outcomes are simulated. Progress is saved automatically in this browser.</div><button class="primary full" data-action="close">Back to game</button>'}
-function renderModal(){const root=$('#modal-root');if(!overlay){root.innerHTML='';return}let body=overlay==='setup'?setup():overlay==='receipt'?receipt():overlay==='ending'?ending():overlay==='help'?help():'<h2>Start a new game?</h2><p>Your current campaign and its financial records will be archived on this device.</p><button class="primary full" data-action="reset-confirm">Start new campaign</button><button class="ghost" style="width:100%;margin-top:12px" data-action="close">Keep playing</button>'+archiveMarkup();root.innerHTML='<div class="modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="'+overlay+'"><nav class="modal-nav" aria-label="Game navigation"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">InfoFAQs Home</a></nav>'+body+'</div></div>'}
+function help(){return '<div class="eyebrow">Owner’s guide</div><h2>How to play</h2><div class="help-list"><div><h3>1. Start with capital</h3><p>Choose financing and a manager, then pay setup and recruitment costs for your 1,200 sq ft shop.</p></div><div><h3>2. Plan each week</h3><p>Visit the wholesale market to compare finite supplier lots and prices. Set retail prices, order inventory and select promotions. Demand changes by price, weather, events, reputation and stores. Smart restock is a forecast constrained by actual available supply.</p></div><div><h3>3. Trade and review</h3><p>In a live campaign, open the doors and serve customers over 18 traffic pulses. Help at checkout or hire a temporary cashier to clear busy lines. Change prices while trading. In new campaigns the shelf holds a limited quantity, with additional stock in the backroom. Refill shelves without paying again. Buy more in Market or hire a stock clerk between weeks. Between weeks, hire permanent checkout and stock staff in Team. The week settles automatically and pays operating costs, loan payments and investor share. Older campaigns still settle instantly. Unsold goods carry over, with some spoilage. Stockouts harm reputation.</p></div><div><h3>4. Expand</h3><p>In Town, walk with the arrows, tap the sidewalks, or tap a building to walk to its door. Enter shops to compare prices and use the real market controls. Use Empire to buy upgrades and open stores. Each new location costs $8,500 and requires cash, reputation and time. Plan larger orders afterward.</p></div><div><h3>5. Win after 16 weeks</h3><p>'+(!state||competitive()?'Finish with 3 stores, 85 reputation and more cumulative operating profit than either rival. Rival prices and expansion react to market results. '+(state?.competitionVersion===1?'This archived campaign keeps its original rival accounting: rivals expense purchases immediately.':'Rule set 2: all shops carry inventory forward, recognize weighted-average cost of goods sold and expense spoilage. Rival trading decisions remain a simplified weekly simulation.')+'':'Finish with 3 stores, 85 reputation, $110,000 business value and $100,000 operating profit.')+' Negative cash at weekly closing ends the campaign.</p></div></div><div class="callout">Neighborhood characters represent shopper groups, and their relationship hearts reflect actual product fulfillment. The story does not change market rules. All amounts and business outcomes are simulated. Progress is saved automatically in this browser.</div><button class="primary full" data-action="close">Back to game</button>'}
+function renderModal(){if(overlay&&townWalking){cancelTownWalk();updateTownAvatar()}const root=$('#modal-root');if(!overlay){root.innerHTML='';return}let body=overlay==='setup'?setup():overlay==='receipt'?receipt():overlay==='ending'?ending():overlay==='help'?help():'<h2>Start a new game?</h2><p>Your current campaign and its financial records will be archived on this device.</p><button class="primary full" data-action="reset-confirm">Start new campaign</button><button class="ghost" style="width:100%;margin-top:12px" data-action="close">Keep playing</button>'+archiveMarkup();root.innerHTML='<div class="modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="'+overlay+'"><nav class="modal-nav" aria-label="Game navigation"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">InfoFAQs Home</a></nav>'+body+'</div></div>'}
 function overview(){
  if(currentView()==='rank')return '<section class="panel compact-panel"><h2>Rival standings</h2>'+standings()+'</section>';
  if(currentView()==='goals')return '<section class="mission compact-panel"><div class="eyebrow">Campaign objective</div><h2>Build a retail empire.</h2><p>'+(competitive()?'Outprofit your competitors by week 16.':'Hit every target before the end of week 16.')+'</p><div class="goals">'+goals()+'</div></section>';
@@ -354,14 +354,104 @@ function liveOrderSize(){if(liveOrder!=='smart')return Number(liveOrder);const s
 // Visiting a building never creates a separate inventory, clock or economic action.
 let townPlace='map';
 const TOWN_LOCATIONS=['West Sacramento','Yolo Crossing','River District'];
+// The avatar and pedestrian network are UI state only. Each doorway leads to
+// exactly one existing destination; routes never debit money, move stock or run a pulse.
+const TOWN_DOORS=[
+ ['shop','YOUR.SHOP',1,0],['market','Farm exchange',3,0],['delta','Delta Discount',5,0],
+ ['plaza','Market square',1,1],['orchard','Orchard Select',3,1],['office','Back office',5,1],
+ ['location1','Yolo Crossing',1,2],['location2','River District',3,2],['team','Staff room',5,2]
+];
+const TOWN_X=[3.5,19,34.5,50,65.5,81,96.5],TOWN_Y=[29,62,95];
+let townPosition=[1,0],townWalkTimer=null,townWalking=false,townWalkGeneration=0,townInterior='';
+const townDoor=id=>TOWN_DOORS.find(d=>d[0]===id);
+const townHere=()=>TOWN_DOORS.find(d=>d[2]===townPosition[0]&&d[3]===townPosition[1]);
+function townValid(p){return Array.isArray(p)&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[0]<TOWN_X.length&&p[1]>=0&&p[1]<TOWN_Y.length;}
+function townNeighbors(p){
+ const [x,y]=p;
+ return [[x-1,y],[x+1,y],...(x%2===0?[[x,y-1],[x,y+1]]:[])].filter(townValid);
+}
+function townRoute(from,to){
+ if(!townValid(from)||!townValid(to))return [];
+ const key=p=>p.join(','),queue=[[from]],seen=new Set([key(from)]);
+ for(let k=0;k<queue.length;k++){const route=queue[k],here=route[route.length-1];if(key(here)===key(to))return route.slice(1);for(const next of townNeighbors(here))if(!seen.has(key(next))){seen.add(key(next));queue.push([...route,next]);}}
+ return [];
+}
+function townAvatarMarkup(){
+ return '<div class="town-avatar" id="townAvatar" aria-hidden="true" style="left:'+TOWN_X[townPosition[0]]+'%;top:'+TOWN_Y[townPosition[1]]+'%" data-col="'+townPosition[0]+'" data-row="'+townPosition[1]+'"><span class="town-avatar-label">YOU</span><i class="town-avatar-shadow"></i><i class="town-avatar-leg left"></i><i class="town-avatar-leg right"></i><i class="town-avatar-body"><i></i></i><i class="town-avatar-head"></i></div>';
+}
+function townWalkStatus(){
+ const here=townHere(),label=here?'Outside '+here[1]:'On the sidewalk';
+ return '<div class="town-walk-controls"><div class="town-direction" aria-label="Walk controls">'+[['left','←'],['up','↑'],['down','↓'],['right','→']].map(([id,arrow])=>'<button type="button" data-action="town-step" data-id="'+id+'" aria-label="Walk '+id+'">'+arrow+'</button>').join('')+'</div><div class="town-interact"><small id="townWalkStatus" aria-live="polite">'+label+'</small><button type="button" class="primary" id="townEnter" data-action="town-enter" aria-label="'+(here?'Enter '+here[1]:'Enter nearest building')+'" '+(here?'':'disabled')+'>Enter</button></div></div>';
+}
+function updateTownAvatar(){
+ const avatar=$('#townAvatar');if(!avatar)return;
+ avatar.style.left=TOWN_X[townPosition[0]]+'%';avatar.style.top=TOWN_Y[townPosition[1]]+'%';avatar.setAttribute('data-col',String(townPosition[0]));avatar.setAttribute('data-row',String(townPosition[1]));avatar.setAttribute('data-walking',String(townWalking));
+ const here=townHere(),status=$('#townWalkStatus'),enter=$('#townEnter');
+ if(status)status.textContent=townWalking?'Walking…':here?'Outside '+here[1]:'On the sidewalk';
+ if(enter){enter.disabled=townWalking||!here;enter.setAttribute('aria-label',here?'Enter '+here[1]:'Enter nearest building');}
+}
+function cancelTownWalk(){
+ townWalkGeneration++;if(townWalkTimer!==null){clearTimeout(townWalkTimer);townWalkTimer=null}
+ townWalking=false;
+}
+function resetTownWalk(){cancelTownWalk();townPosition=[1,0];townInterior='';townPlace='map';}
+function inTownMap(){return !!state&&state.liveVersion>=3&&state.status==='playing'&&tab==='town'&&townPlace==='map'&&!overlay;}
+function townWalkTo(target,entry=''){
+ if(!inTownMap()||!townValid(target)||townWalking)return;
+ const route=townRoute(townPosition,target),token=++townWalkGeneration,reduce=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const finish=()=>{townWalkTimer=null;townWalking=false;updateTownAvatar();if(entry&&townHere()?.[0]===entry&&inTownMap())visitTown(entry)};
+ if(!route.length){finish();return;}
+ if(reduce){townPosition=target.slice();finish();return;}
+ townWalking=true;updateTownAvatar();
+ const move=()=>{
+  if(token!==townWalkGeneration||!inTownMap()){cancelTownWalk();updateTownAvatar();return;}
+  if(!route.length){finish();return;}
+  const next=route.shift(),avatar=$('#townAvatar');if(!avatar){cancelTownWalk();return;}
+  const duration=next[1]===townPosition[1]?100:180;
+  avatar.style.transitionDuration=duration+'ms';avatar.style.left=TOWN_X[next[0]]+'%';avatar.style.top=TOWN_Y[next[1]]+'%';
+  avatar.setAttribute('data-facing',next[0]<townPosition[0]?'left':next[0]>townPosition[0]?'right':next[1]<townPosition[1]?'up':'down');
+  townWalkTimer=setTimeout(()=>{if(token!==townWalkGeneration)return;townPosition=next;updateTownAvatar();move();},duration);
+ };
+ move();
+}
+function townStep(dir){
+ if(!inTownMap()||townWalking)return;
+ const [x,y]=townPosition,target=dir==='left'?[x-1,y]:dir==='right'?[x+1,y]:dir==='up'?[x,y-1]:dir==='down'?[x,y+1]:null;
+ if(townValid(target))townWalkTo(target);
+}
+function townEnter(){if(inTownMap()&&!townWalking){const here=townHere();if(here)visitTown(here[0]);}}
+function townGroundClick(e){
+ if(!inTownMap()||townWalking)return;
+ const map=e.target.closest('.town-map');if(!map)return;
+ const box=map.getBoundingClientRect(),x=100*(e.clientX-box.left)/box.width,y=100*(e.clientY-box.top)/box.height;
+ const nodes=TOWN_X.flatMap((a,i)=>TOWN_Y.map((b,j)=>({p:[i,j],dist:(a-x)**2+(b-y)**2}))).sort((a,b)=>a.dist-b.dist);
+ townWalkTo(nodes[0].p);
+}
+// Optional contextual counter greeting: the actual purchase/order/price controls
+// remain the existing market and player controls (there is no new haggling rule).
+function townVendorLine(){
+ const i=state.shift?liveProduct:Math.max(0,Math.min(3,Number(currentView())||0)),p=G.PRODUCTS[i],sh=state.shift,q=sh?sh.purchases[i]:G.market(state,i);
+ const left=q.available-(sh?q.filled:0);
+ return left?'“We have '+fmt(left)+' '+p.name.toLowerCase()+' units available. Review the lots before placing your order.”':'“The '+p.name.toLowerCase()+' lots are sold out for this week.”';
+}
+function townArrival(){
+ if(tab==='town'||tab!==({shop:'floor',market:'market',office:'finance',team:'empire'})[townInterior])return '';
+ const d=townDoor(townInterior);if(!d||!['shop','market','office','team'].includes(townInterior))return '';
+ const who={shop:['Your shop','Back at the counter'],market:['Farm exchange','Compare the growers’ remaining lots and set your order.'],office:['Back office','The ledger is ready to review.'],team:['Staff room','Talk to your team and manage your staffing.']}[townInterior];
+ return '<div class="town-arrival">'+(townInterior==='market'?storyPortrait({name:'Exchange clerk',skin:'#bf8b61',hair:'#493c30',shirt:'#81934d',style:'short'}):'')+'<span><b>'+who[0]+(townInterior==='market'?' · Exchange clerk':'')+'</b><small id="townArrivalLine">'+(townInterior==='market'?townVendorLine():who[1])+'</small></span><button type="button" class="secondary" data-action="town-back" aria-label="Walk back outside">Outside ↗</button></div>';
+}
+
 function townMap(){
  const sh=state.shift,events=G.eventFor(state),rivals=state.rivals||[];
  const lot=G.PRODUCTS.reduce((n,p,i)=>n+(sh?sh.purchases[i].available-sh.purchases[i].filled:G.market(state,i).available),0);
  const rivalLabel=id=>{const r=rivals.find(x=>x.id===id);return r?money(r.profit)+' profit':'Not in campaign'};
- const building=(id,sign,caption,theme,icon,extra='')=>'<button type="button" class="town-building '+theme+'" data-action="town-visit" data-id="'+id+'" aria-label="Visit '+sign+'"><span class="town-building-art" aria-hidden="true"><i class="town-roof"></i><i class="town-front"><i></i><i class="town-door"></i><i></i></i><i class="town-sign">'+icon+'</i></span><b>'+sign+'</b><small '+extra+'>'+caption+'</small></button>';
+ const building=(id,sign,caption,theme,icon,extra='')=>{const d=townDoor(id),x=TOWN_X[d[2]],y=TOWN_Y[d[3]];return '<button type="button" class="town-building '+theme+'" data-action="town-visit" data-id="'+id+'" aria-label="Visit '+sign+'" style="left:'+x+'%;top:'+(y-26)+'%"><span class="town-building-art" aria-hidden="true"><i class="town-roof"></i><i class="town-front"><i></i><i class="town-door"></i><i></i></i><i class="town-sign">'+icon+'</i></span><b>'+sign+'</b><small '+extra+'>'+caption+'</small></button>'};
  const owned=i=>i<state.stores;
  const plot=i=>building('location'+i,TOWN_LOCATIONS[i],owned(i)?'Your shop':i===state.stores?'For lease':'Future location',owned(i)?'town-owned':'town-vacant',owned(i)?'SHOP':'LEASE');
- return '<section class="town-page" aria-label="Playable neighborhood"><header class="town-heading"><div><h2>West Sacramento</h2><p>'+events.name+' · Week '+state.week+'</p></div><span class="town-owned-badge">'+state.stores+'/3 shops</span></header><div class="town-map" aria-label="Neighborhood map"><div class="town-block">'+building('shop','YOUR.SHOP',sh?'Open now':'Prepare to open','town-owned','SHOP')+building('market','Farm exchange',fmt(lot)+' units left','town-market','FARM','id="townLots"')+building('delta','Delta Discount',rivalLabel('delta'),'town-delta','SAVE')+'</div><div class="town-road" aria-hidden="true"><span class="town-tree"></span><span class="town-walking"><i></i><i></i></span><span class="town-car"></span><span class="town-tree"></span></div><div class="town-block">'+building('plaza','Market square',events.name,'town-plaza','EVENT')+building('orchard','Orchard Select',rivalLabel('orchard'),'town-orchard','FRESH')+building('office','Back office',sh?'Trading accounts':'Money & records','town-office','BOOKS')+'</div><div class="town-road town-road-two" aria-hidden="true"><span class="town-tree"></span><span class="town-walking"><i></i></span><span class="town-car"></span><span class="town-tree"></span></div><div class="town-block">'+plot(1)+plot(2)+building('team','Staff room','Hire & manage','town-team','TEAM')+'</div></div><div class="town-footer"><span aria-hidden="true">📍</span><span>Tap a building to enter. '+(sh?'Your shop keeps trading while you visit.':'Your next opening is up to you.')+'</span></div></section>';
+ const alleys=TOWN_X.filter((_,i)=>i%2===0).map(x=>'<i class="town-alley" style="left:'+x+'%" aria-hidden="true"></i>').join('');
+ const roads=TOWN_Y.map((y,i)=>'<div class="town-road walk-road '+(i===1?'town-road-two':'')+'" style="top:'+y+'%" aria-hidden="true"><span class="town-car"></span></div>').join('');
+ const stops=TOWN_DOORS.map(d=>'<i class="town-doorstep" aria-hidden="true" style="left:'+TOWN_X[d[2]]+'%;top:'+TOWN_Y[d[3]]+'%"></i>').join('');
+ return '<section class="town-page" aria-label="Playable neighborhood"><header class="town-heading"><div><h2>West Sacramento</h2><p>'+events.name+' · Week '+state.week+'</p></div><span class="town-owned-badge">'+state.stores+'/3 shops</span></header><div class="town-map walk-map" aria-label="Walkable neighborhood map">'+alleys+roads+stops+building('shop','YOUR.SHOP',sh?'Open now':'Prepare to open','town-owned','SHOP')+building('market','Farm exchange',fmt(lot)+' units left','town-market','FARM','id="townLots"')+building('delta','Delta Discount',rivalLabel('delta'),'town-delta','SAVE')+building('plaza','Market square',events.name,'town-plaza','EVENT')+building('orchard','Orchard Select',rivalLabel('orchard'),'town-orchard','FRESH')+building('office','Back office',sh?'Trading accounts':'Money & records','town-office','BOOKS')+plot(1)+plot(2)+building('team','Staff room','Hire & manage','town-team','TEAM')+townAvatarMarkup()+'</div>'+townWalkStatus()+'<div class="town-footer">Walk with the arrows or tap the sidewalk. Tap a shop to walk inside.'+(sh?' Trading continues while you explore.':'')+'</div></section>';
 }
 function townVisit(){
  if(townPlace==='map')return townMap();
@@ -386,6 +476,7 @@ function townVisit(){
  return townMap();
 }
 function visitTown(id){
+ const d=townDoor(id);if(!d)return;townPosition=[d[2],d[3]];townInterior=id;
  if(id==='shop'){tab='floor';viewByTab.floor='shop';}
  else if(id==='market'){tab='market';viewByTab.market=String(liveProduct);}
  else if(id==='office'){tab='finance';viewByTab.finance='performance';}
@@ -424,8 +515,8 @@ function worldLiveBoard(){
  const marketDock='<div class="live-dock v3-dock"><div class="live-actions"><button type="button" class="primary" id="liveAssist" data-action="live-assist">Ring up</button><button type="button" class="primary" id="liveRefill" data-action="live-refill">Refill shelves</button></div><div class="live-dock-status" id="liveDockStatus"></div></div>';
  const world='<div class="world-interior" data-tier="'+(state.rep>=85?'favorite':state.rep>=65?'known':'new')+'" aria-label="Interactive shop interior"><div class="world-wall"><span class="world-window" aria-hidden="true"><i></i><i></i></span><div class="world-store-name">YOUR.SHOP<small>'+location+'</small></div><span class="world-open-sign" id="streetSign">OPEN</span></div><div class="world-floor"><div class="shelf-grid world-shelves">'+G.PRODUCTS.map((p,i)=>worldShelf(p,i,state)).join('')+'</div>'+worldAisle()+worldCounter(showFloor)+'</div><div class="world-event" id="liveNews" aria-live="off"></div></div>';
  $('#app').innerHTML='<section class="shop-live world-live" aria-label="Live shop floor"><div class="live-top"><div><span class="live-open" id="liveStatus"></span><h2>Week '+state.week+' · '+location+'</h2></div><button type="button" class="secondary live-toggle" data-action="live-pause" id="livePause">Pause</button></div><div class="live-progress"><span id="liveProgress"></span></div><div class="live-time"><span id="liveTime"></span><strong id="liveCash"></strong><button type="button" class="speed" data-action="live-speed" id="liveSpeed">1× speed</button></div>'+
-  (!showFloor?(tab==='town'?liveSecondary()+phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove'):phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove')+liveSecondary()):'')+
-  '<div class="live-floor-content" '+(showFloor?'':'hidden')+'><div class="world-hud"><div><small>Sales</small><strong id="liveRevenue"></strong></div><div><small>Served</small><strong id="liveServed"></strong></div><div><small>Missed</small><strong id="liveMissed"></strong></div></div>'+storyLive(state)+world+worldControls()+(showFloor?phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove'):'')+'</div>'+(!showFloor?marketDock:'')+'</section>';
+  (!showFloor?townArrival()+(tab==='town'?liveSecondary()+phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove'):phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove')+liveSecondary()):'')+
+  '<div class="live-floor-content" '+(showFloor?'':'hidden')+'>'+(showFloor?townArrival():'')+'<div class="world-hud"><div><small>Sales</small><strong id="liveRevenue"></strong></div><div><small>Served</small><strong id="liveServed"></strong></div><div><small>Missed</small><strong id="liveMissed"></strong></div></div>'+storyLive(state)+world+worldControls()+(showFloor?phantomCard('live',phantomSignal(state,'live',{paused:livePaused,tab,product:liveProduct}),'nextMove'):'')+'</div>'+(!showFloor?marketDock:'')+'</section>';
  updateLive();
 }
 function liveBoard(){if(state.liveVersion>=3)worldLiveBoard();else legacyLiveBoard();}
@@ -478,7 +569,7 @@ function updateLive(){
  put('livePause',livePaused?'Resume':'Pause');put('liveSpeed',liveSpeed+'× speed');
  $('#liveProgress').style.width=100*sh.tick/G.SHIFT_TICKS+'%';
  put('liveTime',state.liveVersion>=3?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][Math.min(6,Math.floor(sh.tick*7/G.SHIFT_TICKS))]+' · '+sh.tick+'/'+G.SHIFT_TICKS:'Trading '+sh.tick+' / '+G.SHIFT_TICKS);put('liveCash','Cash '+money(stats.cash));put('liveQueue',fmt(stats.queued)+' waiting');
- const map=$('.town-map');if(map)map.setAttribute('data-paused',String(livePaused));put('townLots',fmt(sh.purchases.reduce((a,q)=>a+q.available-q.filled,0))+' units left');put('liveRevenue',money(stats.revenue));put('liveServed',fmt(stats.sold));put('liveMissed',fmt(stats.missed));
+ if(townInterior==='market'&&$('#townArrivalLine'))put('townArrivalLine',townVendorLine());const map=$('.town-map');if(map)map.setAttribute('data-paused',String(livePaused));put('townLots',fmt(sh.purchases.reduce((a,q)=>a+q.available-q.filled,0))+' units left');put('liveRevenue',money(stats.revenue));put('liveServed',fmt(stats.sold));put('liveMissed',fmt(stats.missed));
  put('liveCapacity',stats.capacity+' per pulse');put('liveCashier',(1+Number(sh.clerk)+Number(!!state.staff?.cashier))+' CASHIERS / SHOP');
  renderShopWalkers(sh,stats);put('storyLiveLine',storyLiveSignal(state));
  put('liveNews',sh.tick===0?'Doors open. Shoppers are on their way.':fmt(sh.lastArrivals)+' arrived · '+fmt(sh.lastServed)+' checked out'+(sh.lastMissed?' · '+fmt(sh.lastMissed)+' left without buying':''));
@@ -516,11 +607,12 @@ function liveTick(){
  if(state.shift.tick<G.SHIFT_TICKS)saveLive(G.stepShift(state));
  if(state.shift.tick===G.SHIFT_TICKS){const next=G.finishShift(state);if(next){livePaused=true;receiptView='summary';overlay='receipt';tab='overview';if(next.liveVersion>=2&&next.status==='playing')next.needsPlan=true;set(next)}}
 }
-function beginLive(){
+function beginLive(){townInterior='';townPosition=[1,0];
  const n=G.startShift(state);if(!n){toast('Reduce the order to fit your cash.');return}
  livePaused=false;liveProduct=0;liveSpeed=1;liveOrder='50';tab='floor';nextPulse=Date.now()+1500;set(n);window.scrollTo({top:0,behavior:'auto'});
 }
 function render(){
+ cancelTownWalk();
  document.body?.classList.toggle('friendly',Boolean(state?.liveVersion>=3));document.body?.classList.toggle('modern',Boolean(state?.liveVersion>=2&&(!state.shift||state.liveVersion>=3)));document.body?.classList.toggle('live-v3',Boolean(state?.liveVersion>=3&&state.shift));
  renderRibbon();
  if(state?.shift){liveBoard();renderModal();return}
@@ -530,23 +622,25 @@ function render(){
  const time=Math.min(state.week,G.MAX_WEEKS),active=state.status==='playing';const rank=competitive()?1+G.ranking(state).filter(r=>r.profit>state.profit).length:null;
  const content=tab==='town'?townVisit():tab==='overview'?overview():tab==='floor'&&active?floor():tab==='market'?marketPage():tab==='empire'&&active?empire():financePage();
  $('#app').innerHTML=`<div class="weekbar"><h2>${active?'Week '+time:'Campaign complete'}</h2><span class="weekpill">${active?(state.challenge?'Daily · ':'')+(17-time)+' weeks remaining':state.status==='won'?'Victory':'Finished'}</span></div><div class="weeks">${Array.from({length:16},(_,i)=>'<div class="'+(i+1<state.week?'past':i+1===state.week?'current':'')+'"></div>').join('')}</div>
- <section class="stats compact-stats"><div class="stat"><small>Cash</small><strong class="num ${state.cash<0?'negative':''}">${money(state.cash)}</strong></div><div class="stat"><small>Op. profit</small><strong class="num">${money(state.profit)}</strong></div><div class="stat"><small>Reputation</small><strong>${Math.round(state.rep)}/100</strong></div><div class="stat"><small>Locations</small><strong>${state.stores}/3</strong></div></section>${rank?'<div class="race-status"><span>Race for profit · <b>Rank '+rank+' of 3'+(G.ranking(state).filter(r=>r.profit===state.profit).length>1?' (tied)':'')+'</b></span><button data-action="rank">Standings ›</button></div>':''}${active&&!(state.liveVersion>=2)?'<div class="migration compact-panel"><button class="primary full" data-action="enable-live">Switch to live trading</button><small>Keep your cash, stock, goals and all historical records. Live trading adds customer queues and staffing.</small></div>':''}${state.liveVersion>=3&&active&&tab!=='town'&&!(tab==='floor'&&currentView()==='shop')?phantomCard('planning',phantomSignal(state,'opening',{tab,product:PRODUCT_VIEWS.some(v=>v[0]===currentView())?Number(currentView()):0})):''}${state.liveVersion>=3&&(tab==='town'||tab==='floor'&&currentView()==='shop')?'':subRibbon()}${content}${tab==='finance'?'<button class="ghost export-records" data-action="export">Export campaign records</button>':''}
+ <section class="stats compact-stats"><div class="stat"><small>Cash</small><strong class="num ${state.cash<0?'negative':''}">${money(state.cash)}</strong></div><div class="stat"><small>Op. profit</small><strong class="num">${money(state.profit)}</strong></div><div class="stat"><small>Reputation</small><strong>${Math.round(state.rep)}/100</strong></div><div class="stat"><small>Locations</small><strong>${state.stores}/3</strong></div></section>${rank?'<div class="race-status"><span>Race for profit · <b>Rank '+rank+' of 3'+(G.ranking(state).filter(r=>r.profit===state.profit).length>1?' (tied)':'')+'</b></span><button data-action="rank">Standings ›</button></div>':''}${active&&!(state.liveVersion>=2)?'<div class="migration compact-panel"><button class="primary full" data-action="enable-live">Switch to live trading</button><small>Keep your cash, stock, goals and all historical records. Live trading adds customer queues and staffing.</small></div>':''}${state.liveVersion>=3&&active&&tab!=='town'&&!(tab==='floor'&&currentView()==='shop')?phantomCard('planning',phantomSignal(state,'opening',{tab,product:PRODUCT_VIEWS.some(v=>v[0]===currentView())?Number(currentView()):0})):''}${state.liveVersion>=3&&(tab==='town'||tab==='floor'&&currentView()==='shop')?'':subRibbon()}${townArrival()}${content}${tab==='finance'?'<button class="ghost export-records" data-action="export">Export campaign records</button>':''}
  <p class="foot"><a href="/" style="color:inherit">InfoFAQs home</a> · YOUR.UNIVERSITY · © 2026 Richard Nathan Stein. All rights reserved. Your Company Incorporated.</p>
  <div class="bottom"><div><small>${active?'Opening order':'Final business value'}</small><strong>${money(active?G.budget(state):G.value(state))}</strong></div><button class="primary gold" data-action="${active?'advance':'ending'}" ${active&&G.budget(state)>state.cash?'disabled':''}> ${active?(state.liveVersion?'Open doors':'Trade & close week'):'View campaign result'}</button></div>`;
  drawScene();drawChart();renderModal();
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,i=Number(b.dataset.i),d=Number(b.dataset.d),id=b.dataset.id;switch(a){
-case 'town-visit':if(state?.liveVersion>=3&&state.status==='playing')visitTown(id);break;
-case 'town-back':townPlace='map';tab='town';render();window.scrollTo({top:0,behavior:'auto'});break;
-case 'town-price':if(G.PRODUCTS[i]){tab='floor';if(state.shift)liveProduct=i;else viewByTab.floor=String(i);render();window.scrollTo({top:0,behavior:'auto'});}break;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b){townGroundClick(e);return}if(b.disabled)return;const a=b.dataset.action,i=Number(b.dataset.i),d=Number(b.dataset.d),id=b.dataset.id;switch(a){
+case 'town-step':townStep(id);break;
+case 'town-enter':townEnter();break;
+case 'town-visit':if(state?.liveVersion>=3&&state.status==='playing'){const d=townDoor(id);if(d&&inTownMap())townWalkTo([d[2],d[3]],id);else if(d&&!overlay)visitTown(id);}break;
+case 'town-back':townInterior='';townPlace='map';tab='town';render();window.scrollTo({top:0,behavior:'auto'});break;
+case 'town-price':if(G.PRODUCTS[i]){townInterior='';townPosition=[1,0];tab='floor';if(state.shift)liveProduct=i;else viewByTab.floor=String(i);render();window.scrollTo({top:0,behavior:'auto'});}break;
 case 'phantom-toggle':togglePhantom();break;
 case 'story-favorite':if(G.PRODUCTS[i]){if(state?.shift){liveProduct=i;updateLive();const priceBox=$('.live-price');if(state.liveVersion<3&&priceBox?.scrollIntoView)priceBox.scrollIntoView({block:'center',behavior:'auto'});}else{tab='floor';viewByTab.floor=String(i);render();window.scrollTo({top:0,behavior:'auto'});}}break;
 case 'story-rival':if(G.PRODUCTS[i]){tab='market';viewByTab.market=String(i);if(state?.shift)liveProduct=i;render();window.scrollTo({top:0,behavior:'auto'});}break;
 case 'finance':finance=id;renderModal();break;case 'manager':manager=id;renderModal();break;
-case 'start':townPlace='map';state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);state=G.enableLive(state,3);state.campaignId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);overlay='';tab='floor';viewByTab.market='0';viewByTab.floor='shop';viewByTab.empire='staff';set(G.auto(state));break;
+case 'start':resetTownWalk();state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);state=G.enableLive(state,3);state.campaignId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);overlay='';tab='floor';viewByTab.market='0';viewByTab.floor='shop';viewByTab.empire='staff';set(G.auto(state));break;
 case 'help':if(state?.shift){livePaused=true;updateLive()}overlay='help';renderModal();break;case 'close':overlay=state?'':'setup';renderModal();break;case 'reset':if(state?.shift){livePaused=true;updateLive()}overlay=state?'reset':'setup';renderModal();break;
 case 'reset-confirm':if(!archiveCurrent())break;state=null;try{localStorage.removeItem(SAVE)}catch{}overlay='setup';tab='floor';viewByTab.floor='0';viewByTab.market='0';viewByTab.overview='goals';render();break;
-case 'rank':tab='overview';viewByTab.overview='rank';render();window.scrollTo({top:0,behavior:'auto'});break;case 'tab':if(id==='town')townPlace='map';if((tab==='floor'&&id==='market')||(tab==='market'&&id==='floor')){if(PRODUCT_VIEWS.some(v=>v[0]===currentView()))viewByTab[id]=currentView()}if(state?.liveVersion>=3&&!state.shift&&id==='floor')viewByTab.floor='shop';tab=id;render();window.scrollTo({top:0,behavior:'auto'});break;case 'prev-product':case 'next-product':viewByTab.floor=String(Math.max(0,Math.min(G.PRODUCTS.length-1,Number(currentView())+(a==='prev-product'?-1:1))));render();break;case 'price':set(G.amend(state,'price',i,state.prices[i]+d));break;
+case 'rank':tab='overview';viewByTab.overview='rank';render();window.scrollTo({top:0,behavior:'auto'});break;case 'tab':townInterior='';if(id==='town')townPlace='map';else if(id==='floor')townPosition=[1,0];if((tab==='floor'&&id==='market')||(tab==='market'&&id==='floor')){if(PRODUCT_VIEWS.some(v=>v[0]===currentView()))viewByTab[id]=currentView()}if(state?.liveVersion>=3&&!state.shift&&id==='floor')viewByTab.floor='shop';tab=id;render();window.scrollTo({top:0,behavior:'auto'});break;case 'prev-product':case 'next-product':viewByTab.floor=String(Math.max(0,Math.min(G.PRODUCTS.length-1,Number(currentView())+(a==='prev-product'?-1:1))));render();break;case 'price':set(G.amend(state,'price',i,state.prices[i]+d));break;
 case 'order':set(G.amend(state,'order',i,state.orders[i]+d));break;case 'auto':set(G.auto(state));toast('Forecast stock order updated.');break;
 case 'live-pause':livePaused=!livePaused;nextPulse=Date.now()+Math.round(1500/liveSpeed);updateLive();break;
 case 'live-speed':liveSpeed=liveSpeed===1?2:liveSpeed===2?4:1;nextPulse=Date.now()+Math.round(1500/liveSpeed);updateLive();break;
@@ -556,7 +650,7 @@ case 'plan-product':tab='floor';viewByTab.floor=String(i);render();window.scroll
 case 'promo':tab='floor';viewByTab.floor='promotion';render();break;
 case 'staff':{const n=G.staffChange(state,id,!state.staff?.[id]);if(n)set(n);else toast('Cannot change staff right now.');break}
 case 'export':downloadRecords();break;
-case 'restore':{townPlace='map';const target=archives()[i];if(!target||!archiveCurrent())break;state=G.hydrate(target);overlay=state.status==='playing'?'':'ending';tab='floor';viewByTab.floor=state.liveVersion>=2?'shop':'0';viewByTab.empire=state.liveVersion>=2?'staff':'location0';livePaused=true;set(state);break}
+case 'restore':{resetTownWalk();const target=archives()[i];if(!target||!archiveCurrent())break;state=G.hydrate(target);overlay=state.status==='playing'?'':'ending';tab='floor';viewByTab.floor=state.liveVersion>=2?'shop':'0';viewByTab.empire=state.liveVersion>=2?'staff':'location0';livePaused=true;set(state);break}
 case 'live-refill':if(!saveLive(G.refillShelves(state)))toast('Shelves are full or backroom is empty.');else worldFeedback('restocked');break;
 case 'live-market-buy':if(!saveLive(G.restock(state,liveProduct,liveOrderSize())))toast('This delivery is unavailable.');break;
 case 'live-restock':if(!saveLive(G.restock(state,liveProduct,50*state.stores)))toast('This delivery is unavailable.');break;
@@ -570,6 +664,7 @@ case 'expand':{let n=G.expand(state);if(set(n&&n.liveVersion>=2?G.auto(n):n))toa
 case 'upgrade':{if(set(G.upgrade(state,id)))toast('Upgrade installed.');break}
 case 'ending':overlay='ending';renderModal();break;case 'review':overlay='';tab='finance';render();break;
 }});
+document.addEventListener('keydown',e=>{if(!inTownMap()||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName||''))return;const dir={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'}[e.key];if(dir){e.preventDefault();townStep(dir)}else if(e.key==='Enter'&&e.target?.tagName!=='BUTTON'){e.preventDefault();townEnter()}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='campaignMode'){campaignMode=t.value;renderModal();return}
  if(t.id==='financeChoice'){finance=t.value;renderModal();return}
@@ -601,5 +696,5 @@ if(state?.liveVersion>=3){
  }
  rect(466,175,20,10,'#727f56');rect(469,171,14,5,'#f4d76c');text(12,17,'SACRAMENTO VALLEY',8,'#436a50');
 }
-if(typeof setInterval==='function'){setInterval(liveTick,100);document.addEventListener('visibilitychange',()=>{if(document.hidden&&state?.shift){livePaused=true;save();updateLive()}})}
+if(typeof setInterval==='function'){setInterval(liveTick,100);document.addEventListener('visibilitychange',()=>{if(document.hidden&&townWalking){cancelTownWalk();updateTownAvatar()}if(document.hidden&&state?.shift){livePaused=true;save();updateLive()}})}
 render();

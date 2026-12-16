@@ -34,7 +34,7 @@ test('Home is persistent in header and every game dialogue',()=>{
   assert.match(html,/<header[^>]*>[\s\S]*?<a class="home-link" href="\/" aria-label="Return to InfoFAQs home">Home<\/a>[\s\S]*?<\/header>/);
   assert.match(html,/\.app-header\{position:sticky;top:0;z-index:6/);
   assert.match(html,/\.modal-nav\{position:sticky;/);
-  assert.match(html,/<script src="game\.js\?v=playable-20261216-3-town1"><\/script>/);
+  assert.match(html,/<script src="game\.js\?v=playable-20261216-3-walk1"><\/script>/);
   const root={innerHTML:''};
   const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
   vm.createContext(box);
@@ -229,7 +229,7 @@ test('sticky header has separate 48px touch targets and no dropdown',()=>{
  const src=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8');
  assert.match(html,/\.main-ribbon button\{min-height:48px;min-width:48px/);
  assert.match(html,/\.sub-ribbon select,\.sub-ribbon \.secondary\{min-height:48px/);
- assert.match(src,/subRibbon\(\)\}\$\{content\}/);assert.match(src,/friendly\?[^\n]*subRibbon\(\)/);
+ assert.match(src,/subRibbon\(\)\}\$\{townArrival\(\)\}\$\{content\}/);assert.match(src,/friendly\?[^\n]*subRibbon\(\)/);
 });
 
 test('live shift locks orders and refuses premature or duplicate settlement',()=>{

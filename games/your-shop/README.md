@@ -93,3 +93,6 @@ have passed and Richard has authorized release.
 
 ## Playable neighborhood
 In live v3 campaigns, tap Town to enter nine destinations. The rival storefronts show the same real weekly quotes as the wholesale exchange. The farm market, back office and staff room link to existing actions. Visit vacant storefronts to check expansion requirements and open a new location when eligible. Owned locations share the existing network inventory and management. Live time continues away from the shop unless paused. The map adds no new engine rules or saved fields.
+
+## Walkable town
+The player avatar travels along three horizontal sidewalks and four connected vertical alleys. Tap the path, use the four directional buttons or keyboard arrows/WASD, and enter the nearby building. A building tap walks the same route and then enters. Returning outside keeps the avatar at the doorway. Movement is presentation-only and cannot alter stock, money, market lots, or the live trading clock. Live trading continues unless paused; reduced-motion preferences skip the travel animation. Existing ribbon shortcuts remain available.
