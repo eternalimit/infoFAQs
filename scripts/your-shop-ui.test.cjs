@@ -44,7 +44,9 @@ function client(store=new Map()){
 let c=client();
 assert.match(c.all(),/Open my shop/);assert.match(c.all(),/The Invisible Hand/);
 c.change('campaignMode','daily');c.click('start');
-assert.equal(c.current().liveVersion,3);assert.equal(c.current().challenge,'2026-12-15');
+assert.equal(c.current().liveVersion,3);assert.equal(c.current().competitionVersion,2);assert.equal(c.current().challenge,'2026-12-15');
+assert.notEqual(c.view('dailyKey("2026-12-15",3,1)'),c.view('dailyKey("2026-12-15",3,2)'));
+c.store.set(c.view('dailyKey("2026-12-15",3,1)'),JSON.stringify({profit:99999,status:'won'}));assert.equal(c.view('localBest("2026-12-15",3,1).profit'),99999);assert.equal(c.view('localBest("2026-12-15",3,2)'),null);
 assert.match(c.all(),/READY TO OPEN/);assert.match(c.all(),/Opening plan ready/);assert.ok(c.current().orders.some(Boolean));
 assert.equal((c.all().match(/id="pageView"/g)||[]).length,1);
 assert.match(c.all(),/Phantom · Market narrator/);
@@ -70,7 +72,7 @@ c.click('tab',{id:'finance'});assert.match(c.all(),/Trading this week/);assert.n
 c.click('live-pause');const snapshot=c.current();c.tick();assert.deepEqual(c.current(),snapshot);
 c=c.reload();assert.deepEqual(c.current(),snapshot);assert.match(c.query('#liveStatus').textContent,/PAUSED/);
 c.click('live-pause');while(c.current().shift){if(c.query('#liveRefill')&&!c.query('#liveRefill').disabled)c.click('live-refill');c.tick();}assert.equal(c.current().week,2);
-assert.match(c.all(),/Week 1 complete/);assert.match(c.all(),/id="phantom-close"/);c.change('receiptView','wholesale');assert.match(c.all(),/Actual wholesale purchases/);
+assert.match(c.all(),/Week 1 complete/);assert.match(c.all(),/id="phantom-close"/);c.change('receiptView','rank');assert.match(c.all(),/Rival accounting this week/);assert.match(c.all(),/Ending inventory book/);c.change('receiptView','wholesale');assert.match(c.all(),/Actual wholesale purchases/);
 c.click('continue');assert.ok(c.current().orders.some(Boolean));assert.match(c.all(),/Ready for week 2/);
 c.click('tab',{id:'finance'});assert.match(c.all(),/Performance/);c.change('pageView','balance');assert.match(c.all(),/Balance sheet/);
 const first=c.current();c.click('reset');c.click('reset-confirm');assert.equal(c.current(),null);assert.match(c.all(),/Saved campaigns \(1\)/);
@@ -83,5 +85,5 @@ while(c.current().status==='playing'){
  c.click('advance');while(c.current().shift)c.tick();c.click('continue');
 }
 const final=c.current();assert.equal(final.history.length,16);assert.match(c.all(),/Campaign complete/);
-assert.ok(final.history.every(r=>r.live&&r.live.ticks===G.SHIFT_TICKS));assert.equal(final.stores,3);
+assert.ok(final.history.every(r=>r.live&&r.live.ticks===G.SHIFT_TICKS));assert.ok(c.store.has(c.view('dailyKey("2026-12-15",3,2)')));assert.equal(c.view('localBest("2026-12-15",3,1).profit'),99999);assert.equal(final.stores,3);
 console.log('PASS UI event-loop full campaign:', JSON.stringify({weeks:final.history.length,status:final.status,stores:final.stores,cash:final.cash,profit:final.profit}));

@@ -38,7 +38,7 @@ async function main(){
    await tap('Market');await check('market');await tap('Set order');assert.ok(await page.getByRole('button',{name:'Raise Sunshine Lemonade price'}).isVisible());await tap('Shop');assert.ok(await page.getByText('Opening plan ready',{exact:true}).isVisible());
    await tap('Open doors');await check('live floor');assert.ok(await page.locator('.live-street canvas').isVisible());assert.ok(await page.locator('#nextMove').isVisible());assert.equal(await page.locator('#nextMove').count(),1);assert.ok(await page.locator('.live-street').evaluate(e=>e.getBoundingClientRect().bottom<document.querySelector('.shelf-grid').getBoundingClientRect().top));await page.clock.runFor(1700);
    const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')));
-   const pre=await state();assert.equal(pre.liveVersion,3);assert.ok(pre.shift.backroom.some(Boolean));
+   const pre=await state();assert.equal(pre.liveVersion,3);assert.equal(pre.competitionVersion,2);assert.ok(pre.shift.backroom.some(Boolean));
    assert.ok(pre.shift.lastArrivals>0);assert.ok(await page.locator('#arrivalWalkers .walker').count()>0);
    assert.ok(await page.locator('#exitWalkers .walker').count()>0);
    const walking=await page.evaluate(()=>{
@@ -65,7 +65,10 @@ async function main(){
    await page.reload();assert.equal(await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1')),record);
    await page.locator('[data-action="live-restock"]').tap();await tap('Resume');
    await tap('1× speed');await tap('2× speed');await page.clock.runFor(9000);
-   assert.ok(await page.getByText('Week 1 complete',{exact:true}).isVisible());await tap('Plan week 2');await tap('Money');await page.locator('#pageView').selectOption('balance');assert.ok(await page.getByRole('heading',{name:'Balance sheet'}).isVisible());
+   assert.ok(await page.getByText('Week 1 complete',{exact:true}).isVisible());await page.locator('#receiptView').selectOption('rank');
+   assert.ok(await page.getByRole('heading',{name:'Rival accounting this week'}).isVisible());
+   const rivalBook=page.locator('.rival-accounting details').first();await rivalBook.locator('summary').tap();assert.ok(await rivalBook.getByText('Ending inventory book',{exact:true}).isVisible());
+   const settled=await state();assert.ok(settled.last.rivals.every(r=>Array.isArray(r.inventory)&&r.inventory.length===4));await tap('Plan week 2');await tap('Money');await page.locator('#pageView').selectOption('balance');assert.ok(await page.getByRole('heading',{name:'Balance sheet'}).isVisible());
    await tap('New game');await tap('Start new campaign');
    assert.ok(await page.getByText('Saved campaigns (1)',{exact:true}).isVisible());
    await tap('Open my shop');await page.locator('.topbar .home-link').tap();

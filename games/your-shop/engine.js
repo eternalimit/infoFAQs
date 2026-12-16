@@ -30,15 +30,15 @@ const RIVALS=[
 {id:'delta',name:'Delta Discount',approach:'Low prices, high volume',priceFactor:.88,startCash:15500},
 {id:'orchard',name:'Orchard Select',approach:'Premium goods, loyal customers',priceFactor:1.10,startCash:20500}
 ];
-const MAX_WEEKS=16, START_COST=6000, EXPAND_COST=8500;
+const MAX_WEEKS=16, START_COST=6000, EXPAND_COST=8500, COMPETITION_VERSION=2;
 const rnd=(n)=>{let x=Math.sin(n*917.713+73.12)*100000;return x-Math.floor(x)};
 const round=n=>Math.round(n*100)/100;
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
 function eventFor(s){return EVENTS[Math.floor(rnd(s.seed+s.week*17)*EVENTS.length)]}
-function create(finance='self',manager='diaz',seed=Math.floor(Math.random()*1e8)){
+function create(finance='self',manager='diaz',seed=Math.floor(Math.random()*1e8),competitionVersion=COMPETITION_VERSION){
 const f=FINANCE.find(x=>x.id===finance),m=MANAGERS.find(x=>x.id===manager);
-if(!f||!m)throw Error('Invalid financing or manager');
-return {version:1,seed,finance,manager,week:1,cash:f.cash-START_COST-800,debt:f.debt,share:f.share,stores:1,rep:42,profit:0,revenue:0,served:0,stock:PRODUCTS.map(()=>0),stockValue:PRODUCTS.map(()=>0),marketVersion:1,competitionVersion:1,rivals:RIVALS.map(r=>({id:r.id,cash:r.startCash,stores:1,rep:r.id==='delta'?42:58,profit:0,revenue:0,prices:PRODUCTS.map(p=>round(p.price*r.priceFactor)),last:null})),prices:PRODUCTS.map(p=>p.price),orders:PRODUCTS.map(()=>0),marketing:0,acceptEvent:false,status:'playing',history:[],upgrades:[],last:null};
+if(!f||!m||![1,2].includes(competitionVersion))throw Error('Invalid financing, manager, or competition version');
+return {version:1,seed,finance,manager,week:1,cash:f.cash-START_COST-800,debt:f.debt,share:f.share,stores:1,rep:42,profit:0,revenue:0,served:0,stock:PRODUCTS.map(()=>0),stockValue:PRODUCTS.map(()=>0),marketVersion:1,competitionVersion,rivals:RIVALS.map(r=>({id:r.id,cash:r.startCash,stores:1,rep:r.id==='delta'?42:58,profit:0,revenue:0,prices:PRODUCTS.map(p=>round(p.price*r.priceFactor)),last:null,...(competitionVersion===2?{stock:PRODUCTS.map(()=>0),stockValue:PRODUCTS.map(()=>0)}:{})})),prices:PRODUCTS.map(p=>p.price),orders:PRODUCTS.map(()=>0),marketing:0,acceptEvent:false,status:'playing',history:[],upgrades:[],last:null};
 }
 // Deterministic simulated wholesale exchange. Every week growers offer finite lots,
 // outside buyers consume stock, and the remaining supply is repriced for market pressure.
@@ -62,17 +62,23 @@ function inventoryValue(s){return round(PRODUCTS.reduce((sum,p,i)=>sum+stockBook
 // Rival retail offers are set before the player plans orders. Existing campaigns
 // without competitionVersion continue on their original rules.
 function rivalsFor(s,i){
-  if(s.competitionVersion!==1||!Array.isArray(s.rivals))return [];
+  if(![1,2].includes(s.competitionVersion)||!Array.isArray(s.rivals))return [];
   const p=PRODUCTS[i],e=eventFor(s);
   return s.rivals.map((r,j)=>{
     const profile=RIVALS[j];
-    if(r.cash<=0)return {id:r.id,name:profile.name,price:r.prices[i],orders:0,stores:r.stores,rep:r.rep};
+    if(r.cash<=0)return {id:r.id,name:profile.name,price:r.prices[i],orders:0,stores:r.stores,rep:r.rep,...(s.competitionVersion===2?{demand:0,openingStock:r.stock[i]}:{})};
     const price=r.prices[i],demand=Math.max(0,Math.round(p.demand*r.stores*(.78+r.rep/190)*Math.pow(p.price/price,1.25)*e.base*(.86+.22*rnd(s.seed+s.week*211+i*73+j*193))));
+    if(s.competitionVersion===2){
+      // Carry stock before placing fresh orders. Budget each product at the upper
+      // bound of the same two wholesale quotes, so procurement cannot overdraw cash.
+      const openingStock=r.stock[i],orders=Math.min(Math.max(0,demand-openingStock),Math.floor(r.cash/(PRODUCTS.length*p.cost*2.3)));
+      return {id:r.id,name:profile.name,price,orders,stores:r.stores,rep:r.rep,demand,openingStock};
+    }
     return {id:r.id,name:profile.name,price,orders:Math.min(demand,Math.floor(r.cash/(PRODUCTS.length*p.cost*1.25))),stores:r.stores,rep:r.rep};
   });
 }
 function retailPressure(s,i){
-  const p=PRODUCTS[i],offers=rivalsFor(s,i).filter(r=>r.orders>0);
+  const p=PRODUCTS[i],offers=rivalsFor(s,i).filter(r=>r.orders>0||(s.competitionVersion===2&&r.demand>0&&r.openingStock>0));
   if(!offers.length)return 1;
   const weights=offers.reduce((sum,r)=>sum+r.stores,0);
   const rivalPrice=offers.reduce((sum,r)=>sum+r.price*r.stores,0)/weights;
@@ -103,12 +109,21 @@ function market(s,i){
   const pressure=gross?outsideDemand/gross:1.5;
   const prior=s.last?.market?.[i],carry=prior?.available?Math.min(1,prior.filled/prior.available):0;
   const factor=clamp(.66+.67*pressure+.10*carry+.12*(1-harvestFactor),.68,1.9);
-  const firstQty=Math.floor(available*(.52+.16*rnd(seed+week*419+i*317)));
+  const tierShare=.52+.16*rnd(seed+week*419+i*317),firstQty=Math.floor(available*tierShare);
   const first=round(Math.max(.25,p.cost*factor));
   const second=round(first*(1.12+.08*rnd(seed+week*499+i*557)));
   const previous=prior?.lowPrice??p.cost;
   let alloc=competitorFilled;
-  const rivals=rivalOrders.map(r=>{const filled=Math.min(alloc,Math.floor(r.orders*(outsideDemand?competitorFilled/outsideDemand:0)));alloc-=filled;return {...r,filled};});
+  const rivals=rivalOrders.map(r=>{
+    const filled=Math.min(alloc,Math.floor(r.orders*(outsideDemand?competitorFilled/outsideDemand:0)));alloc-=filled;
+    if(s.competitionVersion!==2)return {...r,filled};
+    // Competing buyers get their allocated share of both published supplier tiers.
+    // Named rivals pay the same unit quotes as the player; no fictional fixed cost.
+    const cheap=Math.floor(filled*tierShare),expensive=filled-cheap;
+    const fills=[{supplier:GROWERS[i][0],quantity:cheap,unitPrice:first},{supplier:GROWERS[i][1],quantity:expensive,unitPrice:second}].filter(f=>f.quantity>0);
+    const cost=fills.reduce((a,f)=>a+f.quantity*Math.round(f.unitPrice*100),0)/100;
+    return {...r,filled,cost,fills};
+  });
   return {product:p.id,gross,outsideDemand,competitorFilled,available,pressure,harvestFactor,rivals,
     condition:available===0?'Sold out':pressure>.66?'Tight supply':pressure<.45?'Abundant harvest':'Balanced',
     lowPrice:first,priceChange:round(first-previous),
@@ -144,7 +159,7 @@ function upgrade(s,id){const u=UPGRADES.find(x=>x.id===id);if(!u||s.shift||s.sta
 function ranking(s){
  return [{id:'player',name:'YOUR.SHOP',profit:s.profit,stores:s.stores},...(s.rivals||[]).map((r,j)=>({id:r.id,name:RIVALS[j].name,profit:r.profit,stores:r.stores}))].sort((a,b)=>b.profit-a.profit||b.stores-a.stores||a.id.localeCompare(b.id));
 }
-function metrics(s){if(s.competitionVersion===1&&s.rivals?.length){
+function metrics(s){if([1,2].includes(s.competitionVersion)&&s.rivals?.length){
  return [{name:'Open 3 locations',current:s.stores,target:3},{name:'Reputation',current:s.rep,target:85},{name:'Lead rival operating profit',current:s.profit,target:round(Math.max(0,...s.rivals.map(r=>r.profit))+.01)}];
  }return [{name:'Open 3 locations',current:s.stores,target:3},{name:'Reputation',current:s.rep,target:85},{name:'Business value',current:value(s),target:110000},{name:'Cumulative operating profit',current:s.profit,target:100000}]}
 // A shift compresses one trading week into 18 deterministic traffic pulses.
@@ -267,22 +282,26 @@ function finishShift(s){
  if(!s.shift||s.shift.tick!==SHIFT_TICKS||s.status!=='playing')return null;
  return advance(s,s.shift);
 }
+// One inventory accounting rule for every shop in competition version 2:
+// opening book + purchases = cost of goods sold + spoilage + ending book.
+function inventorySettlement(i,openingUnits,openingBook,filled,purchaseCost,sold,cold=false){
+ const available=openingUnits+filled,left=available-sold,spoiled=Math.floor(left*(cold?.04:(i===0||i===2?.14:.04)));
+ const bookCents=Math.round(openingBook*100)+Math.round(purchaseCost*100);
+ const soldCents=available?Math.round(bookCents*sold/available):0,wasteCents=left?Math.round((bookCents-soldCents)*spoiled/left):0;
+ return {openingUnits,openingBook,filled,purchaseCost,sold,spoiled,stock:left-spoiled,cogs:soldCents/100,spoilage:wasteCents/100,endingBook:(bookCents-soldCents-wasteCents)/100};
+}
 function advance(s,live=null){
 if(s.status!=='playing'||(s.liveVersion>=2&&!s.shift)||budget(s)>s.cash+.0001||(s.shift&&(!live||live!==s.shift||live.tick!==SHIFT_TICKS)))return null;
 const n=hydrate(s),e=eventFor(s),m=MANAGERS.find(m=>m.id===s.manager);
 const sales=[],waste=[],costs=[],demand=[],marketReceipt=[];let rev=0,cogs=0,wasteCost=0,units=0,totalDemand=0;
 PRODUCTS.forEach((p,i)=>{
   const d=live?live.demand[i]:Math.round(estimate(s,i)*(.90+rnd(s.seed+s.week*311+i*43)*.20));
-  const purchase=live?live.purchases[i]:quote(s,i),openingBook=stockBook(s,i),bookCents=Math.round(openingBook*100)+Math.round(purchase.cost*100);
-  demand[i]=d;const avail=s.stock[i]+purchase.filled;const sold=live?live.sales[i]:Math.min(d,avail);const left=avail-sold;
-  const spoiled=Math.floor(left*(s.upgrades.includes('cold')?.04:(i===0||i===2?.14:.04)));
-  // Weighted-average cost; allocate cents once; exactly reconcile opening + purchases
-  // to COGS, spoilage and ending inventory, even across changing supplier prices.
-  const soldCents=avail?Math.round(bookCents*sold/avail):0;
-  const spoiledCents=left?Math.round((bookCents-soldCents)*spoiled/left):0;
-  sales[i]=sold;waste[i]=spoiled;costs[i]=soldCents/100;rev+=live?live.revenueCents[i]/100:sold*s.prices[i];
-  cogs+=soldCents/100;wasteCost+=spoiledCents/100;n.stock[i]=left-spoiled;n.stockValue[i]=(bookCents-soldCents-spoiledCents)/100;
-  marketReceipt[i]={...purchase,openingBook,endingBook:n.stockValue[i],cogs:soldCents/100,spoilage:spoiledCents/100};
+  const purchase=live?live.purchases[i]:quote(s,i),openingBook=stockBook(s,i);
+  demand[i]=d;const avail=s.stock[i]+purchase.filled,sold=live?live.sales[i]:Math.min(d,avail);
+  const booked=inventorySettlement(i,s.stock[i],openingBook,purchase.filled,purchase.cost,sold,s.upgrades.includes('cold'));
+  sales[i]=sold;waste[i]=booked.spoiled;costs[i]=booked.cogs;rev+=live?live.revenueCents[i]/100:sold*s.prices[i];
+  cogs+=booked.cogs;wasteCost+=booked.spoilage;n.stock[i]=booked.stock;n.stockValue[i]=booked.endingBook;
+  marketReceipt[i]={...purchase,openingBook,endingBook:n.stockValue[i],cogs:booked.cogs,spoilage:booked.spoilage};
   units+=sold;totalDemand+=d;
 });
 const fixed=overhead(s)+(live?live.staffCost:0),promo=s.marketing+(s.acceptEvent?e.cost:0),purchaseCost=live?procurement(s):orderCost(s),interest=round(s.debt*.01);
@@ -317,11 +336,36 @@ if(n.competitionVersion===1&&Array.isArray(n.rivals)){
     return {...r,cash:nextCash,stores,rep,prices,profit:round(r.profit+operating),revenue:round(r.revenue+revenue),last:{sales,revenue:round(revenue),procurement:round(procurement),operating,expanded:growth}};
   });
   receipt.rivals=n.rivals.map(r=>({id:r.id,stores:r.stores,profit:r.profit,...r.last}));
+}else if(n.competitionVersion===2&&Array.isArray(n.rivals)){
+  n.rivals=n.rivals.map((r,j)=>{
+    const profile=RIVALS[j],inventory=[];let sales=0,revenueCents=0,procurementCents=0,cogsCents=0,wasteCents=0,missed=0;
+    for(let i=0;i<PRODUCTS.length;i++){
+      const q=marketReceipt[i],offer=q.rivals.find(x=>x.id===r.id);
+      const actual=Math.max(0,Math.round(offer.demand*clamp(Math.pow(s.prices[i]/offer.price,.20),.80,1.15)*(.90+rnd(s.seed+s.week*73+i*97+j*113)*.20)));
+      const sold=Math.min(r.stock[i]+offer.filled,actual);
+      const item=inventorySettlement(i,r.stock[i],r.stockValue[i],offer.filled,offer.cost,sold);
+      inventory.push({product:PRODUCTS[i].id,demand:actual,...item,fills:offer.fills});
+      sales+=sold;missed+=Math.max(0,actual-sold);revenueCents+=sold*Math.round(offer.price*100);
+      procurementCents+=Math.round(offer.cost*100);cogsCents+=Math.round(item.cogs*100);wasteCents+=Math.round(item.spoilage*100);
+    }
+    const revenue=revenueCents/100,procurement=procurementCents/100,cogs=cogsCents/100,wasteCost=wasteCents/100,fixed=r.cash>0?1000*r.stores:0;
+    const operating=round(revenue-cogs-wasteCost-fixed);
+    const cash=round(r.cash+revenue-procurement-fixed),growth=cash>=23000&&r.stores<3&&s.week>=r.stores*4;
+    const stores=r.stores+(growth?1:0),nextCash=round(cash-(growth?8500:0));
+    const rep=round(clamp(r.rep+(sales>0?1:0)-(missed>sales*.25?2:0),0,100));
+    const prices=PRODUCTS.map((p,i)=>{
+      const q=marketReceipt[i],move=clamp((s.prices[i]-r.prices[i])*.13,-.22,.22);
+      const anchor=p.price*profile.priceFactor,noise=(rnd(s.seed+(s.week+1)*991+i*257+j*331)-.5)*.22;
+      return round(clamp(Math.max(q.lowPrice*1.8,r.prices[i]*.60+anchor*.40+move+noise),p.min,p.max));
+    });
+    return {...r,cash:nextCash,stores,rep,prices,profit:round(r.profit+operating),revenue:round(r.revenue+revenue),stock:inventory.map(x=>x.stock),stockValue:inventory.map(x=>x.endingBook),last:{sales,revenue,procurement,cogs,wasteCost,fixed,operating,expanded:growth,cash:nextCash,inventory}};
+  });
+  receipt.rivals=n.rivals.map(r=>({id:r.id,stores:r.stores,profit:r.profit,...r.last}));
 }
 if(live){receipt.live={ticks:live.tick,clerk:live.clerk,staffCost:live.staffCost,restocked:live.restocked||PRODUCTS.map(()=>0),...(live.backroom?{refilled:[...live.refilled],closingShelves:[...live.shelf],closingBackroom:[...live.backroom]}:{}),stockouts:[...live.stockouts],abandoned:[...live.abandoned],revenueCents:[...live.revenueCents]};delete n.shift;}
 delete n.staffHiring;n.last=receipt;n.history.push(receipt);n.week=s.week+1;n.orders=PRODUCTS.map(()=>0);n.acceptEvent=false;n.marketing=0;
 if(n.cash<0)n.status='bankrupt';else if(n.week>MAX_WEEKS)n.status=metrics(n).every(g=>g.current>=g.target)?'won':'finished';
 return n
 }
-root.SHOP={PRODUCTS,FINANCE,MANAGERS,UPGRADES,MAX_WEEKS,START_COST,EXPAND_COST,RIVALS,eventFor,create,daily,dailySeed,rivalsFor,retailPressure,weeklyForecast,ranking,hydrate,market,quote,stockBook,inventoryValue,orderCost,value,budget,overhead,estimate,amend,auto,expand,upgrade,metrics,advance,STAFF,staffChange,staffWages,enableLive,shelfCapacity,refillShelves,restockQuote,restock,SHIFT_TICKS,startShift,stepShift,shiftPrice,hireClerk,assistCheckout,shiftStats,finishShift};if(typeof module!=='undefined')module.exports=root.SHOP;
+root.SHOP={PRODUCTS,FINANCE,MANAGERS,UPGRADES,MAX_WEEKS,START_COST,EXPAND_COST,COMPETITION_VERSION,RIVALS,eventFor,create,daily,dailySeed,rivalsFor,retailPressure,weeklyForecast,ranking,hydrate,market,quote,stockBook,inventoryValue,orderCost,value,budget,overhead,estimate,amend,auto,expand,upgrade,metrics,advance,STAFF,staffChange,staffWages,enableLive,shelfCapacity,refillShelves,restockQuote,restock,SHIFT_TICKS,startShift,stepShift,shiftPrice,hireClerk,assistCheckout,shiftStats,finishShift};if(typeof module!=='undefined')module.exports=root.SHOP;
 })(globalThis);

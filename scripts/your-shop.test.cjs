@@ -34,7 +34,7 @@ test('Home is persistent in header and every game dialogue',()=>{
   assert.match(html,/<header[^>]*>[\s\S]*?<a class="home-link" href="\/" aria-label="Return to InfoFAQs home">Home<\/a>[\s\S]*?<\/header>/);
   assert.match(html,/\.app-header\{position:sticky;top:0;z-index:6/);
   assert.match(html,/\.modal-nav\{position:sticky;/);
-  assert.match(html,/<script src="game\.js\?v=playable-20261215-3-phantom1"><\/script>/);
+  assert.match(html,/<script src="game\.js\?v=playable-20261215-3-rules2"><\/script>/);
   const root={innerHTML:''};
   const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
   vm.createContext(box);
@@ -146,9 +146,22 @@ test('rival profit, purchases, growth and cash reconcile across entire careers',
   }
   for(const [j,r] of t.rivals.entries()){
    const old=s.rivals[j],last=r.last;
-   assert.equal(cents(r.cash),cents(old.cash+last.operating-(last.expanded?8500:0)));
+   assert.equal(cents(r.cash),cents(old.cash+last.revenue-last.procurement-last.fixed-(last.expanded?8500:0)));
+   assert.equal(cents(last.operating),cents(last.revenue-last.cogs-last.wasteCost-last.fixed));
    assert.equal(cents(r.profit),cents(old.profit+last.operating));
-   assert.equal(cents(last.procurement),receipt.market.reduce((a,m)=>a+m.rivals.find(q=>q.id===r.id).filled*cents(m.lowPrice),0));
+   assert.equal(cents(last.procurement),receipt.market.reduce((a,m)=>a+cents(m.rivals.find(q=>q.id===r.id).cost),0));
+   assert.ok(cents(last.procurement)<=cents(Math.max(0,old.cash)));
+   for(let i=0;i<4;i++){
+    const q=last.inventory[i],offer=receipt.market[i].rivals.find(x=>x.id===r.id),available=old.stock[i]+offer.filled,book=cents(old.stockValue[i])+cents(offer.cost);
+    assert.equal(q.openingUnits,old.stock[i]);assert.equal(cents(q.openingBook),cents(old.stockValue[i]));assert.equal(q.filled,offer.filled);
+    assert.equal(offer.fills.reduce((a,f)=>a+f.quantity,0),offer.filled);assert.equal(offer.fills.reduce((a,f)=>a+f.quantity*cents(f.unitPrice),0),cents(offer.cost));
+    for(const fill of offer.fills)assert.equal(fill.unitPrice,receipt.market[i].offers.find(x=>x.supplier===fill.supplier).unitPrice);
+    assert.equal(available,q.sold+q.spoiled+q.stock);assert.equal(q.stock,r.stock[i]);assert.equal(cents(q.endingBook),cents(r.stockValue[i]));
+    const cogs=available?Math.round(book*q.sold/available):0,left=available-q.sold,waste=Math.floor(left*(i===0||i===2?.14:.04));
+    assert.equal(q.spoiled,waste);assert.equal(cents(q.cogs),cogs);assert.equal(cents(q.spoilage),left?Math.round((book-cogs)*waste/left):0);
+    assert.equal(book,cents(q.cogs)+cents(q.spoilage)+cents(q.endingBook));
+   }
+   assert.equal(cents(last.cogs),last.inventory.reduce((a,q)=>a+cents(q.cogs),0));assert.equal(cents(last.wasteCost),last.inventory.reduce((a,q)=>a+cents(q.spoilage),0));
    assert.equal(r.stores,old.stores+(last.expanded?1:0));assert.ok(r.stores<=3);
   }
   assert.deepEqual(G.ranking(t).map(x=>x.profit),G.ranking(t).map(x=>x.profit).sort((a,b)=>b-a));
@@ -157,6 +170,28 @@ test('rival profit, purchases, growth and cash reconcile across entire careers',
  assert.ok(s.rivals.some(r=>r.stores>1));
  }
  assert.equal(weeks,80);
+});
+test('new competitors sell carried inventory without re-buying it or disappearing from demand',()=>{
+ const s=G.create('self','diaz',21);assert.equal(s.competitionVersion,2);
+ s.rivals[0].stock[0]=1200;s.rivals[0].stockValue[0]=1200;
+ const offer=G.market(s,0).rivals.find(r=>r.id==='delta');assert.equal(offer.orders,0);assert.equal(offer.filled,0);assert.ok(offer.demand>0);
+ const higher=structuredClone(s);higher.rivals[0].prices[0]=G.PRODUCTS[0].max;assert.ok(G.estimate(s,0)<G.estimate(higher,0));
+ const t=G.advance(G.auto(s)),r=t.rivals[0].last.inventory[0];
+ assert.equal(r.filled,0);assert.equal(r.purchaseCost,0);assert.ok(r.sold>0);assert.ok(r.stock>0);assert.ok(r.endingBook>0);assert.equal(cents(r.cogs),r.sold*100);
+ assert.equal(cents(r.openingBook),cents(r.cogs)+cents(r.spoilage)+cents(r.endingBook));
+});
+test('frozen historical rule sets reproduce exact baseline 16-week receipts',()=>{
+ const hash=require('node:crypto');
+ const expected=[['legacy',0,0,'06f0981e58ef40027fe38a1b8535ac49385584fa0bb6da6ef8dfaf54729cfbbb'],['competition1',1,0,'f90201e6d4daae5479d470df1557787b63313e24832156ff32d5810dd8d235d5'],['competition1-live3',1,3,'5eae999247f72ebc1ac2609f200fe4187ee10e4a87b0ec2bce7af0f6e604e51c']];
+ for(const [name,comp,live,digest] of expected){
+  let s=G.create('loan','diaz',21,1);if(!comp){delete s.competitionVersion;delete s.rivals}if(live)s=G.enableLive(s,live);
+  const records=[];while(s.status==='playing'){
+   s=G.expand(s)||s;s=G.amend(s,'event',0,true);s=G.amend(s,'marketing',0,100);s=G.auto(s);
+   if(live){s=G.startShift(s);while(s.shift.tick<G.SHIFT_TICKS){s=G.stepShift(s);s=G.assistCheckout(s)||s;s=G.refillShelves(s)||s;}s=G.finishShift(s)}else s=G.advance(s);
+   records.push(s);
+  }
+  assert.equal(records.length,16);assert.equal(hash.createHash('sha256').update(JSON.stringify(records)).digest('hex'),digest,name);
+ }
 });
 test('victory requires beating both rivals as well as stores and reputation',()=>{
  let s=G.create('self','diaz',21);s.stores=3;s.rep=90;s.profit=10000;
