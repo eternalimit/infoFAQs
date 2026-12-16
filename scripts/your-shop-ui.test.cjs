@@ -7,7 +7,7 @@ const source=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'
 const html=fs.readFileSync(path.join(__dirname,'../games/your-shop/index.html'),'utf8');
 const SAVE='your-shop-farm-to-fortune-v1';
 function client(store=new Map()){
- let now=Date.UTC(2026,11,15,12),loop,handlers={},nodes=new Map();
+ let now=Date.UTC(2026,11,15,12),loop,handlers={},nodes=new Map(),timers=new Map(),timerSeq=0;
  const noop=()=>{},ctx=new Proxy({},{get:(_,k)=>noop,set:()=>true});
  const make=markup=>({markup,innerHTML:'',style:{},textContent:'',width:600,height:210,disabled:/\bdisabled\b/.test(markup),getContext:()=>ctx,setAttribute:noop});
  const roots=Object.fromEntries(['app','ribbon-root','modal-root','toast-root','save-warning'].map(id=>[id,make('')]));
@@ -23,23 +23,24 @@ function client(store=new Map()){
  const id=attr(m,'id')||sel;
  if(!nodes.has(id)||nodes.get(id).markup!==m)nodes.set(id,make(m));return nodes.get(id)};
  const document={querySelector:query,body:{classList:{toggle:noop}},hidden:false,addEventListener:(n,f)=>handlers[n]=f};
- const box={window:{SHOP:G,scrollTo:noop},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:noop,clearTimeout:noop,setInterval:f=>{loop=f},confirm:()=>true,Date:class extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}};
+ const box={window:{SHOP:G,scrollTo:noop},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:f=>{const id=++timerSeq;timers.set(id,f);return id},clearTimeout:id=>timers.delete(id),setInterval:f=>{loop=f},confirm:()=>true,Date:class extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}};
  vm.createContext(box);vm.runInContext(source,box);
  const current=()=>JSON.parse(store.get(SAVE)||'null');
- function click(action,attrs={}){
+ function flush(){for(let n=0;timers.size&&n<100;n++){const [id,f]=timers.entries().next().value;timers.delete(id);f()}assert.equal(timers.size,0,'pending timers did not settle')}
+ function click(action,attrs={},flushTimers=true){
   // Locate an actual rendered button and dispatch its dataset through game.js's real delegate.
   const matching=[...all().matchAll(/<button\b[^>]*>/g)].map(x=>x[0]).filter(m=>attr(m,'data-action')===action&&Object.entries(attrs).every(([k,v])=>attr(m,'data-'+k)===String(v)));
   const m=matching[0];assert.ok(m,'missing control: '+action+' '+JSON.stringify(attrs));
   const dataset=Object.fromEntries([...m.matchAll(/data-([\w-]+)="([^"]*)"/g)].map(([,k,v])=>[k,v]));
   const e=attr(m,'id')?query('#'+attr(m,'id')):make(m);
   assert.equal(e.disabled,false,'disabled control: '+action);
-  handlers.click({target:{closest:()=>({disabled:e.disabled,dataset})}});
+  handlers.click({target:{closest:()=>({disabled:e.disabled,dataset})}});if(flushTimers)flush();
   // A real DOM recreates descendants when innerHTML is assigned. Reset cached markup references
   // only after a page render; live display writes remain individually observable.
  }
  function change(id,value,extra={}){assert.ok(query('#'+id),'missing input '+id);handlers.change({target:{id,value,matches:()=>false,...extra}})}
  function tick(){now+=1600;loop()}
- return {current,click,change,tick,query,all,store,view:n=>vm.runInContext(n,box),reload:()=>client(store)}
+ return {current,click,change,tick,query,all,store,flush,view:n=>vm.runInContext(n,box),reload:()=>client(store)}
 }
 let c=client();
 assert.match(c.all(),/Open my shop/);assert.match(c.all(),/The Invisible Hand/);
@@ -62,6 +63,13 @@ assert.ok(marketSignal.text.includes(''+G.market(beforeNarrator,0).available.toL
 c.click('phantom-toggle');assert.equal(c.store.get(SAVE+'-phantom-hidden'),'1');assert.deepEqual(c.current(),beforeNarrator);
 c=c.reload();assert.match(c.all(),/aria-label="Show Invisible Hand"/);c.click('phantom-toggle');assert.equal(c.store.get(SAVE+'-phantom-hidden'),'0');assert.deepEqual(c.current(),beforeNarrator);
 const townBefore=c.current();c.click('tab',{id:'town'});assert.match(c.all(),/Playable neighborhood/);assert.equal((c.all().match(/data-action="town-visit"/g)||[]).length,9);
+assert.match(c.all(),/id="townAvatar"/);assert.deepEqual(JSON.parse(c.view('JSON.stringify(townPosition)')),[1,0]);
+const paths=c.view(`(()=>{let count=0;for(let x=0;x<7;x++)for(let y=0;y<3;y++)for(let a=0;a<7;a++)for(let b=0;b<3;b++){let from=[x,y],to=[a,b],route=townRoute(from,to);if(from.join()!=to.join()&&!route.length)throw Error('unreachable');let p=from;for(const q of route){if(!townNeighbors(p).some(n=>n.join()===q.join()))throw Error('walk through building');p=q;}if(p.join()!==to.join())throw Error('bad arrival');count++}return count})()`);assert.equal(paths,441);
+c.click('town-step',{id:'right'});assert.deepEqual(JSON.parse(c.view('JSON.stringify(townPosition)')),[2,0]);c.click('town-step',{id:'down'});assert.deepEqual(JSON.parse(c.view('JSON.stringify(townPosition)')),[2,1]);c.click('town-step',{id:'right'});assert.deepEqual(JSON.parse(c.view('JSON.stringify(townPosition)')),[3,1]);c.click('town-enter');assert.match(c.all(),/Orchard Select storefront/);c.click('town-back');assert.deepEqual(JSON.parse(c.view('JSON.stringify(townPosition)')),[3,1]);
+c.click('town-visit',{id:'location2'},false);assert.equal(c.view('townWalking'),true);assert.equal(c.view('townPlace'),'map');c.click('tab',{id:'floor'});assert.equal(c.view('townWalking'),false);assert.equal(c.view('tab'),'floor');c.click('tab',{id:'town'});assert.deepEqual(c.current(),townBefore);
+c.click('town-path',{i:4,d:1});assert.deepEqual(JSON.parse(c.view('JSON.stringify(townPosition)')),[4,1]);assert.deepEqual(c.current(),townBefore);
+console.log('PASS all 441 pedestrian route pairs, manual walk, door entry, return and canceled navigation.');
+
 for(const rival of ['delta','orchard']){c.click('town-visit',{id:rival});assert.match(c.all(),/Compare shelf prices/);c.click('town-price',{i:1});assert.equal(c.view('currentView()'),'1');c.click('tab',{id:'town'});}
 c.click('town-visit',{id:'plaza'});assert.match(c.all(),/Market square/);c.click('town-back');c.click('town-visit',{id:'location1'});assert.match(c.all(),/Open a new shop/);assert.match(c.all(),/data-action="expand" disabled/);c.click('town-back');
 for(const [id,expected] of [['market','market'],['office','finance'],['team','empire'],['shop','floor']]){c.click('town-visit',{id});assert.equal(c.view('tab'),expected);c.click('tab',{id:'town'});}
