@@ -56,6 +56,16 @@ copy is not the same save storage as infofaqs.com.
   Weekly and campaign-end reactions follow actual financial and fulfillment records.
   The financial engine and RULESET.md remain byte-identical to the frozen release.
 
+## Playable shop world
+During live v3 trading, the shop opens into an illustrated cutaway interior rather
+than a disconnected storefront image and dashboard. Each of four physical shelves
+selects the existing product price controls, actual finite stock is shown as packages,
+walking shoppers represent real arrivals and departures, and the actual checkout
+queue stands beside a tappable cash register. The stockroom is the original free
+refill action; bank, wholesale and staffing remain available via the ribbon. Cosmetic
+room upgrades reflect existing reputation. Visual feedback cannot execute a second
+trade or change the economy. Older rule sets retain their existing UI and rules.
+
 ## Verification
 ```sh
 node --check games/your-shop/engine.js
