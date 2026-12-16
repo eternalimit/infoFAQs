@@ -61,6 +61,12 @@ const beforeNarrator=c.current();const marketSignal=c.view('phantomSignal(state,
 assert.ok(marketSignal.text.includes(''+G.market(beforeNarrator,0).available.toLocaleString('en-US')));assert.deepEqual(c.current(),beforeNarrator);
 c.click('phantom-toggle');assert.equal(c.store.get(SAVE+'-phantom-hidden'),'1');assert.deepEqual(c.current(),beforeNarrator);
 c=c.reload();assert.match(c.all(),/aria-label="Show Invisible Hand"/);c.click('phantom-toggle');assert.equal(c.store.get(SAVE+'-phantom-hidden'),'0');assert.deepEqual(c.current(),beforeNarrator);
+const townBefore=c.current();c.click('tab',{id:'town'});assert.match(c.all(),/Playable neighborhood/);assert.equal((c.all().match(/data-action="town-visit"/g)||[]).length,9);
+for(const rival of ['delta','orchard']){c.click('town-visit',{id:rival});assert.match(c.all(),/Compare shelf prices/);c.click('town-price',{i:1});assert.equal(c.view('currentView()'),'1');c.click('tab',{id:'town'});}
+c.click('town-visit',{id:'plaza'});assert.match(c.all(),/Market square/);c.click('town-back');c.click('town-visit',{id:'location1'});assert.match(c.all(),/Open a new shop/);assert.match(c.all(),/data-action="expand" disabled/);c.click('town-back');
+for(const [id,expected] of [['market','market'],['office','finance'],['team','empire'],['shop','floor']]){c.click('town-visit',{id});assert.equal(c.view('tab'),expected);c.click('tab',{id:'town'});}
+c.click('town-visit',{id:'shop'});assert.deepEqual(c.current(),townBefore);
+console.log('PASS town visits, actual rival pricing, blocked expansion and navigation are state-neutral.');
 const planned=c.current();c.click('tab',{id:'market'});c.change('pageView','1');c.click('market-plan');assert.equal(c.view('currentView()'),'1');c.click('tab',{id:'floor'});assert.equal(c.view('currentView()'),'shop');assert.deepEqual(c.current(),planned);
 c.click('tab',{id:'empire'});assert.match(c.all(),/Your team/);c.click('staff',{id:'cashier'});assert.equal(c.current().staff.cashier,1);
 c.click('tab',{id:'floor'});c.click('plan-product',{i:0});assert.match(c.all(),/Sunshine Lemonade/);
@@ -90,7 +96,7 @@ console.log('PASS UI event loop: start, staff, planning, live customer checkout,
 // Continue through the entire campaign through the same real buttons and the timer callback.
 c.click('tab',{id:'empire'});c.click('staff',{id:'stocker'});c.click('tab',{id:'floor'});
 while(c.current().status==='playing'){
- if(G.expand(c.current())){c.click('tab',{id:'floor'});c.change('pageView','shop');c.click('expand')}
+ if(G.expand(c.current())){const next=c.current().stores;c.click('tab',{id:'town'});c.click('town-visit',{id:'location'+next});c.click('expand');assert.match(c.all(),/Your location is part of the same shop network/);c.click('town-back');assert.ok(c.all().includes('town-building town-owned" data-action="town-visit" data-id="location'+next+'"'));c.click('town-visit',{id:'shop'})}
  c.click('advance');while(c.current().shift)c.tick();c.click('continue');
 }
 const final=c.current();assert.equal(final.history.length,16);assert.match(c.all(),/Campaign complete/);assert.match(c.all(),/Neighborhood story ending/);assert.equal(final.cash,15425.52);assert.equal(final.profit,17281.43);
