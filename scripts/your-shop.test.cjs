@@ -34,7 +34,7 @@ test('Home is persistent in header and every game dialogue',()=>{
   assert.match(html,/<header[^>]*>[\s\S]*?<a class="home-link" href="\/" aria-label="Return to InfoFAQs home">Home<\/a>[\s\S]*?<\/header>/);
   assert.match(html,/\.app-header\{position:sticky;top:0;z-index:6/);
   assert.match(html,/\.modal-nav\{position:sticky;/);
-  assert.match(html,/<script src="game\.js\?v=playable-20261216-3-tap1"><\/script>/);
+  assert.match(html,/<script src="game\.js\?v=playable-20261216-3-guide2"><\/script>/);
   const root={innerHTML:''};
   const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null}};
   vm.createContext(box);
@@ -46,6 +46,33 @@ test('Home is persistent in header and every game dialogue',()=>{
     assert.match(root.innerHTML,/<nav class="modal-nav"[^>]*><a class="home-link" href="\/" aria-label="Return to InfoFAQs home">InfoFAQs Home<\/a>/,mode);
     assert.equal(vm.runInContext('state.week',box),2,'home rendering cannot reset progress');
   }
+});
+test('How to Play uses campaign-specific labels and explains tap-to-walk without changing the save',()=>{
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+  const source=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8');
+  const root={innerHTML:''};
+  let writes=0;
+  const box={window:{SHOP:G},document:{querySelector:()=>root,addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>writes++}};
+  vm.createContext(box);
+  vm.runInContext(source.replace(/render\(\);\s*$/,''),box);
+  for(const [setup,modern,town,competition] of [
+    ['state=null',true,true,true],
+    ['state=G.enableLive(G.create("self","diaz",123),3)',true,true,true],
+    ['state=G.enableLive(G.create("self","diaz",123),2)',true,false,true],
+    ['state=G.create("self","diaz",123);delete state.competitionVersion;delete state.rivals',false,false,false],
+  ]){
+    vm.runInContext(setup,box);
+    const before=vm.runInContext('JSON.stringify(state)',box);
+    const guide=vm.runInContext('help()',box);
+    assert.ok(guide.includes('<strong>'+(modern?'Team':'Empire')+'</strong>'));
+    assert.ok(guide.includes('<strong>'+(modern?'Money':'Finance')+'</strong>'));
+    assert.equal(guide.includes('Tap a building to walk inside'),town);
+    assert.equal(guide.includes('Tap <strong>Outside</strong>'),town);
+    assert.equal(guide.includes('higher than both rivals'),competition);
+    assert.equal(guide.includes('$110,000'),!competition);
+    assert.equal(vm.runInContext('JSON.stringify(state)',box),before);
+  }
+  assert.equal(writes,0);
 });
 const cents=x=>Math.round(x*100);
 test('market reprices across weeks and is reproducible from same state',()=>{
