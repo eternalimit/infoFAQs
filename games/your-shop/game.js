@@ -344,20 +344,23 @@ function storyEnding(s){
 function ending(){let won=state.status==='won',dead=state.status==='bankrupt';return '<div class="result-badge">'+(won?'🏆':dead?'📉':'🏪')+'</div><div class="eyebrow">Campaign complete</div><h2>'+(won?'Retail empire achieved!':dead?'The shop ran out of cash.':'Good business. Not yet an empire.')+'</h2><p>'+(won?'You reached every campaign target and built a thriving local business.':dead?'Your liabilities exceeded available cash. Try smaller orders and lower fixed costs next time.':'Review the objectives below, adjust your strategy, and try another campaign.')+'</p>'+(state.liveVersion>=3?storyEnding(state):'')+'<div class="end-goals">'+G.metrics(state).map(g=>'<div class="end-goal"><span>'+(g.current>=g.target?'✅':'◻️')+' '+g.name+'</span><span>'+metric(g)+'</span></div>').join('')+'</div>'+(competitive()?standings():'')+'<div class="receipt-metrics"><div class="stat"><small>Total sales</small><strong>'+money(state.revenue)+'</strong></div><div class="stat"><small>Products sold</small><strong>'+fmt(state.served)+'</strong></div></div><button class="primary full" data-action="reset-confirm">Start another campaign</button><button class="ghost full" style="width:100%;margin-top:10px" data-action="review">Review business records</button>'}
 function help(){
  const currentGoals=!state||competitive();
+ const modern=!state||state.liveVersion>=2;
+ const financeLabel=modern?'Money':'Finance',teamLabel=modern?'Team':'Empire';
  const goal=currentGoals
    ?'By the end of week 16, own three stores, reach 85 reputation, and earn a positive total operating profit higher than both rivals’.'
    :'By the end of week 16, own three stores, reach 85 reputation, build $110,000 in business value, and earn $100,000 in cumulative operating profit.';
  const week=state&&!state.liveVersion
-   ?'Tap <strong>Trade &amp; close week</strong>, then check <strong>Money</strong> after the week closes.'
-   :'Tap <strong>Open doors</strong>. Keep shelves stocked, help at checkout when lines build, and check <strong>Money</strong> after the week closes.';
+   ?'Tap <strong>Trade &amp; close week</strong>, then check <strong>'+financeLabel+'</strong> after the week closes.'
+   :'Tap <strong>Open doors</strong>. Keep shelves stocked, help at checkout when lines build, and check <strong>'+financeLabel+'</strong> after the week closes.';
  return `<h2>How to play</h2>
  <p>You have 16 weeks to build a three-store business.</p>
  <div class="help-list">
  <div><h3>1. Open your shop.</h3><p>Choose financing and a manager, then tap <strong>Open my shop</strong>.</p></div>
  <div><h3>2. Stock up and set prices.</h3><p>Compare suppliers in <strong>Market</strong>, order inventory, and set what customers pay.</p></div>
  <div><h3>3. Run the week.</h3><p>${week}</p></div>
- <div><h3>4. Expand when you’re ready.</h3><p>Open another store in <strong>Empire</strong>. Each location costs $8,500 and requires enough cash, reputation, and time since your last expansion.</p></div>
+ <div><h3>4. Expand when you’re ready.</h3><p>Open another store in <strong>${teamLabel}</strong>. Each location costs $8,500 and requires enough cash, reputation, and time since your last expansion.</p></div>
  </div>
+ ${!state||state.liveVersion>=3?'<p><strong>Town:</strong> Tap a building to walk inside, or tap a sidewalk to move there. Tap <strong>Outside</strong> or <strong>Back to town</strong> to return.</p>':''}
  <p><strong>Win:</strong> ${goal}</p>
  <p><strong>Lose:</strong> End a week with negative cash, or reach the end of week 16 without meeting ${currentGoals?'all three goals':'all your goals'}.</p>
  <button class="primary full" data-action="close">Back to game</button>`;
