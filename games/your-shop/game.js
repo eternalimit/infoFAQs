@@ -231,7 +231,7 @@ function setup(){
  <div class="setup-select">${daily?'<b>Fixed financing: Bootstrap</b>':dropdown('financeChoice','Financing',G.FINANCE.map(x=>[x.id,x.name+' · '+money(x.cash)]),finance)}<p class="muted">${f.desc}</p></div>
  <div class="setup-select">${daily?'<b>Fixed manager: Alex Diaz</b>':dropdown('managerChoice','Manager',G.MANAGERS.map(x=>[x.id,x.name+' · '+money(x.wage)+'/wk']),manager)}<p class="muted"><b>${m.role}</b> · ${m.desc}</p></div>
  <div class="setup-total"><div><b>Signed lease & recruitment</b><small style="display:block">Opening costs: $6,800</small></div><strong>${money(f.cash-6800)} left</strong></div>
- ${phantomCard('setup',phantomSignal(null,'setup'))}<button class="ghost full" style="margin-bottom:8px" data-action="help">Read the rules</button><button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}`;
+ ${phantomCard('setup',phantomSignal(null,'setup'))}<button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}`;
 }
 function productCards(only=null){
 return G.PRODUCTS.map((p,i)=>{
@@ -345,21 +345,22 @@ function ending(){let won=state.status==='won',dead=state.status==='bankrupt';re
 function help(){
  const currentGoals=!state||competitive();
  const goal=currentGoals
-   ?'Own 3 stores, reach 85 reputation, and finish ahead of both rivals in cumulative operating profit. Your profit must also be positive.'
-   :'Own 3 stores, reach 85 reputation, build $110,000 in business value, and earn $100,000 in cumulative operating profit.';
- const shift=state&&!state.liveVersion
-   ?'Tap Trade &amp; close week to settle right away.'
-   :'Tap Open doors. Keep shelves stocked and help at checkout when lines build. The week settles automatically.';
- return `<div class="eyebrow">Iffy’s quick guide</div><h2>How to play</h2>
- <p>Welcome to West Sacramento. You have 16 weeks to build your business.</p>
+   ?'By the end of week 16, own three stores, reach 85 reputation, and earn a positive total operating profit higher than both rivals’.'
+   :'By the end of week 16, own three stores, reach 85 reputation, build $110,000 in business value, and earn $100,000 in cumulative operating profit.';
+ const week=state&&!state.liveVersion
+   ?'Tap <strong>Trade &amp; close week</strong>, then check <strong>Money</strong> after the week closes.'
+   :'Tap <strong>Open doors</strong>. Keep shelves stocked, help at checkout when lines build, and check <strong>Money</strong> after the week closes.';
+ return `<h2>How to play</h2>
+ <p>You have 16 weeks to build a three-store business.</p>
  <div class="help-list">
- <div><h3>How to win</h3><p>By the end of week 16: ${goal}</p></div>
- <div><h3>How to lose</h3><p>Finish a week with negative cash, or reach the end of week 16 without meeting every goal.</p></div>
- <div><h3>1. Open your shop</h3><p>Pick financing and a manager, then tap <strong>Open my shop</strong>. The lease and hiring costs come out of your starting cash.</p></div>
- <div><h3>2. Buy, price, and sell</h3><p>In <strong>Market</strong>, compare suppliers, order stock, and set your selling prices. Supplier prices and available stock change; customers can shop with your rivals.</p><p>${shift} Check <strong>Money</strong> after bills are paid to see how you did.</p></div>
- <div><h3>3. Explore and expand</h3><p>In <strong>Town</strong>, tap a building to walk there and enter. In <strong>Empire</strong>, a new store costs $8,500. You also need enough cash left over, reputation, and time between openings.</p></div>
- </div><div class="callout">Progress saves in this browser when storage is available. The Invisible Hand describes the market. You make the decisions.</div>
- <button class="primary full" data-action="close">${state?'Back to game':'Back to setup'}</button>`;
+ <div><h3>1. Open your shop.</h3><p>Choose financing and a manager, then tap <strong>Open my shop</strong>.</p></div>
+ <div><h3>2. Stock up and set prices.</h3><p>Compare suppliers in <strong>Market</strong>, order inventory, and set what customers pay.</p></div>
+ <div><h3>3. Run the week.</h3><p>${week}</p></div>
+ <div><h3>4. Expand when you’re ready.</h3><p>Open another store in <strong>Empire</strong>. Each location costs $8,500 and requires enough cash, reputation, and time since your last expansion.</p></div>
+ </div>
+ <p><strong>Win:</strong> ${goal}</p>
+ <p><strong>Lose:</strong> End a week with negative cash, or reach the end of week 16 without meeting ${currentGoals?'all three goals':'all your goals'}.</p>
+ <button class="primary full" data-action="close">Back to game</button>`;
 }
 function renderModal(){if(overlay&&townWalking){cancelTownWalk();updateTownAvatar()}const root=$('#modal-root');if(!overlay){root.innerHTML='';return}let body=overlay==='setup'?setup():overlay==='receipt'?receipt():overlay==='ending'?ending():overlay==='help'?help():'<h2>Start a new game?</h2><p>Your current campaign and its financial records will be archived on this device.</p><button class="primary full" data-action="reset-confirm">Start new campaign</button><button class="ghost" style="width:100%;margin-top:12px" data-action="close">Keep playing</button>'+archiveMarkup();root.innerHTML='<div class="modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="'+overlay+'"><nav class="modal-nav" aria-label="Game navigation"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">InfoFAQs Home</a></nav>'+body+'</div></div>'}
 function overview(){
