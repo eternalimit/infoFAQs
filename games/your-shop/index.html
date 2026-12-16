@@ -382,10 +382,71 @@ body{background:#f4f0e2}.storefront{padding:12px;overflow:hidden}.store-hero{pos
  .world-controls .live-price .stepper button{height:44px;min-width:44px}
 }
 
+/* The playable neighborhood: original compact illustrated storefronts. */
+.town-page,.town-visit{max-width:640px;margin:8px auto 12px;color:#204638}
+.town-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin:8px 0}
+.town-heading h2{font-size:21px;margin:0;line-height:1.1}.town-heading p{font-size:12px;margin:3px 0;color:#546e56}
+.town-owned-badge{background:#24573e;color:#fff;padding:6px 10px;border-radius:20px;font-size:11px;font-weight:800;white-space:nowrap}
+.town-map{padding:9px 7px;background:#a0bb83;border:3px solid #657e59;border-radius:14px;box-shadow:0 4px #d3c8a8;overflow:hidden}
+.town-block{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.town-building{position:relative;display:grid;justify-items:center;align-content:start;gap:3px;min-height:110px;min-width:0;border:0;border-radius:5px;background:#e9dfbd;box-shadow:0 3px #6a7857;padding:5px 3px;color:#204638;text-align:center;touch-action:manipulation;--roof:#41704d;--wall:#f3d8a3;--awning:#2f6546}
+.town-building:hover{filter:brightness(1.04)}.town-building:active{transform:translateY(2px);box-shadow:0 1px #6a7857}
+.town-building:focus-visible,.town-compare button:focus-visible{outline:3px solid #173e6b;outline-offset:2px}
+.town-building b{font-size:11px;line-height:1.1;overflow-wrap:anywhere}.town-building small{font-size:10px;line-height:1.13;color:#345044;overflow-wrap:anywhere}
+.town-owned{--roof:#295d46;--wall:#e8c88c;--awning:#326e45}
+.town-market{--roof:#92603e;--wall:#e9bd7e;--awning:#b37241}
+.town-delta{--roof:#852e33;--wall:#f5c6b3;--awning:#b54646}
+.town-orchard{--roof:#626733;--wall:#f1dfaa;--awning:#828b42}
+.town-office{--roof:#426d77;--wall:#dbe6e2;--awning:#497985}
+.town-team{--roof:#8b6653;--wall:#eed9bb;--awning:#916c53}
+.town-plaza{--roof:#ba8150;--wall:#f3d9aa;--awning:#c78c3e}
+.town-vacant{--roof:#867e70;--wall:#e0d7c3;--awning:#9c8a73;background:#d8d3ba}
+.town-building-art{position:relative;display:block;width:92%;height:65px;max-width:145px;filter:drop-shadow(2px 3px 0 #59634455)}
+.town-roof{position:absolute;top:0;left:2%;right:2%;height:23px;background:var(--roof);clip-path:polygon(0 100%,11% 10%,89% 10%,100% 100%);border-bottom:3px solid #243f34}
+.town-front{position:absolute;display:flex;justify-content:center;align-items:flex-end;gap:5px;inset:21px 7% 0;background:var(--wall);border:2px solid #7d7153;border-top:8px solid var(--awning);border-bottom:4px solid #94846b;padding:2px 4px 0}
+.town-front>i:not(.town-door){width:29%;height:18px;border:2px solid #776e54;border-radius:1px;background:linear-gradient(135deg,#f5ebbf 35%,#9cbec0 37% 68%,#d4e6d9 70%);box-shadow:inset 0 -4px #ffffff50}
+.town-front>.town-door{width:24%;height:23px;background:linear-gradient(90deg,#604e3e 0 12%,#9cbec0 12% 87%,#604e3e 87%);border:1px solid #604e3e}
+.town-sign{position:absolute;left:12%;right:12%;top:15px;border:1px solid #554b36;border-radius:2px;background:#fbf2d1;color:#273f34;font-size:8px;font-weight:900;font-style:normal;letter-spacing:.06em;line-height:13px;white-space:nowrap}
+.town-vacant .town-front>i{background:#9f998a!important}.town-vacant .town-sign{background:#eee0a0;color:#784b2e}
+.town-road{height:31px;position:relative;background:#777d72;border-block:4px solid #d1c7a8;margin:7px -7px;overflow:hidden;box-shadow:inset 0 1px #50594d}
+.town-road:before{content:'';position:absolute;top:50%;left:0;right:0;border-top:2px dashed #eee1a3}
+.town-tree{position:absolute;left:8px;top:1px;width:17px;height:17px;background:#507747;border:3px solid #3d6540;border-radius:50%;box-shadow:2px 2px #0003;z-index:1}
+.town-tree:last-child{left:auto;right:8px}
+.town-car{position:absolute;width:33px;height:12px;top:8px;border-radius:4px;background:#bc633d;border:1px solid #69462d;box-shadow:2px 2px #0005;animation:town-drive 12s linear infinite}
+.town-car:after{content:'';position:absolute;inset:1px 5px;background:#d6e5d9;border-inline:4px solid #6b8a87;border-radius:2px}
+.town-road-two .town-car{background:#587f97;animation-direction:reverse;animation-delay:-4s}
+.town-walking{position:absolute;top:1px;display:flex;gap:13px;animation:town-drive 10s linear infinite;animation-delay:-5s;z-index:1}
+.town-walking i{display:block;width:8px;height:9px;border-radius:3px;background:#f4be62;box-shadow:1px 1px #263628}
+.town-walking i:before{content:'';display:block;width:5px;height:5px;margin:-2px auto 0;border-radius:50%;background:#a57556}
+.town-walking i:nth-child(2){background:#b2d3a3}
+@keyframes town-drive{from{left:-40px}to{left:100%}}
+.town-map[data-paused="true"] .town-car,.town-map[data-paused="true"] .town-walking{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.town-car,.town-walking{animation:none;left:35%}.town-road-two .town-car{left:63%}}
+.town-footer{display:flex;gap:7px;align-items:center;font-size:11px;color:#49634d;margin-top:8px;line-height:1.25}
+.town-back{display:block;min-height:44px;margin:6px auto 8px;max-width:640px;width:100%;text-align:left}
+.town-visit{background:#fffcf3;border:1px solid #d2c7a5;border-radius:13px;padding:10px;box-shadow:0 3px #ddd4bd;overflow:hidden}
+.town-visit h3{font-size:15px;margin:10px 0 5px}.town-visit p{font-size:13px;margin:6px 0 10px;line-height:1.4}
+.town-visit-awning{padding:15px 10px 9px;background:var(--wall);border-top:12px solid var(--awning);border-bottom:3px solid var(--roof);border-radius:6px;text-align:center}
+.town-visit-awning h2{font-size:21px;margin:0}.town-visit-awning small{font-size:12px}
+.town-owner{display:flex;gap:9px;align-items:center;padding:10px 0}.town-owner p{margin:2px 0}
+.town-score{display:grid;gap:3px;background:#f1ead4;border-radius:8px;padding:9px;font-size:12px}.town-score b{font-size:14px}
+.town-compare{display:grid;gap:4px;margin-bottom:7px}
+.town-compare button{display:grid;grid-template-columns:36px 1fr 13px;gap:7px;align-items:center;text-align:left;min-height:52px;background:#f7f4e6;border:1px solid #ded5b9;border-radius:7px;padding:5px 6px;color:#234a38}
+.town-compare .product-icon{width:34px;height:34px;font-size:20px}.town-compare b,.town-compare small{display:block}.town-compare b{font-size:13px}.town-compare small{font-size:12px}
+.town-property-art{display:flex;gap:9px;align-items:center;justify-content:center;background:#e3d4b0;border:3px solid #9d896b;border-top:8px solid #8a7957;padding:20px 5px;margin:10px 0}
+.town-property-art b{padding:5px;background:#fff3c1;border:1px solid #a28545;font-size:12px}.town-property-window{width:25%;height:43px;background:linear-gradient(135deg,#b6d0d0 45%,#edebe0 47% 51%,#b6d0d0 53%);border:4px solid #887e66}
+.town-requirements{display:grid;gap:5px}.town-requirements span{display:flex;justify-content:space-between;gap:4px;padding:7px;background:#f2eedc;border-radius:6px;font-size:12px}
+.town-plaza-scene{text-align:center;background:#b6cc8e;border-radius:8px;font-size:34px;margin:9px 0;padding:8px}
+@media(max-width:720px){
+ .friendly .main-ribbon{gap:3px}.friendly .main-ribbon button{min-width:44px;font-size:11px;padding:4px 1px}
+ .town-heading h2{font-size:18px}.town-map{padding:6px 5px}.town-block{gap:4px}.town-building{min-height:103px}.town-building-art{height:60px}.town-road{height:27px;margin:5px -5px}.town-car{top:5px}
+ .town-building b{font-size:11px}.town-building small{font-size:10px}
+}
+
 </style>
 </head>
 <body>
 <header class="app-header"><div class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">y.</div><div><h1>YOUR.SHOP</h1><p>Farm to Fortune</p></div></div><div class="actions"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">Home</a><button data-action="help">How to play</button><button data-action="reset">New game</button></div></div><div id="ribbon-root"></div></header>
 <div id="save-warning" class="save-warning" hidden>Device storage is unavailable. Progress may not save; export your records from Money.</div><main id="app" class="shell"></main><div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>
-<script src="engine.js?v=playable-20261216-3-world1"></script><script src="game.js?v=playable-20261216-3-world1"></script>
+<script src="engine.js?v=playable-20261216-3-town1"></script><script src="game.js?v=playable-20261216-3-town1"></script>
 </body></html>
