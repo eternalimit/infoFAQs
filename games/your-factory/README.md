@@ -1,30 +1,38 @@
-# YOUR.FACTORY — Edition 0 development fork
+# YOUR.FACTORY — Tuna Cannery · Development build
 
-A private development fork of YOUR.SHOP at InfoFAQs commit
-`d993d3972686789c77ee3394fe5f95cf461cca03`.
+Original game built on the independent YOUR.FACTORY development branch. The
+user's cheerful cannery illustration is the playable board, with seven
+touchable stations and animated workers. This replaces the former outlet-only
+prototype on the development branch; the prior commit remains recoverable.
 
-This first playable baseline is a factory **outlet**: it buys finished goods from
-the simulated wholesale exchange and sells to real-time customers. It does not
-yet simulate conversion of raw materials, production lines or machine capacity.
-Those mechanics can be designed in this independent fork without changing
-YOUR.SHOP's frozen rules.
+## Play
+1. Tap the loading dock and stock recommended tuna portions and empty cans.
+2. Start a shift. Select a worker, then tap the prep/filler, sealer, inspection,
+   maintenance or dispatch station. Worker placement changes capacity; tapping
+   filler boosts a cycle, QC inspects a batch, and dispatch ships ready cans.
+3. Close the week, review results, hire workers and build production lines.
+   Win by week 16 with three lines, 85 reputation and positive operating profit
+   above Dana's. Negative closing cash means bankruptcy.
 
-- Separate path: `/games/your-factory/`
-- Browser storage prefix: `your-factory-outlet-v1` (daily scores, archives and
-  narrator preference inherit this prefix). Never import or overwrite YOUR.SHOP.
-- Engine algorithms unchanged from the fork point; only player display name and
-  exported namespace changed. All milestones are derived from actual campaign
-  history, not new economic rewards.
-- The current game is not in the public site's deployment allowlist or navigation.
-  Publication requires a separate authorized change.
+The simulation uses fictional market quotes, production cycles and simplified
+processing, not real-world food-production instructions. Raw tuna, empty
+containers, filled cans, sealed cans and inspected finished cans are separate
+costed inventory pools. One tuna portion and one container make one filled can.
+Assignment, machine jams, runtime capacity, rival supply allocation, actual
+buyer orders, spoilage, wages and finance costs affect results. Integer-cent
+ledger reconciliation and physical stock conservation are tested.
 
-## Test
+The factory uses `your-factory-cannery-v1` storage, separate from both
+YOUR.SHOP and the outlet prototype. No old campaign is imported or overwritten.
+The game is staged for private development only; deployment allowlist unchanged.
 
-```sh
+Artwork: Richard's supplied Cheerful Tuna Cannery Factory concept; optimized
+web-size WebP derivative. Original retained in Library.
+
+## Checks
+```
 node scripts/your-factory.test.cjs
 node scripts/your-factory-ui.test.cjs
-npm install --no-save --package-lock=false playwright@1.62.1
-npx playwright install chromium webkit
 node scripts/your-factory-browser.test.cjs chromium
 node scripts/your-factory-browser.test.cjs webkit
 ```
