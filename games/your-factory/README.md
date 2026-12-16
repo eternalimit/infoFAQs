@@ -53,3 +53,11 @@ previous factories are retained in the career records, rather than transferred.
 The tuna art is retained; the other factory boards are original schematic artwork
 with moving workers, animated output and product-specific machines. Recipes and
 costs are simplified game mechanics, not real production instructions.
+
+## One-screen mobile interface
+The factory and shift controls stay visible while the lower panel switches among
+station actions, supply market, machines, crew, and finance. Open deeper menus
+for buyer prices/orders, expansion, records and career progress. Only the
+optional detail panel scrolls in portrait gameplay. Home remains available in
+the top bar; new campaigns and help are in the game menu. Economy, formulas,
+campaign data and artwork are unchanged.
