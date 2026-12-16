@@ -24,7 +24,9 @@ jobs:
       - name: Test crafting engine core
         run: node --test scripts/craft-engine.test.mjs scripts/artifact-library.test.mjs
       - name: Test YOUR.SHOP game engine
-        run: node scripts/your-shop.test.cjs
+        run: |
+          node scripts/your-shop.test.cjs
+          node scripts/your-shop-ui.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000
       - name: Prepare public allowlist only
