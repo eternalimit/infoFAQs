@@ -50,6 +50,13 @@ c.store.set(c.view('dailyKey("2026-12-15",3,1)'),JSON.stringify({profit:99999,st
 assert.match(c.all(),/READY TO OPEN/);assert.match(c.all(),/Opening plan ready/);assert.ok(c.current().orders.some(Boolean));
 assert.equal((c.all().match(/id="pageView"/g)||[]).length,1);
 assert.match(c.all(),/Phantom · Market narrator/);
+assert.match(c.all(),/Neighborhood story/);assert.match(c.all(),/Dana Mercer/);assert.match(c.all(),/Maya Ortiz/);assert.match(c.all(),/Meet the neighborhood/);
+const beforeStory=c.current();assert.equal(c.view('storyLoyalty(state,0)'),0);
+const relationships=c.view(`(()=>{const a={...state,history:[1,2,3,4].map(week=>({week,demand:[100,0,0,0],sales:[week===4?10:95,0,0,0]}))};return [storyLoyalty(a,0,3),storyLoyalty(a,0),storyLoyalty(a,1)]})()`);
+assert.equal(JSON.stringify(relationships),'[6,4,0]');assert.equal(c.view('storyMarket(state).headline'),G.eventFor(beforeStory).name);
+c.click('story-favorite',{i:0});assert.equal(c.view('currentView()'),'0');c.click('tab',{id:'floor'});
+c.click('story-rival');assert.equal(c.view('tab'),'market');c.click('tab',{id:'floor'});assert.deepEqual(c.current(),beforeStory);
+console.log('PASS chapter, characters, real market bulletin, earned/lost loyalty and story navigation without economic changes.');
 const beforeNarrator=c.current();const marketSignal=c.view('phantomSignal(state,"opening",{tab:"market",product:0})');
 assert.ok(marketSignal.text.includes(''+G.market(beforeNarrator,0).available.toLocaleString('en-US')));assert.deepEqual(c.current(),beforeNarrator);
 c.click('phantom-toggle');assert.equal(c.store.get(SAVE+'-phantom-hidden'),'1');assert.deepEqual(c.current(),beforeNarrator);
@@ -60,6 +67,8 @@ c.click('tab',{id:'floor'});c.click('plan-product',{i:0});assert.match(c.all(),/
 const price=c.current().prices[0];c.click('price',{i:0,d:0.5});assert.equal(c.current().prices[0],price+.5);
 c.click('auto');c.click('advance');assert.ok(c.current().shift);c.tick();
 assert.ok(c.current().shift.sales.some(Boolean));assert.match(c.all(),/live-street/);assert.notEqual(c.query('#nextMove').textContent,'');
+assert.match(c.all(),/Check Maya Ortiz’s favorite product/);assert.notEqual(c.query('#storyLiveLine').textContent,'');
+const beforeCharacterCheck=c.current();c.click('story-favorite',{i:0});assert.equal(c.view('liveProduct'),0);assert.deepEqual(c.current(),beforeCharacterCheck);
 const beforeAdvice=c.current();
 const signals=c.view(`(()=>{const a=JSON.parse(JSON.stringify(state));let out={};a.shift.queue=[{qty:37,i:0}];a.shift.assistTick=-1;out.queue=phantomSignal(a,"live",{tab:"floor"});a.shift.queue=[];a.shift.shelf[0]=0;a.shift.backroom[0]=27;out.refill=phantomSignal(a,"live",{tab:"floor"});a.shift.backroom[0]=0;out.empty=phantomSignal(a,"live",{tab:"floor"});a.shift.purchases[0].filled=a.shift.purchases[0].available;out.scarce=phantomSignal(a,"live",{tab:"market",product:0});out.paused=phantomSignal(a,"live",{paused:true,tab:"floor"});return out;})()`);
 assert.equal(signals.queue.key,'queue');assert.match(signals.queue.text,/37 waiting/);assert.match(signals.refill.text,/27 already paid for/);assert.match(signals.empty.text,/out of sellable stock/);assert.match(signals.scarce.text,/no supplier units left/);assert.equal(signals.paused.key,'paused');
@@ -72,7 +81,7 @@ c.click('tab',{id:'finance'});assert.match(c.all(),/Trading this week/);assert.n
 c.click('live-pause');const snapshot=c.current();c.tick();assert.deepEqual(c.current(),snapshot);
 c=c.reload();assert.deepEqual(c.current(),snapshot);assert.match(c.query('#liveStatus').textContent,/PAUSED/);
 c.click('live-pause');while(c.current().shift){if(c.query('#liveRefill')&&!c.query('#liveRefill').disabled)c.click('live-refill');c.tick();}assert.equal(c.current().week,2);
-assert.match(c.all(),/Week 1 complete/);assert.match(c.all(),/id="phantom-close"/);c.change('receiptView','rank');assert.match(c.all(),/Rival accounting this week/);assert.match(c.all(),/Ending inventory book/);c.change('receiptView','wholesale');assert.match(c.all(),/Actual wholesale purchases/);
+assert.match(c.all(),/Week 1 complete/);assert.match(c.all(),/Weekly story outcome/);assert.match(c.all(),/favorite-product sales fulfilled/);assert.match(c.all(),/id="phantom-close"/);c.change('receiptView','rank');assert.match(c.all(),/Rival accounting this week/);assert.match(c.all(),/Ending inventory book/);c.change('receiptView','wholesale');assert.match(c.all(),/Actual wholesale purchases/);
 c.click('continue');assert.ok(c.current().orders.some(Boolean));assert.match(c.all(),/Ready for week 2/);
 c.click('tab',{id:'finance'});assert.match(c.all(),/Performance/);c.change('pageView','balance');assert.match(c.all(),/Balance sheet/);
 const first=c.current();c.click('reset');c.click('reset-confirm');assert.equal(c.current(),null);assert.match(c.all(),/Saved campaigns \(1\)/);
@@ -84,6 +93,6 @@ while(c.current().status==='playing'){
  if(G.expand(c.current())){c.click('tab',{id:'floor'});c.change('pageView','shop');c.click('expand')}
  c.click('advance');while(c.current().shift)c.tick();c.click('continue');
 }
-const final=c.current();assert.equal(final.history.length,16);assert.match(c.all(),/Campaign complete/);
+const final=c.current();assert.equal(final.history.length,16);assert.match(c.all(),/Campaign complete/);assert.match(c.all(),/Neighborhood story ending/);assert.equal(final.cash,15425.52);assert.equal(final.profit,17281.43);
 assert.ok(final.history.every(r=>r.live&&r.live.ticks===G.SHIFT_TICKS));assert.ok(c.store.has(c.view('dailyKey("2026-12-15",3,2)')));assert.equal(c.view('localBest("2026-12-15",3,1).profit'),99999);assert.equal(final.stores,3);
 console.log('PASS UI event-loop full campaign:', JSON.stringify({weeks:final.history.length,status:final.status,stores:final.stores,cash:final.cash,profit:final.profit}));

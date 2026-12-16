@@ -42,6 +42,20 @@ copy is not the same save storage as infofaqs.com.
 - Permanent staff are per-location teams, paid each week. Hiring cash is paid when
   hired and expensed once in the next closing period, not charged twice.
 
+## Neighborhood story
+- A four-chapter presentation follows the original sixteen-week campaign.
+  Dana Mercer personifies Delta Discount; Maya Ortiz, Eli Chen, Rosa Vega and
+  Sam Brooks represent recurring shoppers of the four products.
+- Market bulletins describe the actual scheduled event, supplier availability
+  and compared rival quotes. No additional shocks or price modifiers are applied.
+- Each recurring shopper’s display-only relationship score is reconstructed from
+  historical fulfillment: +2 for at least 90%, +1 for at least 65%, -2 otherwise
+  (0–8, no-demand weeks omitted). It is not a separate customer ledger or an economic
+  benefit. Buttons navigate to existing product and market controls.
+- Shop appearance honors existing reputation, upgrades and location count.
+  Weekly and campaign-end reactions follow actual financial and fulfillment records.
+  The financial engine and RULESET.md remain byte-identical to the frozen release.
+
 ## Verification
 ```sh
 node --check games/your-shop/engine.js

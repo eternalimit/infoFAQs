@@ -241,10 +241,52 @@ body{background:#f4f0e2}.storefront{padding:12px;overflow:hidden}.store-hero{pos
 @media(max-width:360px){.phantom-head b{font-size:13px}.phantom-card p{font-size:12px}.phantom-card{padding:7px 8px}}
 
 .rival-accounting{margin-top:16px}.rival-accounting details{margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:0 10px 8px}.rival-accounting summary{min-height:44px;display:list-item;padding:11px 0;font-weight:800;cursor:pointer}.rival-accounting details .summary-grid{margin-top:0}
+
+/* The neighborhood story is a read-only view of the frozen simulation. */
+.story-week{display:grid;gap:7px;margin:8px 0 10px}
+.chapter-line{display:flex;gap:8px;justify-content:space-between;align-items:center;color:#345340;font-size:12px}
+.chapter-line b{font-size:14px}.chapter-line span{white-space:nowrap;color:#6b746b}
+.story-bulletin,.story-character{width:100%;display:flex;align-items:center;gap:9px;padding:9px;text-align:left;border:1px solid #d6dccc;border-radius:12px;background:#f7f7ee;color:#234436;min-height:60px;font-family:inherit;font-size:13px;font-weight:400}
+.story-bulletin{background:#fff0ce;border-color:#ead59e;color:#63471a}
+.story-bulletin>span:first-child{font-size:25px;flex:none}
+.story-bulletin>span:last-child,.story-character>span:last-child:not(.story-hearts){font-size:24px;color:inherit;flex:none;line-height:1}
+.story-bulletin>div,.story-character>div,.story-cast-person>div{flex:1;min-width:0}
+.story-bulletin b,.story-character b,.story-cast-person b{display:block;font-size:14px;line-height:1.25;color:inherit}
+.story-bulletin small,.story-character small,.story-cast-person small{display:block;font-size:11px;line-height:1.35;color:inherit;opacity:.8;margin-top:2px}
+.story-character b small{display:inline;font-size:10px;font-weight:600}
+.story-bulletin strong{font-size:11px;display:block;line-height:1.25;margin-top:3px}
+.story-character p{margin:3px 0;font-size:12px;line-height:1.35;font-weight:500;color:inherit}
+.rival-character{background:#faebe5;border-color:#e6c6b9;color:#714135}
+.regular-character{background:#eef3e3;border-color:#d7e2ca}
+.story-portrait{width:44px;height:44px;display:block;position:relative;overflow:hidden;flex:none;background:#e9deca;border:1px solid #aba894;border-radius:12px}
+.portrait-hair{position:absolute;left:9px;top:5px;width:25px;height:30px;background:var(--hair);border-radius:49% 49% 29% 29%}
+.portrait-face{position:absolute;left:13px;top:12px;width:17px;height:21px;background:var(--skin);border-radius:40% 40% 47% 47%}
+.portrait-face:before{content:'';position:absolute;top:8px;left:4px;background:#292621;width:2px;height:2px;border-radius:50%;box-shadow:7px 0 #292621}
+.portrait-face:after{content:'';position:absolute;top:14px;left:6px;width:5px;height:2px;border-bottom:1px solid #794c3f;border-radius:50%}
+.portrait-shirt{position:absolute;left:6px;bottom:-8px;width:31px;height:22px;border-radius:40% 40% 0 0;background:var(--shirt)}
+.story-portrait.short .portrait-hair{height:16px;top:5px}
+.story-portrait.bun .portrait-hair:before{content:'';position:absolute;top:-4px;left:14px;width:14px;height:12px;border-radius:50%;background:var(--hair)}
+.story-portrait.bob .portrait-hair:after{content:'';position:absolute;top:3px;left:3px;width:19px;height:9px;background:var(--hair);border-radius:45% 55% 0 60%}
+.story-hearts{display:flex;gap:1px;flex:none;line-height:1;font-size:15px;white-space:nowrap}
+.story-hearts i{font-style:normal;color:#b3bbaa}.story-hearts .earned{color:#a33e3b}
+.story-cast{border:1px solid #d8dfd0;border-radius:10px;background:#f8f8f0;padding:0 9px}
+.story-cast summary{min-height:44px;display:list-item;padding:13px 0;color:#375842;font-size:12px;font-weight:800;cursor:pointer}
+.story-cast-person{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid #d8dfd0;color:#234436}
+.story-disclosure{display:block;font-size:11px;color:#5a6656;line-height:1.4;margin:8px 0}
+.live-character{margin:6px 0 8px;background:#e9f2e5;min-height:56px;padding:6px 9px}
+.live-character .story-portrait{width:44px;height:44px}.live-character p{margin:3px 0 0}
+.story-finale{margin:10px 0;padding:12px;background:#edf2e1;border:1px solid #d3dfbf;border-radius:14px;color:#2a543c}
+.story-setback{background:#fbeee5;border-color:#e5c9bb;color:#793f36}
+.story-result-icon{float:right;font-size:30px;margin:0 0 4px 8px}.story-finale h3{font-size:20px;margin:1px 0 5px;line-height:1.25;color:inherit}.story-finale>p{font-size:13px;line-height:1.4;margin:5px 0 9px;color:inherit}
+.story-finale .closing-character{margin:8px 0;background:rgba(255,255,255,.65);color:inherit}
+.story-finale .story-race{font-size:12px;font-weight:800}
+.story-week button:focus-visible,.story-cast summary:focus-visible,.live-character:focus-visible{outline:3px solid #977719;outline-offset:2px}
+@media(max-width:360px){.story-character,.story-bulletin{gap:6px;padding:7px}.story-hearts{font-size:12px}.story-character b small{display:block}.story-finale{padding:9px}}
+
 </style>
 </head>
 <body>
 <header class="app-header"><div class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">y.</div><div><h1>YOUR.SHOP</h1><p>Farm to Fortune</p></div></div><div class="actions"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">Home</a><button data-action="help">How to play</button><button data-action="reset">New game</button></div></div><div id="ribbon-root"></div></header>
 <div id="save-warning" class="save-warning" hidden>Device storage is unavailable. Progress may not save; export your records from Money.</div><main id="app" class="shell"></main><div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>
-<script src="engine.js?v=playable-20261215-3-rules2"></script><script src="game.js?v=playable-20261215-3-rules2"></script>
+<script src="engine.js?v=playable-20261215-3-neighborhood1"></script><script src="game.js?v=playable-20261215-3-neighborhood1"></script>
 </body></html>
