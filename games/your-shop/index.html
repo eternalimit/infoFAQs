@@ -480,18 +480,14 @@ body{background:#f4f0e2}.storefront{padding:12px;overflow:hidden}.store-hero{pos
 .town-avatar[data-walking="true"] .town-avatar-leg.left{animation:town-stride .22s ease-in-out infinite alternate}
 .town-avatar[data-walking="true"] .town-avatar-leg.right{animation:town-stride .22s ease-in-out infinite alternate-reverse}
 @keyframes town-stride{from{transform:rotate(25deg)}to{transform:rotate(-25deg)}}
-.town-walk-controls{display:flex;align-items:stretch;gap:5px;margin:7px 0 0}
-.town-direction{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:3px;flex:1}
-.town-direction button{min-width:44px;min-height:48px;display:grid;place-items:center;background:#ecdfbc;color:#284d39;border:1px solid #b2aa86;border-bottom:3px solid #968666;border-radius:8px;font-size:23px;font-weight:900;touch-action:manipulation}
-.town-interact{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:96px;flex:0 0 32%}
-.town-interact small{font-size:10px;line-height:1.05;min-height:11px;text-align:center;font-weight:800;color:#294f3a}
-.town-interact button{padding:5px;min-width:44px;min-height:44px;font-size:13px;line-height:1.1}
+.town-walk-status{margin:7px 0 0;text-align:center;font-size:12px;line-height:1.2;font-weight:800;color:#294f3a}
 .town-arrival{display:flex;justify-content:space-between;align-items:center;gap:7px;background:#e7edda;border:1px solid #bdcba6;border-radius:9px;padding:6px 7px;margin:6px auto;max-width:640px}
 .town-arrival b,.town-arrival small{display:block;line-height:1.15}.town-arrival b{font-size:12px}.town-arrival small{font-size:11px;margin-top:2px}
 .town-arrival button{min-height:44px;min-width:44px;padding:5px 8px;font-size:12px}
-@media(max-width:360px){.town-interact{min-width:78px;flex-basis:29%}.town-walk-controls{gap:4px}.town-direction{gap:2px}.town-direction button{font-size:20px}.walk-map .town-building{padding:3px 1px}.walk-map .town-building b{font-size:10px}.walk-map .town-building small{font-size:9px}.walk-map .town-sign{font-size:7px;line-height:10px}}
+@media(max-width:360px){.walk-map .town-building{padding:3px 1px}.walk-map .town-building b{font-size:10px}.walk-map .town-building small{font-size:9px}.walk-map .town-sign{font-size:7px;line-height:10px}}
 @media(prefers-reduced-motion:reduce){.town-avatar{transition:none!important}.town-avatar-leg{animation:none!important}}
 
+.walk-map,.walk-map *{ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none }
 .walk-map{cursor:pointer}
 .walk-map .town-path{position:absolute;z-index:2;min-width:44px;width:15.5%;height:8%;min-height:24px;transform:translate(-50%,-50%);padding:0;background:transparent;border:0;border-radius:0;touch-action:manipulation}
 .walk-map .town-path:active{transform:translate(-50%,-50%);background:#ffe3a833}
@@ -501,11 +497,11 @@ body{background:#f4f0e2}.storefront{padding:12px;overflow:hidden}.store-hero{pos
 .town-arrival>span:not(.story-portrait){flex:1;min-width:0}
 .town-arrival>.story-portrait{width:36px;height:36px;flex:0 0 36px}
 .town-arrival button{flex:none}
-@media(max-width:720px){.town-arrival{scroll-margin:130px 0 155px}.town-walk-controls{scroll-margin:110px 0 155px}}
+@media(max-width:720px){.town-arrival{scroll-margin:130px 0 155px}}
 </style>
 </head>
 <body>
 <header class="app-header"><div class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true">y.</div><div><h1>YOUR.SHOP</h1><p>Farm to Fortune</p></div></div><div class="actions"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">Home</a><button data-action="help">How to play</button><button data-action="reset">New game</button></div></div><div id="ribbon-root"></div></header>
 <div id="save-warning" class="save-warning" hidden>Device storage is unavailable. Progress may not save; export your records from Money.</div><main id="app" class="shell"></main><div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>
-<script src="engine.js?v=playable-20261216-3-walk1"></script><script src="game.js?v=playable-20261216-3-walk1"></script>
+<script src="engine.js?v=playable-20261216-3-tap1"></script><script src="game.js?v=playable-20261216-3-tap1"></script>
 </body></html>
