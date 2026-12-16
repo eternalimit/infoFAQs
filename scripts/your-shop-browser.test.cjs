@@ -23,7 +23,7 @@ async function main(){
    const b=(name)=>page.getByRole('button',{name,exact:true});
    const tap=async name=>{const l=b(name);await l.scrollIntoViewIfNeeded();await l.tap()};
    const check=async(label)=>{const dims=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1,label+' horizontal overflow');
-    for(const el of await page.locator('.main-ribbon button:visible, .bottom button:visible, .live-dock button:visible').all()){
+    for(const el of await page.locator('.main-ribbon button:visible, .bottom button:visible, .live-dock button:visible, .live-side button:visible, .live-side select:visible').all()){
      const box=await el.boundingBox();assert.ok(box&&box.width>=44&&box.height>=44,label+' undersized touch target');
     }};
    await page.locator('#campaignMode').selectOption('daily');await tap('Open my shop');await check('storefront');
@@ -31,6 +31,13 @@ async function main(){
    await page.locator('[data-action="plan-product"][data-i="0"]').tap();await tap('Raise Sunshine Lemonade price');await tap('Restock all');
    await tap('Market');await check('market');await tap('Shop');
    await tap('Open doors');await check('live floor');await page.clock.runFor(1700);
+   const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')));
+   const pre=await state();assert.equal(pre.liveVersion,3);assert.ok(pre.shift.backroom.some(Boolean));
+   await page.locator('#liveRefill').tap();const filled=await state();assert.deepEqual(pre.shift.purchases,filled.shift.purchases);assert.ok(filled.shift.refilled.some(Boolean));
+   await tap('Market');await check('live market');await page.locator('#liveMarketProduct').selectOption('1');await page.locator('#liveMarketQuantity').selectOption('100');
+   const beforeBuy=await state();await page.locator('#liveMarketBuy').tap();const bought=await state();assert.ok(bought.shift.purchases[1].filled>beforeBuy.shift.purchases[1].filled);
+   const tick=bought.shift.tick;await page.clock.runFor(1600);assert.ok((await state()).shift.tick>tick);
+   await tap('Money');await check('live money');assert.ok(await page.getByRole('heading',{name:'Trading this week'}).isVisible());await tap('Team');await check('live team');assert.ok(await page.getByRole('heading',{name:'Team on duty'}).isVisible());await tap('Shop');
    await tap('Pause');const record=await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1'));
    await page.reload();assert.equal(await page.evaluate(()=>localStorage.getItem('your-shop-farm-to-fortune-v1')),record);
    await page.locator('[data-action="live-restock"]').tap();await tap('Resume');
@@ -40,7 +47,7 @@ async function main(){
    assert.ok(await page.getByText('Saved campaigns (1)',{exact:true}).isVisible());
    await tap('Open my shop');await page.locator('.topbar .home-link').tap();
    await page.waitForURL('http://127.0.0.1:'+server.address().port+'/');
-   assert.deepEqual(errors,[]);console.log('PASS rendered touch, controls and saved shift',engine,width,height);
+   assert.deepEqual(errors,[]);console.log('PASS rendered v3 live market, shelf refill, navigation, touch and saved shift',engine,width,height);
    if(process.env.SCREENSHOT_DIR){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,engine+'-'+width+'.png')})}
    await page.close();
   }

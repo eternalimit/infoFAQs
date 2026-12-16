@@ -44,17 +44,19 @@ function client(store=new Map()){
 let c=client();
 assert.match(c.all(),/Open my shop/);
 c.change('campaignMode','daily');c.click('start');
-assert.equal(c.current().liveVersion,2);assert.equal(c.current().challenge,'2026-12-15');
+assert.equal(c.current().liveVersion,3);assert.equal(c.current().challenge,'2026-12-15');
 assert.match(c.all(),/READY TO OPEN/);assert.ok(c.current().orders.some(Boolean));
 c.click('tab',{id:'empire'});assert.match(c.all(),/Your team/);c.click('staff',{id:'cashier'});assert.equal(c.current().staff.cashier,1);
 c.click('tab',{id:'floor'});c.click('plan-product',{i:0});assert.match(c.all(),/Sunshine Lemonade/);
 const price=c.current().prices[0];c.click('price',{i:0,d:0.5});assert.equal(c.current().prices[0],price+.5);
 c.click('auto');c.click('advance');assert.ok(c.current().shift);c.tick();
 assert.ok(c.current().shift.sales.some(Boolean));assert.notEqual(c.query('#liveRevenue').textContent,'$0');
-c.click('live-select',{i:1});c.click('live-restock');assert.ok(c.current().shift.restocked[1]>0);
+const before=c.current();c.click('live-refill');assert.deepEqual(c.current().shift.purchases,before.shift.purchases);assert.ok(c.current().shift.refilled.some(Boolean));
+c.click('tab',{id:'market'});c.change('liveMarketProduct','1');c.click('live-market-buy');assert.ok(c.current().shift.restocked[1]>0);const liveTick=c.current().shift.tick;c.tick();assert.equal(c.current().shift.tick,liveTick+1);
+c.click('tab',{id:'finance'});assert.match(c.all(),/Trading this week/);assert.notEqual(c.query('#moneyRevenue').textContent,'');c.click('tab',{id:'floor'});
 c.click('live-pause');const snapshot=c.current();c.tick();assert.deepEqual(c.current(),snapshot);
 c=c.reload();assert.deepEqual(c.current(),snapshot);assert.match(c.query('#liveStatus').textContent,/PAUSED/);
-c.click('live-pause');while(c.current().shift)c.tick();assert.equal(c.current().week,2);
+c.click('live-pause');while(c.current().shift){if(c.query('#liveRefill')&&!c.query('#liveRefill').disabled)c.click('live-refill');c.tick();}assert.equal(c.current().week,2);
 assert.match(c.all(),/Week 1 complete/);c.change('receiptView','wholesale');assert.match(c.all(),/Actual wholesale purchases/);
 c.click('continue');assert.ok(c.current().orders.some(Boolean));assert.match(c.all(),/Ready for week 2/);
 c.click('tab',{id:'finance'});assert.match(c.all(),/Performance/);c.change('pageView','balance');assert.match(c.all(),/Balance sheet/);
@@ -62,6 +64,7 @@ const first=c.current();c.click('reset');c.click('reset-confirm');assert.equal(c
 c.click('restore',{i:0});assert.deepEqual(c.current(),first);
 console.log('PASS UI event loop: start, staff, planning, live customer checkout, restock, pause, reload, receipt, next week, financial reports, archive & restore.');
 // Continue through the entire campaign through the same real buttons and the timer callback.
+c.click('tab',{id:'empire'});c.click('staff',{id:'stocker'});c.click('tab',{id:'floor'});
 while(c.current().status==='playing'){
  if(G.expand(c.current())){c.click('tab',{id:'floor'});c.change('pageView','shop');c.click('expand')}
  c.click('advance');while(c.current().shift)c.tick();c.click('continue');

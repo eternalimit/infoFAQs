@@ -7,8 +7,8 @@ The standalone HTML build has the same JavaScript embedded and can also be opene
 desktop browser. Browser-local saves are scoped to the origin, so a standalone
 copy is not the same save storage as infofaqs.com.
 
-1. Choose financing and a manager. Stock is planned from finite supplier offers.
-2. Open the doors. Choose a shelf, change its price, reorder inventory while trading,
+1. Choose financing and a manager. Stock is planned from finite supplier offers and the initial shelves are filled up to capacity.
+2. Open the doors. Choose a shelf, change its price, refill shelves from the backroom, buy more inventory while trading,
    and help the checkout queue during rushes. Pause or change speed to suit your play.
 3. Review closing receipts. Stock is planned for the next week; change the plan in
    Shop or compare supplier prices and competition in Market.
@@ -25,7 +25,7 @@ copy is not the same save storage as infofaqs.com.
   The Claude prototype was played and reviewed for its storefront, visible shelves,
   customer throughput, restocking and employee-driven bottlenecks. No Claude assets or
   source code were copied.
-- New campaigns use live v2. Earlier campaigns continue on their original rules until
+- New campaigns use live v3; saved v2 campaigns continue unchanged. v3 adds finite shelf capacity of 60 units per product per location, a separate backroom, no-cost inventory transfers, and live Market/Team/Money/Goals tabs. Daily v3 records are isolated from v2 scores. The stock clerk fills shelves and reorders when inventory is low. Earlier campaigns continue on their original rules until
   the player explicitly selects Switch to live trading; this preserves their financial
   history, cash, stock, loan, and competition rules. Incoming purchases are locked at
   actual finite supplier quotes and additional restocks consume those same remaining lots.

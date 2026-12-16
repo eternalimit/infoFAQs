@@ -322,4 +322,38 @@ test('live v2 full careers can win, lose competitively, or go bankrupt',()=>{
  }
  console.log('CAMPAIGN PLAYTHROUGHS',JSON.stringify(records));
 });
+test('v3 shelf, backroom, queue and supplier lots conserve physical units and cents',()=>{
+ for(let seed=1;seed<=16;seed++){
+  let prior=G.enableLive(G.create('loan','diaz',seed),3);prior=G.auto(prior);
+  let s=G.startShift(prior);assert.ok(s.shift.backroom.some(Boolean));
+  for(let pulse=0;pulse<G.SHIFT_TICKS;pulse++){
+   if(pulse===2||pulse===5){const old=s,quote=G.restockQuote(s,0,50);s=G.restock(s,0,50)||s;if(s!==old){assert.deepEqual(s.shift.shelf,old.shift.shelf);assert.equal(s.shift.backroom[0],old.shift.backroom[0]+quote.filled);assert.equal(cents(G.shiftStats(old).cash-G.shiftStats(s).cash),cents(quote.cost));}}
+   const old=s,cash=G.shiftStats(s).cash;s=G.refillShelves(s)||s;assert.deepEqual(s.shift.purchases,old.shift.purchases);assert.equal(G.shiftStats(s).cash,cash);
+   s=G.stepShift(s);s=G.assistCheckout(s)||s;
+   for(let i=0;i<4;i++){const sh=s.shift,q=sh.purchases[i],queued=sh.queue.filter(x=>x.i===i).reduce((a,b)=>a+b.qty,0);assert.equal(sh.initialStock[i],sh.shelf[i]+sh.backroom[i]+sh.sales[i]+queued);assert.ok(sh.shelf[i]>=0&&sh.shelf[i]<=G.shelfCapacity(s)&&sh.backroom[i]>=0);assert.ok(q.filled<=q.available);assert.equal(sh.demand[i],sh.sales[i]+queued+sh.abandoned[i]+sh.stockouts[i]);}
+  }
+  let n=G.finishShift(s);assert.equal(n.week,2);
+  for(let i=0;i<4;i++){const q=n.last.market[i];assert.equal(s.shift.shelf[i]+s.shift.backroom[i],n.last.stock[i]+n.last.waste[i]);assert.equal(cents(q.openingBook)+cents(q.cost),cents(q.cogs)+cents(q.spoilage)+cents(q.endingBook));}
+  assert.equal(cents(n.cash),cents(prior.cash-n.last.procurement-n.last.promo+n.last.revenue-n.last.fixed-n.last.interest-n.last.share-n.last.principal));
+ }
+});
+test('v3 stock clerk fills shelves automatically; legacy saves remain version 2',()=>{
+ let a=G.enableLive(G.create('self','diaz',21),3),b=G.staffChange(a,'stocker',true);a=G.startShift(G.auto(a));b=G.startShift(G.auto(b));
+ while(a.shift.tick<G.SHIFT_TICKS){a=G.stepShift(a);b=G.stepShift(b);}
+ assert.ok(b.shift.refilled.some(Boolean));assert.ok(G.shiftStats(b).sold>G.shiftStats(a).sold);assert.equal(a.shift.refilled.reduce((x,y)=>x+y,0),0);
+ const legacy=G.startShift(G.auto(G.enableLive(G.create('self','diaz',21))));assert.equal(G.hydrate(JSON.parse(JSON.stringify(legacy))).shift.backroom,undefined);
+});
+test('v3 campaign can win, lose and go bankrupt under actual shelf constraints',()=>{
+ const results=[];
+ for(const [finance,seed,optimise] of [['self',21,true],['loan',99,true],['partner',7,false],['self',21,false]]){
+  let s=G.enableLive(G.create(finance,'diaz',seed),3);const bad=finance==='self'&&!optimise;
+  while(s.status==='playing'){
+   if(!bad){s=G.expand(s)||s;s=G.upgrade(s,'cold')||s;s=G.upgrade(s,'loyalty')||s;s=G.staffChange(s,'cashier',true)||s;s=G.staffChange(s,'stocker',true)||s;s=G.amend(s,'event',0,true);s=G.amend(s,'marketing',0,200);if(optimise)s=adaptPrices(s);s=G.auto(s);}
+   s=G.startShift(s);assert.ok(s);while(s.shift.tick<G.SHIFT_TICKS){s=G.stepShift(s);if(!bad)s=G.assistCheckout(s)||s;}s=G.finishShift(s);
+  }
+  results.push({finance,seed,status:s.status,weeks:s.history.length,stores:s.stores,profit:s.profit,cash:s.cash});
+  if(bad)assert.equal(s.status,'bankrupt');else if(optimise)assert.equal(s.status,'won');else assert.equal(s.status,'finished');
+ }
+ console.log('V3 CAMPAIGNS',JSON.stringify(results));
+});
 console.log(n+' checks passed');

@@ -1,7 +1,7 @@
 'use strict';
 const G=window.SHOP,$=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('en-US'),money=n=>(n<0?'−$':'$')+fmt(Math.abs(n));const decimal=n=>'$'+Number(n).toFixed(2);
 const SAVE='your-shop-farm-to-fortune-v1',ARCHIVE=SAVE+'-archive';
-let state=null,tab='floor',finance='self',manager='diaz',overlay='setup',noticeTimer,receiptView='summary',campaignMode='career',livePaused=true,liveProduct=0,liveSpeed=1;
+let state=null,tab='floor',finance='self',manager='diaz',overlay='setup',noticeTimer,receiptView='summary',campaignMode='career',livePaused=true,liveProduct=0,liveSpeed=1,liveOrder='50';
 const viewByTab={overview:'goals',floor:'0',market:'0',finance:'performance',empire:'location0'};
 const PRODUCT_VIEWS=G.PRODUCTS.map((p,i)=>[String(i),p.name]);
 const RIBBONS=[
@@ -13,8 +13,8 @@ const RIBBONS=[
 ];
 function competitive(){return state?.competitionVersion===1&&state.rivals?.length}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function dailyKey(day,version=2){return SAVE+(version>=2?'-live-v2':version?'-live':'')+'-daily-'+day}
-function localBest(day,version=2){try{return JSON.parse(localStorage.getItem(dailyKey(day,version)))}catch{return null}}
+function dailyKey(day,version=3){return SAVE+(version>=3?'-live-v3':version>=2?'-live-v2':version?'-live':'')+'-daily-'+day}
+function localBest(day,version=3){try{return JSON.parse(localStorage.getItem(dailyKey(day,version)))}catch{return null}}
 function standings(){if(!competitive())return '<p class="muted">Named competing shops are available in new campaigns. Your current campaign keeps its original rules.</p>';
  return '<div class="standings">'+G.ranking(state).map((r,i,ranked)=>'<div class="standing '+(r.id==='player'?'you':'')+'"><strong class="standing-rank">'+(1+ranked.filter(x=>x.profit>r.profit).length)+'</strong><div><b>'+r.name+'</b><small>'+r.stores+' location'+(r.stores!==1?'s':'')+'</small></div><strong>'+money(r.profit)+'</strong></div>').join('')+'</div><small>Ranked by cumulative operating profit · simulated competitors</small>';
 }
@@ -22,7 +22,7 @@ function currentView(){return viewByTab[tab]}
 function dropdown(id,label,options,selected){return `<div class="select-field"><label for="${id}">${label}</label><select id="${id}">${options.map(([value,text])=>`<option value="${value}" ${value===selected?'selected':''}>${text}</option>`).join('')}</select></div>`}
 function renderRibbon(){
  const root=$('#ribbon-root');if(!root)return;
- if(!state||state.shift){root.innerHTML='';return}
+ if(!state||(state.shift&&state.liveVersion<3)){root.innerHTML='';return}
  const active=state.status==='playing',ribbons=active?RIBBONS:RIBBONS.filter(r=>['overview','market','finance'].includes(r.id));
  if(!ribbons.some(r=>r.id===tab))tab='finance';
  const selected=ribbons.find(r=>r.id===tab);
@@ -54,7 +54,7 @@ function setup(){
  <div class="setup-select">${daily?'<b>Fixed financing: Bootstrap</b>':dropdown('financeChoice','Financing',G.FINANCE.map(x=>[x.id,x.name+' · '+money(x.cash)]),finance)}<p class="muted">${f.desc}</p></div>
  <div class="setup-select">${daily?'<b>Fixed manager: Alex Diaz</b>':dropdown('managerChoice','Manager',G.MANAGERS.map(x=>[x.id,x.name+' · '+money(x.wage)+'/wk']),manager)}<p class="muted"><b>${m.role}</b> · ${m.desc}</p></div>
  <div class="setup-total"><div><b>Signed lease & recruitment</b><small style="display:block">Opening costs: $6,800</small></div><strong>${money(f.cash-6800)} left</strong></div>
- <p class="muted">Your manager plans the opening delivery. Open the doors, watch customers shop, and restock as needed.</p><button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}`;
+ <p class="muted">Your manager plans the opening delivery. Sell from the shelves, refill from your backroom, and buy from growers as needed.</p><button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}`;
 }
 function productCards(only=null){
 return G.PRODUCTS.map((p,i)=>{
@@ -156,28 +156,37 @@ function receipt(){
  return '<div class="eyebrow">Trading results</div><h2>Week '+r.week+' complete</h2><p>'+r.event+' · '+fmt(r.sales.reduce((a,x)=>a+x,0))+' products sold.</p><div class="receipt-metrics"><div class="stat"><small>Revenue</small><strong>'+money(r.revenue)+'</strong></div><div class="stat"><small>Operating profit</small><strong class="'+(r.operating>=0?'positive':'negative')+'">'+money(r.operating)+'</strong></div><div class="stat"><small>Ending cash</small><strong>'+money(r.cash)+'</strong></div><div class="stat"><small>Reputation</small><strong>'+Math.round(r.rep)+'/100</strong></div></div>'+dropdown('receiptView','Receipt details',available,receiptView)+detail+'<button class="primary full" data-action="continue">'+(state.status==='playing'?'Plan week '+state.week:'See campaign result')+'</button>';
 }
 function ending(){let won=state.status==='won',dead=state.status==='bankrupt';return '<div class="result-badge">'+(won?'🏆':dead?'📉':'🏪')+'</div><div class="eyebrow">Campaign complete</div><h2>'+(won?'Retail empire achieved!':dead?'The shop ran out of cash.':'Good business. Not yet an empire.')+'</h2><p>'+(won?'You reached every campaign target and built a thriving local business.':dead?'Your liabilities exceeded available cash. Try smaller orders and lower fixed costs next time.':'Review the objectives below, adjust your strategy, and try another campaign.')+'</p><div class="end-goals">'+G.metrics(state).map(g=>'<div class="end-goal"><span>'+(g.current>=g.target?'✅':'◻️')+' '+g.name+'</span><span>'+metric(g)+'</span></div>').join('')+'</div>'+(competitive()?standings():'')+'<div class="receipt-metrics"><div class="stat"><small>Total sales</small><strong>'+money(state.revenue)+'</strong></div><div class="stat"><small>Products sold</small><strong>'+fmt(state.served)+'</strong></div></div><button class="primary full" data-action="reset-confirm">Start another campaign</button><button class="ghost full" style="width:100%;margin-top:10px" data-action="review">Review business records</button>'}
-function help(){return '<div class="eyebrow">Owner’s guide</div><h2>How to play</h2><div class="help-list"><div><h3>1. Start with capital</h3><p>Choose financing and a manager, then pay setup and recruitment costs for your 1,200 sq ft shop.</p></div><div><h3>2. Plan each week</h3><p>Visit the wholesale market to compare finite supplier lots and prices. Set retail prices, order inventory and select promotions. Demand changes by price, weather, events, reputation and stores. Smart restock is a forecast constrained by actual available supply.</p></div><div><h3>3. Trade and review</h3><p>In a live campaign, open the doors and serve customers over 18 traffic pulses. Help at checkout or hire a temporary cashier to clear busy lines. Change prices while trading. You can reorder shelves while open. Between weeks, hire permanent checkout and stock staff in Team. The week settles automatically and pays operating costs, loan payments and investor share. Older campaigns still settle instantly. Unsold goods carry over, with some spoilage. Stockouts harm reputation.</p></div><div><h3>4. Expand</h3><p>Use Empire to buy upgrades and open stores. Each new location costs $8,500 and requires cash, reputation and time. Plan larger orders afterward.</p></div><div><h3>5. Win after 16 weeks</h3><p>'+(!state||competitive()?'Finish with 3 stores, 85 reputation and more cumulative operating profit than either rival. Rival prices and expansion react to market results. Rivals expense their purchases immediately; their unsold goods are not carried into the next week.':'Finish with 3 stores, 85 reputation, $110,000 business value and $100,000 operating profit.')+' Negative cash ends the campaign immediately.</p></div></div><div class="callout">All amounts and business outcomes are simulated. Progress is saved automatically in this browser.</div><button class="primary full" data-action="close">Back to game</button>'}
+function help(){return '<div class="eyebrow">Owner’s guide</div><h2>How to play</h2><div class="help-list"><div><h3>1. Start with capital</h3><p>Choose financing and a manager, then pay setup and recruitment costs for your 1,200 sq ft shop.</p></div><div><h3>2. Plan each week</h3><p>Visit the wholesale market to compare finite supplier lots and prices. Set retail prices, order inventory and select promotions. Demand changes by price, weather, events, reputation and stores. Smart restock is a forecast constrained by actual available supply.</p></div><div><h3>3. Trade and review</h3><p>In a live campaign, open the doors and serve customers over 18 traffic pulses. Help at checkout or hire a temporary cashier to clear busy lines. Change prices while trading. In new campaigns the shelf holds a limited quantity, with additional stock in the backroom. Refill shelves without paying again. Buy more in Market or hire a stock clerk between weeks. Between weeks, hire permanent checkout and stock staff in Team. The week settles automatically and pays operating costs, loan payments and investor share. Older campaigns still settle instantly. Unsold goods carry over, with some spoilage. Stockouts harm reputation.</p></div><div><h3>4. Expand</h3><p>Use Empire to buy upgrades and open stores. Each new location costs $8,500 and requires cash, reputation and time. Plan larger orders afterward.</p></div><div><h3>5. Win after 16 weeks</h3><p>'+(!state||competitive()?'Finish with 3 stores, 85 reputation and more cumulative operating profit than either rival. Rival prices and expansion react to market results. Rivals expense their purchases immediately; their unsold goods are not carried into the next week.':'Finish with 3 stores, 85 reputation, $110,000 business value and $100,000 operating profit.')+' Negative cash ends the campaign immediately.</p></div></div><div class="callout">All amounts and business outcomes are simulated. Progress is saved automatically in this browser.</div><button class="primary full" data-action="close">Back to game</button>'}
 function renderModal(){const root=$('#modal-root');if(!overlay){root.innerHTML='';return}let body=overlay==='setup'?setup():overlay==='receipt'?receipt():overlay==='ending'?ending():overlay==='help'?help():'<h2>Start a new game?</h2><p>Your current campaign and its financial records will be archived on this device.</p><button class="primary full" data-action="reset-confirm">Start new campaign</button><button class="ghost" style="width:100%;margin-top:12px" data-action="close">Keep playing</button>'+archiveMarkup();root.innerHTML='<div class="modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="'+overlay+'"><nav class="modal-nav" aria-label="Game navigation"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">InfoFAQs Home</a></nav>'+body+'</div></div>'}
 function overview(){
  if(currentView()==='rank')return '<section class="panel compact-panel"><h2>Rival standings</h2>'+standings()+'</section>';
  if(currentView()==='goals')return '<section class="mission compact-panel"><div class="eyebrow">Campaign objective</div><h2>Build a retail empire.</h2><p>'+(competitive()?'Outprofit your competitors by week 16.':'Hit every target before the end of week 16.')+'</p><div class="goals">'+goals()+'</div></section>';
  return '<section class="scene compact-panel"><canvas id="scene" width="600" height="210" aria-label="Illustration of the local retail shop"></canvas><div class="scene-label">West Sacramento · '+state.stores+' location'+(state.stores>1?'s':'')+'</div><div class="scene-bottom"><b>YOUR.SHOP · Local goods</b><span>'+G.MANAGERS.find(m=>m.id===state.manager).name+' · Manager</span></div></section>';
 }
+function liveOrderSize(){if(liveOrder!=='smart')return Number(liveOrder);const sh=state.shift,i=liveProduct,remaining=G.SHIFT_TICKS-sh.tick;return Math.max(0,Math.ceil(G.estimate(state,i)*remaining/G.SHIFT_TICKS*1.06)-sh.shelf[i]-sh.backroom[i]);}
+function liveSecondary(){
+ if(tab==='market')return '<section class="live-side"><h2>Wholesale market</h2><p>Buy from the remaining weekly harvest. Deliveries go to your backroom.</p>'+dropdown('liveMarketProduct','Product',PRODUCT_VIEWS,String(liveProduct))+dropdown('liveMarketQuantity','Delivery quantity',[['25','25 units'],['50','50 units'],['100','100 units'],['250','250 units'],['500','500 units'],['smart','Forecast for remaining week']],liveOrder)+'<div class="summary-grid"><div><span id="supplier0"></span><b id="supplierQuote0"></b></div><div><span id="supplier1"></span><b id="supplierQuote1"></b></div><div><span>Supplier stock remaining</span><b id="marketRemaining"></b></div><div><span>Your backroom</span><b id="marketBackroom"></b></div><div><span>Next delivery</span><b id="marketQuote"></b></div><div><span>Available cash</span><b id="marketCash"></b></div></div><button type="button" class="primary full" id="liveMarketBuy" data-action="live-market-buy">Buy delivery</button><p class="muted" id="marketNote"></p></section>';
+ if(tab==='finance')return '<section class="live-side"><h2>Trading this week</h2><div class="summary-grid"><div><span>Cash after purchases and sales</span><b id="moneyCash"></b></div><div><span>Sales received</span><b id="moneyRevenue"></b></div><div><span>Wholesale purchases</span><b id="moneyPurchases"></b></div><div><span>Payroll and fixed bills at closing</span><b id="moneyBills"></b></div><div><span>Operating profit, previous weeks</span><b>'+money(state.profit)+'</b></div></div><p class="muted">Full inventory expense, spoilage, interest and profit are reconciled at weekly close.</p></section>';
+ if(tab==='empire')return '<section class="live-side"><h2>Team on duty</h2><div class="summary-grid"><div><span>Cashiers / shop</span><b id="teamCashiers"></b></div><div><span>Stock clerk</span><b>'+(state.staff?.stocker?'On duty':'Not hired')+'</b></div><div><span>Checkout capacity</span><b id="teamCapacity"></b></div></div><button type="button" class="secondary full" id="liveTeamHire" data-action="live-hire">Hire extra cashier</button><p class="muted">Temporary checkout help lasts this week. Hire permanent staff and expand between trading weeks.</p></section>';
+ return '<section class="live-side"><h2>Rival standings</h2>'+standings()+'<p class="muted">Standings update when all stores close their weekly accounts.</p>'+goals()+'</section>';
+}
 function liveBoard(){
- const sh=state.shift,stats=G.shiftStats(state),location=state.stores===1?'West Sacramento':state.stores+' locations';
+ const sh=state.shift,stats=G.shiftStats(state),v3=state.liveVersion>=3,showFloor=!v3||tab==='floor',location=state.stores===1?'West Sacramento':state.stores+' locations';
  $('#app').innerHTML=`<section class="shop-live" aria-label="Live shop floor">
  <div class="live-top"><div><span class="live-open" id="liveStatus"></span><h2>Week ${state.week} · ${location}</h2></div><button type="button" class="secondary live-toggle" data-action="live-pause" id="livePause">Pause</button></div>
  <div class="live-progress"><span id="liveProgress"></span></div><div class="live-time"><span id="liveTime"></span><strong id="liveCash"></strong><button type="button" class="speed" data-action="live-speed" id="liveSpeed">1× speed</button></div>
+ ${v3&&!showFloor?liveSecondary():''}<div class="live-floor-content" ${showFloor?'':'hidden'}>
  <div class="shop-scene"><div class="shop-scene-title"><b>YOUR.SHOP</b><span>FARM FRESH MARKET</span></div>
- <div class="shelf-grid">${G.PRODUCTS.map((p,i)=>`<button type="button" class="shelf-item" data-action="live-select" data-i="${i}" aria-pressed="${liveProduct===i}" style="--product-color:${p.color}"><span class="shelf-icon">${p.icon}</span><span class="shelf-name">${p.name}</span><strong id="shelf${i}">${sh.shelf[i]}</strong><small>on shelf</small><span class="shelf-meter"><i id="shelfBar${i}"></i></span><b id="shelfPrice${i}">${decimal(state.prices[i])}</b></button>`).join('')}</div>
+ <div class="shelf-grid">${G.PRODUCTS.map((p,i)=>`<button type="button" class="shelf-item" data-action="live-select" data-i="${i}" aria-pressed="${liveProduct===i}" style="--product-color:${p.color}"><span class="shelf-icon">${p.icon}</span><span class="shelf-name">${p.name}</span><strong id="shelf${i}">${sh.shelf[i]}</strong><small>${v3?"on shelf / "+G.shelfCapacity(state):"on shelf"}</small>${v3?'<small class="backroom-count">Stockroom <b id="backroom'+i+'"></b></small>':''}<span class="shelf-meter"><i id="shelfBar${i}"></i></span><b id="shelfPrice${i}">${decimal(state.prices[i])}</b></button>`).join('')}</div>
  <div class="checkout-area"><div class="checkout-queue"><b>CHECKOUT LINE</b><div id="queuePeople" class="queue-people"></div><span id="liveQueue">0 waiting</span></div><div class="register"><span>REGISTER</span><strong>▤</strong><small id="liveCapacity"></small><span id="liveCashier"></span></div></div>
  </div>
  <div class="live-score"><div><small>Sales this shift</small><strong id="liveRevenue"></strong></div><div><small>Served</small><strong id="liveServed"></strong></div><div><small>Missed sales</small><strong id="liveMissed"></strong></div></div>
- <div class="live-news" id="liveNews"></div>
- <div class="live-dock"><div class="live-actions"><button type="button" class="primary" id="liveAssist" data-action="live-assist">Help checkout</button><button type="button" class="secondary" id="liveHire" data-action="live-hire"></button></div>
+ <div class="live-news" id="liveNews"></div>${v3&&state.week===1?'<p class="live-tip">Tap a product to change its price. Refill shelves from your stockroom; buy more in Market. Ring up when queues grow.</p>':''}
+ ${v3?'':'<div class="live-dock"><div class="live-actions"><button type="button" class="primary" id="liveAssist" data-action="live-assist">Help checkout</button><button type="button" class="secondary" id="liveHire" data-action="live-hire"></button></div>'}
  <div class="live-price"><div><small>Selected shelf · change price</small><b id="liveProductName"></b></div><div class="stepper"><button type="button" data-action="live-price" data-d="-0.5" aria-label="Lower selected product price">−</button><strong id="livePrice"></strong><button type="button" data-action="live-price" data-d="0.5" aria-label="Raise selected product price">+</button></div></div>
  ${state.liveVersion>=2?'<div class="live-restock"><button type="button" class="primary" data-action="live-restock" id="liveRestock"></button><small id="liveRestockNote"></small><small id="livePriceHint"></small></div>':''}
- <div class="closing-note">Weekly bills are paid at closing. Progress saves on this device.</div></div>
+ <div class="closing-note">Weekly bills are paid at closing. Progress saves on this device.</div>${v3?'':'</div>'}</div>
+ ${v3?'<div class="live-dock v3-dock"><div class="live-actions"><button type="button" class="primary" id="liveAssist" data-action="live-assist">Ring up</button><button type="button" class="primary" id="liveRefill" data-action="live-refill">Refill shelves</button></div><div class="live-dock-status" id="liveDockStatus"></div></div>':''}
  </section>`;
  updateLive();
 }
@@ -187,18 +196,26 @@ function updateLive(){
  put('liveStatus',livePaused?'● PAUSED':'● OPEN FOR BUSINESS');
  put('livePause',livePaused?'Resume':'Pause');put('liveSpeed',liveSpeed+'× speed');
  $('#liveProgress').style.width=100*sh.tick/G.SHIFT_TICKS+'%';
- put('liveTime','Trading '+sh.tick+' / '+G.SHIFT_TICKS);put('liveCash','Cash '+money(stats.cash));put('liveQueue',fmt(stats.queued)+' waiting');
+ put('liveTime',state.liveVersion>=3?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][Math.min(6,Math.floor(sh.tick*7/G.SHIFT_TICKS))]+' · '+sh.tick+'/'+G.SHIFT_TICKS:'Trading '+sh.tick+' / '+G.SHIFT_TICKS);put('liveCash','Cash '+money(stats.cash));put('liveQueue',fmt(stats.queued)+' waiting');
  put('liveRevenue',money(stats.revenue));put('liveServed',fmt(stats.sold));put('liveMissed',fmt(stats.missed));
  put('liveCapacity',stats.capacity+' per pulse');put('liveCashier',(1+Number(sh.clerk)+Number(!!state.staff?.cashier))+' CASHIERS / SHOP');
  const people=$('#queuePeople');people.innerHTML=stats.queued?Array.from({length:Math.min(6,Math.ceil(stats.queued/Math.max(1,state.stores*10)))},(_,i)=>'<span class="shopper" style="--shirt:'+['#c8624b','#56877d','#e0a52f','#8d83b7'][i%4]+'"></span>').join(''):'Line clear';
  put('liveNews',sh.tick===0?'Doors open. Shoppers are on their way.':fmt(sh.lastArrivals)+' arrived · '+fmt(sh.lastServed)+' checked out'+(sh.lastMissed?' · '+fmt(sh.lastMissed)+' left without buying':''));
- for(let i=0;i<G.PRODUCTS.length;i++){put('shelf'+i,fmt(sh.shelf[i]));put('shelfPrice'+i,decimal(state.prices[i]));$('#shelfBar'+i).style.width=(sh.initialStock[i]?Math.min(100,100*sh.shelf[i]/sh.initialStock[i]):0)+'%';
+ for(let i=0;i<G.PRODUCTS.length;i++){put('shelf'+i,fmt(sh.shelf[i]));put('backroom'+i,fmt(sh.backroom?.[i]||0));put('shelfPrice'+i,decimal(state.prices[i]));const cap=sh.backroom?G.shelfCapacity(state):sh.initialStock[i];$('#shelfBar'+i).style.width=(cap?Math.min(100,100*sh.shelf[i]/cap):0)+'%';
   const b=$('.shelf-item[data-i="'+i+'"]');if(b)b.setAttribute('aria-pressed',String(i===liveProduct));
  }
  put('liveProductName',G.PRODUCTS[liveProduct].name);put('livePrice',decimal(state.prices[liveProduct])); $('[data-action="live-price"][data-d="-0.5"]').disabled=state.prices[liveProduct]<=G.PRODUCTS[liveProduct].min; $('[data-action="live-price"][data-d="0.5"]').disabled=state.prices[liveProduct]>=G.PRODUCTS[liveProduct].max;
  $('#liveAssist').disabled=livePaused||!stats.queued||sh.assistTick===sh.tick;
- put('liveHire',sh.clerk?'Extra cashier hired':'Hire cashier · '+money(180*state.stores));$('#liveHire').disabled=sh.clerk;
- if(state.liveVersion>=2){const q=G.restockQuote(state,liveProduct,50*state.stores);put('liveRestock',q.filled?'Restock '+fmt(q.filled)+' · '+decimal(q.cost):'Supplier sold out');$('#liveRestock').disabled=!q.filled||q.cost>stats.cash;const current=sh.purchases[liveProduct],units=sh.initialStock[liveProduct],unitCost=units?(G.stockBook(state,liveProduct)+current.cost)/units:current.lowPrice;put('livePriceHint','Unit margin '+decimal(state.prices[liveProduct]-unitCost)+' · rival prices '+(current.rivals?.length?current.rivals.map(r=>decimal(r.price)).join(' / '):'not available'));put('liveRestockNote',state.staff?.stocker?'Stock clerk on duty · manual orders are optional':q.cost>stats.cash?'Not enough cash for this delivery':'Instant wholesale delivery · remaining market supply is finite');}
+ for(const id of ['liveHire','liveTeamHire']){put(id,sh.clerk?'Extra cashier hired':'Hire cashier · '+money(180*state.stores));if($('#'+id))$('#'+id).disabled=sh.clerk;}
+ if(sh.backroom){const room=sh.shelf.reduce((a,q,i)=>a+Math.min(sh.backroom[i],Math.max(0,G.shelfCapacity(state)-q)),0);
+  put('liveRefill',room?'Refill '+fmt(room)+' items':'Refill shelves');$('#liveRefill').disabled=!room;
+  put('liveAssist',stats.queued?'Ring up · '+fmt(stats.queued)+' waiting':'Ring up');
+  put('liveDockStatus',fmt(stats.sold)+' sold · '+money(stats.cash)+' cash · '+fmt(sh.backroom.reduce((a,b)=>a+b,0))+' in backroom');
+  const quote=G.restockQuote(state,liveProduct,liveOrderSize()),current=sh.purchases[liveProduct];for(let j=0;j<current.offers.length;j++){const o=current.offers[j],used=current.fills.filter(f=>f.supplier===o.supplier).reduce((a,f)=>a+f.quantity,0);put('supplier'+j,o.supplier);put('supplierQuote'+j,decimal(o.unitPrice)+' · '+fmt(o.quantity-used)+' left');}
+  put('marketRemaining',fmt(current.available-current.filled));put('marketBackroom',fmt(sh.backroom[liveProduct]));put('marketQuote',fmt(quote.filled)+' · '+money(quote.cost));put('marketCash',money(stats.cash));put('marketNote',quote.filled?'Your order uses only the remaining supplier lots.':quote.requested?'Suppliers are sold out for this week.':'Your remaining stock covers the forecast.');put('liveMarketBuy',quote.filled?'Buy '+fmt(quote.filled)+' · '+decimal(quote.cost):quote.requested?'Sold out':'Stock sufficient');if($('#liveMarketBuy'))$('#liveMarketBuy').disabled=!quote.filled||quote.cost>stats.cash;
+  put('moneyCash',money(stats.cash));put('moneyRevenue',money(stats.revenue));put('moneyPurchases',money(sh.purchases.reduce((a,q)=>a+q.cost,0)));put('moneyBills',money(G.overhead(state)+sh.staffCost+Math.min(state.debt,500)+state.debt*.01));put('teamCashiers',1+Number(sh.clerk)+Number(!!state.staff?.cashier));put('teamCapacity',stats.capacity+' per pulse');
+ }
+ if(state.liveVersion>=2){const q=G.restockQuote(state,liveProduct,50*state.stores);put('liveRestock',q.filled?(sh.backroom?'Buy '+fmt(q.filled)+' for backroom':'Restock '+fmt(q.filled))+' · '+decimal(q.cost):'Supplier sold out');$('#liveRestock').disabled=!q.filled||q.cost>stats.cash;const current=sh.purchases[liveProduct],units=sh.initialStock[liveProduct],unitCost=units?(G.stockBook(state,liveProduct)+current.cost)/units:current.lowPrice;put('livePriceHint','Unit margin '+decimal(state.prices[liveProduct]-unitCost)+' · rival prices '+(current.rivals?.length?current.rivals.map(r=>decimal(r.price)).join(' / '):'not available'));put('liveRestockNote',state.staff?.stocker?'Stock clerk on duty · manual orders are optional':q.cost>stats.cash?'Not enough cash for this delivery':sh.backroom?'Delivery to backroom · use Refill to stock shelves':'Instant wholesale delivery · remaining market supply is finite');}
 
 }
 function saveLive(next){if(!next)return false;state=next;save();updateLive();return true}
@@ -212,10 +229,10 @@ function liveTick(){
 }
 function beginLive(){
  const n=G.startShift(state);if(!n){toast('Reduce the order to fit your cash.');return}
- livePaused=false;liveProduct=0;liveSpeed=1;nextPulse=Date.now()+1500;set(n);window.scrollTo({top:0,behavior:'auto'});
+ livePaused=false;liveProduct=0;liveSpeed=1;liveOrder='50';tab='floor';nextPulse=Date.now()+1500;set(n);window.scrollTo({top:0,behavior:'auto'});
 }
 function render(){
- document.body?.classList.toggle('modern',Boolean(state?.liveVersion>=2&&!state.shift));
+ document.body?.classList.toggle('modern',Boolean(state?.liveVersion>=2&&(!state.shift||state.liveVersion>=3)));document.body?.classList.toggle('live-v3',Boolean(state?.liveVersion>=3&&state.shift));
  renderRibbon();
  if(state?.shift){liveBoard();renderModal();return}
  if(!state){
@@ -231,7 +248,7 @@ function render(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,i=Number(b.dataset.i),d=Number(b.dataset.d),id=b.dataset.id;switch(a){
 case 'finance':finance=id;renderModal();break;case 'manager':manager=id;renderModal();break;
-case 'start':state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);state=G.enableLive(state);state.campaignId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);overlay='';tab='floor';viewByTab.market='0';viewByTab.floor='shop';viewByTab.empire='staff';set(G.auto(state));toast('Opening delivery planned. Open the doors when ready.');break;
+case 'start':state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);state=G.enableLive(state,3);state.campaignId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);overlay='';tab='floor';viewByTab.market='0';viewByTab.floor='shop';viewByTab.empire='staff';set(G.auto(state));toast('Opening delivery planned. Open the doors when ready.');break;
 case 'help':if(state?.shift){livePaused=true;updateLive()}overlay='help';renderModal();break;case 'close':overlay=state?'':'setup';renderModal();break;case 'reset':if(state?.shift){livePaused=true;updateLive()}overlay=state?'reset':'setup';renderModal();break;
 case 'reset-confirm':if(!archiveCurrent())break;state=null;try{localStorage.removeItem(SAVE)}catch{}overlay='setup';tab='floor';viewByTab.floor='0';viewByTab.market='0';viewByTab.overview='goals';render();break;
 case 'rank':tab='overview';viewByTab.overview='rank';render();window.scrollTo({top:0,behavior:'auto'});break;case 'tab':if((tab==='floor'&&id==='market')||(tab==='market'&&id==='floor')){if(PRODUCT_VIEWS.some(v=>v[0]===currentView()))viewByTab[id]=currentView()}tab=id;render();window.scrollTo({top:0,behavior:'auto'});break;case 'prev-product':case 'next-product':viewByTab.floor=String(Math.max(0,Math.min(G.PRODUCTS.length-1,Number(currentView())+(a==='prev-product'?-1:1))));render();break;case 'price':set(G.amend(state,'price',i,state.prices[i]+d));break;
@@ -244,6 +261,8 @@ case 'promo':tab='floor';viewByTab.floor='promotion';render();break;
 case 'staff':{const n=G.staffChange(state,id,!state.staff?.[id]);if(n)set(n);else toast('Cannot change staff right now.');break}
 case 'export':downloadRecords();break;
 case 'restore':{const target=archives()[i];if(!target||!archiveCurrent())break;state=G.hydrate(target);overlay=state.status==='playing'?'':'ending';tab='floor';viewByTab.floor=state.liveVersion>=2?'shop':'0';viewByTab.empire=state.liveVersion>=2?'staff':'location0';livePaused=true;set(state);break}
+case 'live-refill':if(!saveLive(G.refillShelves(state)))toast('Shelves are full or backroom is empty.');break;
+case 'live-market-buy':if(!saveLive(G.restock(state,liveProduct,liveOrderSize())))toast('This delivery is unavailable.');break;
 case 'live-restock':if(!saveLive(G.restock(state,liveProduct,50*state.stores)))toast('This delivery is unavailable.');break;
 case 'live-select':liveProduct=i;updateLive();break;
 case 'live-price':saveLive(G.shiftPrice(state,liveProduct,d));break;
@@ -259,6 +278,8 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='campaignMode'){campaignMode=t.value;renderModal();return}
  if(t.id==='financeChoice'){finance=t.value;renderModal();return}
  if(t.id==='managerChoice'){manager=t.value;renderModal();return}
+ if(t.id==='liveMarketProduct'){liveProduct=Number(t.value);updateLive();return}
+ if(t.id==='liveMarketQuantity'){liveOrder=t.value;updateLive();return}
  if(t.id==='receiptView'){receiptView=t.value;renderModal();return}
  if(t.id==='pageView'){const r=RIBBONS.find(r=>r.id===tab);if(r?.views.some(x=>x[0]===t.value)){viewByTab[tab]=t.value;render();window.scrollTo({top:0,behavior:'auto'})}return}
  if(!state)return;if(t.matches('[data-order]'))set(G.amend(state,'order',Number(t.dataset.order),Number(t.value)||0));if(t.id==='marketing')set(G.amend(state,'marketing',0,Number(t.value)));if(t.id==='eventCheck')set(G.amend(state,'event',0,t.checked))});
