@@ -20,3 +20,16 @@ const cash=c.state().cash;c.click('station',{id:'dispatch'});assert.equal(c.stat
 c.click('pause');const snapshot=c.state();c.tick();assert.deepEqual(c.state(),snapshot);c=c.reload();assert.deepEqual(c.state(),snapshot);c.click('pause');while(c.state().shift.tick<G.TICKS)c.tick();c.click('close-week');assert.equal(c.state().week,2);assert.match(c.all(),/Week 1 complete/);c.click('dismiss');c.click('tab',{id:'team'});c.click('hire');assert.equal(c.state().crew.length,2);c.click('worker',{i:1});c.click('tab',{id:'factory'});c.click('station',{id:'inspect'});assert.equal(c.state().crew[1],'inspect');
 c.click('tab',{id:'money'});assert.match(c.all(),/Weekly financial records/);const latest=c.state();c.click('new');c.click('new-confirm');assert.equal(c.state(),null);c.click('restore',{i:0});assert.deepEqual(c.state(),latest);assert.equal(store.get(SHOP),'{"shop":"original"}');assert.equal(store.get(OUTLET),'{"outlet":"original"}');
 console.log('PASS actual board controls: seven stations, stock, worker travel, fill/seal, manual QC, truck dispatch, pause/reload, week close, hire, move worker, records, archive/restore and independent saves.');
+// Exercise every unlock using the real UI controls and a saved, genuinely played previous level.
+let campaign=G.createCareer('self',42);
+for(let level=0;level<G.LEVELS.length;level++){
+ const q=G.LEVELS[level];while(campaign.status==='playing'){
+  campaign=G.expand(campaign)||campaign;campaign=G.hire(campaign)||campaign;campaign=G.assign(campaign,0,'dispatch');for(let i=1;i<campaign.crew.length;i++)campaign=G.assign(campaign,i,i===1?'fill':'inspect');campaign=G.plan(campaign)||campaign;campaign=G.start(campaign);
+  while(campaign.shift.tick<G.TICKS){if(campaign.shift.jam){campaign=G.assign(campaign,0,'jam');campaign=G.clearJam(campaign)||campaign;campaign=G.assign(campaign,0,'dispatch')}campaign=G.tick(campaign)}campaign=G.close(campaign);
+ }
+ assert.equal(campaign.status,'won');const local=new Map([[SAVE,JSON.stringify(campaign)]]);let ui=client(local);assert.match(ui.all(),new RegExp('Level '+(level+1)));assert.match(ui.all(),new RegExp(q.name));ui.click('dismiss');ui.click('result');
+ if(level<4){ui.click('next-level');campaign=ui.state();assert.equal(campaign.career.level,level+1);assert.equal(campaign.career.completed.length,level+1);assert.match(ui.all(),new RegExp(G.LEVELS[level+1].name));assert.equal(campaign.sold,0);assert.equal(ui.reload().state().career.level,level+1);ui.click('plan');assert.ok(ui.state().inventory.tuna.qty>0)}
+ else{assert.match(ui.all(),/Factory empire champion/);assert.equal(G.nextLevel(campaign),null)}
+}
+let old=G.create('self',13);const classic=client(new Map([[SAVE,JSON.stringify(old)]]));assert.deepEqual(classic.state(),old);assert.doesNotMatch(classic.all(),/class="career"/);classic.click('plan');assert.equal(classic.state().career,undefined);
+console.log('PASS five career result screens, real unlock controls, saved progress, and unchanged classic saves');

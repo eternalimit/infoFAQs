@@ -40,3 +40,16 @@ node scripts/your-factory-browser.test.cjs webkit
 ```
 
 © 2026 Richard Nathan Stein. All rights reserved. Your Company Incorporated.
+
+## Five-factory career (new campaigns)
+Default career mode advances from Tuna cannery (1,500 / 6 weeks) to Lemonade bottling
+(3,000 / 7), Rice mill (5,000 / 8), Toy factory (8,000 / 9), and Auto assembly
+(12,000 / 10). Earn each unlock by shipping the quota and ending with positive
+operating profit and nonnegative cash. Classic mode retains the original 16-week rules.
+Each factory has its own materials, recipe ratios, market volumes, price range,
+capacity, and board. Subsequent factories are funded separately under the selected
+financing option; closing inventory, cash, debt, profit and weekly statements from
+previous factories are retained in the career records, rather than transferred.
+The tuna art is retained; the other factory boards are original schematic artwork
+with moving workers, animated output and product-specific machines. Recipes and
+costs are simplified game mechanics, not real production instructions.
