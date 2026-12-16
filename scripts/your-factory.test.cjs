@@ -18,3 +18,35 @@ test('complete 16-week campaigns with genuine production and all ledgers reconci
  assert.equal(s.status,'won');assert.equal(s.week,17);assert.equal(s.lines,3);assert.equal(s.history.length,16);assert.ok(s.rep>=85&&s.totalProfit>s.rivalProfit);assert.equal(s.totalRevenue,G.sum(s.history.map(x=>x.revenue)));assert.equal(s.cash,initial+G.sum(s.history.map(x=>x.closingCash-x.openingCash)));assert.equal(s.produced,G.sum(s.history.map(x=>x.inspected)));assert.equal(s.sold,G.sum(s.history.map(x=>x.sold)));console.log(f.id,{profit:s.totalProfit,rival:s.rivalProfit,served:s.sold});}});
 test('poor planning is costly and cannot create inventory or revenue',()=>{let s=G.create('self',42);while(s.status==='playing')s=run(s);assert.equal(s.status,'bankrupt');assert.equal(s.sold,0);assert.equal(s.produced,0);assert.ok(s.totalProfit<0)});
 console.log(count+' core checks passed');
+test('career recipes, finite actual material lots, and higher quotas for all five factories',()=>{
+ for(let i=0;i<G.LEVELS.length;i++){
+  const q=G.LEVELS[i],s=G.createCareer('self',42,i,G.LEVELS.slice(0,i).map((r,j)=>({level:j,sold:r.quota,profit:1,history:[]}))),m=G.market(s);
+  if(i)assert.ok(q.quota>G.LEVELS[i-1].quota);
+  assert.equal(m.grossTuna,m.tuna.supply+m.rivalQty*q.rawRatio);assert.equal(m.grossTins,m.tins.supply+m.rivalQty*q.packRatio);
+  assert.equal(G.nextLevel(s),null);
+  const planned=G.plan(s);assert.equal(planned.inventory.tuna.qty/q.rawRatio,planned.inventory.tins.qty/q.packRatio);
+  let t=G.start(planned);const prior=G.book(t);t=G.tick(t);assert.equal(planned.inventory.tuna.qty-t.inventory.tuna.qty,t.shift.filled*q.rawRatio);assert.equal(planned.inventory.tins.qty-t.inventory.tins.qty,t.shift.filled*q.packRatio);assert.equal(G.book(t),prior+t.productionCost);
+ }
+});
+test('twelve complete careers, all 60 factory runs reconcile and unlock only after real quotas',()=>{
+ for(const f of G.FINANCE)for(const seed of [1,42,123,1234]){
+  let s=G.createCareer(f.id,seed),completed=0;
+  while(s){const q=G.rules(s);assert.ok(G.valid(s));assert.equal(s.career.completed.length,completed);
+   while(s.status==='playing'){
+    assert.equal(G.nextLevel(s),null);s=G.expand(s)||s;s=G.hire(s)||s;s=G.assign(s,0,'dispatch');
+    for(let i=1;i<s.crew.length;i++)s=G.assign(s,i,i===1?'fill':'inspect');
+    s=G.plan(s)||s;s=run(s,t=>{if(t.shift.jam){t=workerAction(t,'jam',G.clearJam);t=G.assign(t,0,'dispatch')}return t});
+    accounting(s.history.at(-1));assert.ok(G.valid(s));assert.equal(s.sold,G.sum(s.history.map(r=>r.sold)));assert.equal(s.totalProfit,G.sum(s.history.map(r=>r.operating)));
+    assert.ok(s.status!=='won'||s.sold>=q.quota&&s.totalProfit>0);
+   }
+   assert.equal(s.status,'won',q.name);assert.ok(s.sold>=q.quota);assert.ok(s.week-1<=q.weeks);
+   const restored=JSON.parse(JSON.stringify(s));assert.deepEqual(G.nextLevel(restored),G.nextLevel(s));
+   const next=G.nextLevel(s);completed++;if(next){assert.equal(G.book(next),0);assert.equal(next.sold,0);assert.deepEqual(next.career.completed.at(-1).history,s.history);assert.equal(next.career.completed.at(-1).sold,s.sold)}s=next;
+  }assert.equal(completed,5);
+ }
+});
+test('missed quota or bankruptcy cannot unlock levels',()=>{
+ let s=G.createCareer('loan',42);while(s.status==='playing')s=run(s);assert.notEqual(s.status,'won');assert.equal(G.nextLevel(s),null);
+ s=G.createCareer('self',42);s.cash=s.weekOpenCash=0;s=run(s);assert.equal(s.status,'bankrupt');assert.equal(G.nextLevel(s),null);
+});
+console.log(count+' total core checks passed');

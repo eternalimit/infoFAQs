@@ -29,6 +29,19 @@ try{for(const [width,height] of [[320,568],[375,667],[390,844],[430,932]]){
  await page.evaluate(k=>{let seed=0,s;do{s=window.FACTORY.create('self',seed++);s.week=2}while(window.FACTORY.event(s).jam!==6);s=window.FACTORY.plan(s);localStorage.setItem(k,JSON.stringify(s))},SAVE);
  await page.reload();await tap('start-shift');await page.clock.runFor(9200);await tap('pause');assert.ok((await state()).shift.jam>0);assert.ok(await page.locator('.hotspot.jammed').isVisible());await move('jam');assert.equal((await state()).shift.jam,0);
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')).shop),'preserved');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('your-factory-outlet-v1')).outlet),'preserved');assert.deepEqual(errors,[]);
+ // Play each quota in the real engine, then use the rendered phone interface to unlock its next board.
+ const career=await page.evaluate(()=>{const G=window.FACTORY;let s=G.createCareer('self',42),wins=[];while(s){while(s.status==='playing'){s=G.expand(s)||s;s=G.hire(s)||s;s=G.assign(s,0,'dispatch');for(let i=1;i<s.crew.length;i++)s=G.assign(s,i,i===1?'fill':'inspect');s=G.plan(s)||s;s=G.start(s);while(s.shift.tick<G.TICKS){if(s.shift.jam){s=G.assign(s,0,'jam');s=G.clearJam(s)||s;s=G.assign(s,0,'dispatch')}s=G.tick(s)}s=G.close(s)}if(s.status!=='won')throw Error('Career missed quota');wins.push(s);s=G.nextLevel(s)}return wins});
+ assert.equal(career.length,5);
+ for(let i=0;i<4;i++){
+  await page.evaluate(({key,campaign})=>localStorage.setItem(key,JSON.stringify(campaign)),{key:SAVE,campaign:career[i]});await page.reload();
+  assert.ok(await page.getByText('Quota achieved!',{exact:false}).isVisible());await tap('next-level');
+  assert.equal((await state()).career.level,i+1);assert.equal((await state()).career.completed.length,i+1);
+  assert.ok(await page.locator('.board.level-'+(i+1)).isVisible());assert.ok(await page.locator('.factory-scenery').isVisible());await fit('career level '+(i+2));
+  await tap('plan');await move('fill');await tap('start-shift');await page.clock.runFor(1700);await tap('pause');assert.ok((await state()).shift.filled>0);
+  const snapshot=await state();await page.reload();assert.deepEqual(await state(),snapshot);
+ }
+ await page.evaluate(({key,campaign})=>localStorage.setItem(key,JSON.stringify(campaign)),{key:SAVE,campaign:career[4]});await page.reload();assert.ok(await page.getByText('Factory empire champion!',{exact:false}).isVisible());
+ assert.deepEqual(errors,[]);
  if(process.env.SCREENSHOT_DIR){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,browserName+'-'+width+'.png')})}
  console.log('PASS',browserName,width,height,'interactive artwork, movement, production, QA, truck dispatch, jam, save isolation');await page.close()
 }}finally{await b.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
