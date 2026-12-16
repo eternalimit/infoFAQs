@@ -1,0 +1,74 @@
+/* Deterministic UI event-loop integration test, not a rendered-browser test.
+   The DOM adapter verifies that each dispatched control exists in generated markup.
+   Rendering, click/touch geometry and Safari compatibility require a browser gate. */
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const G=require('../games/your-shop/engine.js');
+const source=fs.readFileSync(path.join(__dirname,'../games/your-shop/game.js'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../games/your-shop/index.html'),'utf8');
+const SAVE='your-shop-farm-to-fortune-v1';
+function client(store=new Map()){
+ let now=Date.UTC(2026,11,15,12),loop,handlers={},nodes=new Map();
+ const noop=()=>{},ctx=new Proxy({},{get:(_,k)=>noop,set:()=>true});
+ const make=markup=>({markup,innerHTML:'',style:{},textContent:'',width:600,height:210,disabled:/\bdisabled\b/.test(markup),getContext:()=>ctx,setAttribute:noop});
+ const roots=Object.fromEntries(['app','ribbon-root','modal-root','toast-root','save-warning'].map(id=>[id,make('')]));
+ const all=()=>[html,...Object.values(roots).map(r=>r.innerHTML)].join('\n');
+ const attr=(m,n)=>new RegExp('(?:^|\\s)'+n+'="([^"]*)"').exec(m)?.[1];
+ const match=(sel)=>{const tags=all().match(/<[a-z][^<>]*>/gi)||[];return tags.find(t=>{
+  if(sel.startsWith('#'))return attr(t,'id')===sel.slice(1);
+  const cl=/^\.([\w-]+)/.exec(sel);if(cl&&!((attr(t,'class')||'').split(' ').includes(cl[1])))return false;
+  return [...sel.matchAll(/\[([\w-]+)="([^"]*)"\]/g)].every(([,k,v])=>attr(t,k)===v);
+ })};
+ const query=sel=>{if(sel[0]==='#'&&roots[sel.slice(1)])return roots[sel.slice(1)];
+ const m=match(sel);if(!m)return null;
+ const id=attr(m,'id')||sel;
+ if(!nodes.has(id)||nodes.get(id).markup!==m)nodes.set(id,make(m));return nodes.get(id)};
+ const document={querySelector:query,body:{classList:{toggle:noop}},hidden:false,addEventListener:(n,f)=>handlers[n]=f};
+ const box={window:{SHOP:G,scrollTo:noop},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:noop,clearTimeout:noop,setInterval:f=>{loop=f},confirm:()=>true,Date:class extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}};
+ vm.createContext(box);vm.runInContext(source,box);
+ const current=()=>JSON.parse(store.get(SAVE)||'null');
+ function click(action,attrs={}){
+  // Locate an actual rendered button and dispatch its dataset through game.js's real delegate.
+  const matching=[...all().matchAll(/<button\b[^>]*>/g)].map(x=>x[0]).filter(m=>attr(m,'data-action')===action&&Object.entries(attrs).every(([k,v])=>attr(m,'data-'+k)===String(v)));
+  const m=matching[0];assert.ok(m,'missing control: '+action+' '+JSON.stringify(attrs));
+  const dataset=Object.fromEntries([...m.matchAll(/data-([\w-]+)="([^"]*)"/g)].map(([,k,v])=>[k,v]));
+  const e=attr(m,'id')?query('#'+attr(m,'id')):make(m);
+  assert.equal(e.disabled,false,'disabled control: '+action);
+  handlers.click({target:{closest:()=>({disabled:e.disabled,dataset})}});
+  // A real DOM recreates descendants when innerHTML is assigned. Reset cached markup references
+  // only after a page render; live display writes remain individually observable.
+ }
+ function change(id,value,extra={}){assert.ok(query('#'+id),'missing input '+id);handlers.change({target:{id,value,matches:()=>false,...extra}})}
+ function tick(){now+=1600;loop()}
+ return {current,click,change,tick,query,all,store,view:n=>vm.runInContext(n,box),reload:()=>client(store)}
+}
+let c=client();
+assert.match(c.all(),/Open my shop/);
+c.change('campaignMode','daily');c.click('start');
+assert.equal(c.current().liveVersion,3);assert.equal(c.current().challenge,'2026-12-15');
+assert.match(c.all(),/READY TO OPEN/);assert.ok(c.current().orders.some(Boolean));
+c.click('tab',{id:'empire'});assert.match(c.all(),/Your team/);c.click('staff',{id:'cashier'});assert.equal(c.current().staff.cashier,1);
+c.click('tab',{id:'floor'});c.click('plan-product',{i:0});assert.match(c.all(),/Sunshine Lemonade/);
+const price=c.current().prices[0];c.click('price',{i:0,d:0.5});assert.equal(c.current().prices[0],price+.5);
+c.click('auto');c.click('advance');assert.ok(c.current().shift);c.tick();
+assert.ok(c.current().shift.sales.some(Boolean));assert.notEqual(c.query('#liveRevenue').textContent,'$0');
+const before=c.current();c.click('live-refill');assert.deepEqual(c.current().shift.purchases,before.shift.purchases);assert.ok(c.current().shift.refilled.some(Boolean));
+c.click('tab',{id:'market'});c.change('liveMarketProduct','1');c.click('live-market-buy');assert.ok(c.current().shift.restocked[1]>0);const liveTick=c.current().shift.tick;c.tick();assert.equal(c.current().shift.tick,liveTick+1);
+c.click('tab',{id:'finance'});assert.match(c.all(),/Trading this week/);assert.notEqual(c.query('#moneyRevenue').textContent,'');c.click('tab',{id:'floor'});
+c.click('live-pause');const snapshot=c.current();c.tick();assert.deepEqual(c.current(),snapshot);
+c=c.reload();assert.deepEqual(c.current(),snapshot);assert.match(c.query('#liveStatus').textContent,/PAUSED/);
+c.click('live-pause');while(c.current().shift){if(c.query('#liveRefill')&&!c.query('#liveRefill').disabled)c.click('live-refill');c.tick();}assert.equal(c.current().week,2);
+assert.match(c.all(),/Week 1 complete/);c.change('receiptView','wholesale');assert.match(c.all(),/Actual wholesale purchases/);
+c.click('continue');assert.ok(c.current().orders.some(Boolean));assert.match(c.all(),/Ready for week 2/);
+c.click('tab',{id:'finance'});assert.match(c.all(),/Performance/);c.change('pageView','balance');assert.match(c.all(),/Balance sheet/);
+const first=c.current();c.click('reset');c.click('reset-confirm');assert.equal(c.current(),null);assert.match(c.all(),/Saved campaigns \(1\)/);
+c.click('restore',{i:0});assert.deepEqual(c.current(),first);
+console.log('PASS UI event loop: start, staff, planning, live customer checkout, restock, pause, reload, receipt, next week, financial reports, archive & restore.');
+// Continue through the entire campaign through the same real buttons and the timer callback.
+c.click('tab',{id:'empire'});c.click('staff',{id:'stocker'});c.click('tab',{id:'floor'});
+while(c.current().status==='playing'){
+ if(G.expand(c.current())){c.click('tab',{id:'floor'});c.change('pageView','shop');c.click('expand')}
+ c.click('advance');while(c.current().shift)c.tick();c.click('continue');
+}
+const final=c.current();assert.equal(final.history.length,16);assert.match(c.all(),/Campaign complete/);
+assert.ok(final.history.every(r=>r.live&&r.live.ticks===G.SHIFT_TICKS));assert.equal(final.stores,3);
+console.log('PASS UI event-loop full campaign:', JSON.stringify({weeks:final.history.length,status:final.status,stores:final.stores,cash:final.cash,profit:final.profit}));

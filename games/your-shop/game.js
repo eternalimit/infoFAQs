@@ -1,19 +1,20 @@
 'use strict';
 const G=window.SHOP,$=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('en-US'),money=n=>(n<0?'−$':'$')+fmt(Math.abs(n));const decimal=n=>'$'+Number(n).toFixed(2);
-const SAVE='your-shop-farm-to-fortune-v1';
-let state=null,tab='floor',finance='self',manager='diaz',overlay='setup',noticeTimer,receiptView='summary',campaignMode='career';
+const SAVE='your-shop-farm-to-fortune-v1',ARCHIVE=SAVE+'-archive';
+let state=null,tab='floor',finance='self',manager='diaz',overlay='setup',noticeTimer,receiptView='summary',campaignMode='career',livePaused=true,liveProduct=0,liveSpeed=1,liveOrder='50';
 const viewByTab={overview:'goals',floor:'0',market:'0',finance:'performance',empire:'location0'};
 const PRODUCT_VIEWS=G.PRODUCTS.map((p,i)=>[String(i),p.name]);
 const RIBBONS=[
  {id:'overview',label:'Overview',views:[['storefront','Storefront'],['goals','Campaign targets'],['rank','Rival standings']]},
- {id:'floor',label:'Trading',views:[...PRODUCT_VIEWS,['promotion','Marketing & events'],['budget','Order budget']]},
+ {id:'floor',label:'Trading',views:[['shop','Storefront'],...PRODUCT_VIEWS,['promotion','Marketing & events'],['budget','Order budget']]},
  {id:'market',label:'Market',views:[...PRODUCT_VIEWS,['orders','Wholesale order summary']]},
  {id:'finance',label:'Finance',views:[['performance','Weekly performance'],['balance','Balance sheet'],['totals','Campaign totals']]},
- {id:'empire',label:'Empire',views:[['location0','West Sacramento'],['location1','Yolo Crossing'],['location2','River District'],['cold','Cold storage'],['loyalty','Loyalty club'],['manager','Manager']]}
+ {id:'empire',label:'Empire',views:[['staff','Your team'],['location0','West Sacramento'],['location1','Yolo Crossing'],['location2','River District'],['cold','Cold storage'],['loyalty','Loyalty club'],['manager','Manager']]}
 ];
 function competitive(){return state?.competitionVersion===1&&state.rivals?.length}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function localBest(day){try{return JSON.parse(localStorage.getItem(SAVE+'-daily-'+day))}catch{return null}}
+function dailyKey(day,version=3){return SAVE+(version>=3?'-live-v3':version>=2?'-live-v2':version?'-live':'')+'-daily-'+day}
+function localBest(day,version=3){try{return JSON.parse(localStorage.getItem(dailyKey(day,version)))}catch{return null}}
 function standings(){if(!competitive())return '<p class="muted">Named competing shops are available in new campaigns. Your current campaign keeps its original rules.</p>';
  return '<div class="standings">'+G.ranking(state).map((r,i,ranked)=>'<div class="standing '+(r.id==='player'?'you':'')+'"><strong class="standing-rank">'+(1+ranked.filter(x=>x.profit>r.profit).length)+'</strong><div><b>'+r.name+'</b><small>'+r.stores+' location'+(r.stores!==1?'s':'')+'</small></div><strong>'+money(r.profit)+'</strong></div>').join('')+'</div><small>Ranked by cumulative operating profit · simulated competitors</small>';
 }
@@ -21,22 +22,26 @@ function currentView(){return viewByTab[tab]}
 function dropdown(id,label,options,selected){return `<div class="select-field"><label for="${id}">${label}</label><select id="${id}">${options.map(([value,text])=>`<option value="${value}" ${value===selected?'selected':''}>${text}</option>`).join('')}</select></div>`}
 function renderRibbon(){
  const root=$('#ribbon-root');if(!root)return;
- if(!state){root.innerHTML='';return}
+ if(!state||(state.shift&&state.liveVersion<3)){root.innerHTML='';return}
  const active=state.status==='playing',ribbons=active?RIBBONS:RIBBONS.filter(r=>['overview','market','finance'].includes(r.id));
  if(!ribbons.some(r=>r.id===tab))tab='finance';
  const selected=ribbons.find(r=>r.id===tab);
- const views=selected.views.filter(v=>competitive()||v[0]!=='rank');if(!views.some(v=>v[0]===currentView()))viewByTab[tab]=views[0][0];
- root.innerHTML=`<nav class="main-ribbon" aria-label="Game categories">${ribbons.map(r=>`<button type="button" data-action="tab" data-id="${r.id}" class="${tab===r.id?'active':''}" aria-pressed="${tab===r.id}">${r.label}</button>`).join('')}</nav>`;
+ const views=selected.views.filter(v=>(competitive()||v[0]!=='rank')&&(state.liveVersion>=2||!['shop','staff'].includes(v[0])));if(!views.some(v=>v[0]===currentView()))viewByTab[tab]=views[0][0];
+ root.innerHTML=`<nav class="main-ribbon" aria-label="Game categories">${ribbons.map(r=>`<button type="button" data-action="tab" data-id="${r.id}" class="${tab===r.id?'active':''}" aria-pressed="${tab===r.id}">${state.liveVersion>=2?({overview:'Goals',floor:'Shop',market:'Market',finance:'Money',empire:'Team'})[r.id]:r.label}</button>`).join('')}</nav>`;
 }
 function subRibbon(){
- const active=state.status==='playing',selected=RIBBONS.find(r=>r.id===tab),views=selected.views.filter(v=>competitive()||v[0]!=='rank');
- return `<div class="sub-ribbon">${dropdown('pageView',selected.label+' view',views,currentView())}${tab==='floor'?'<button type="button" class="secondary" data-action="auto">Restock all</button>':tab==='market'&&active?'<button type="button" class="secondary" data-action="tab" data-id="floor">Set order</button>':''}</div>`;
+ const active=state.status==='playing',selected=RIBBONS.find(r=>r.id===tab),views=selected.views.filter(v=>(competitive()||v[0]!=='rank')&&(state.liveVersion>=2||!['shop','staff'].includes(v[0])));
+ return `<div class="sub-ribbon">${dropdown('pageView',selected.label+' view',views,currentView())}${tab==='floor'&&currentView()!=='shop'?'<button type="button" class="secondary" data-action="auto">Restock all</button>':tab==='market'&&active?'<button type="button" class="secondary" data-action="tab" data-id="floor">Set order</button>':''}</div>`;
 }
 
-try{const saved=JSON.parse(localStorage.getItem(SAVE));if(saved&&saved.version===1&&saved.stock?.length===4&&G.FINANCE.some(f=>f.id===saved.finance)&&G.MANAGERS.some(m=>m.id===saved.manager)){state=G.hydrate(saved);overlay=state.status==='playing'?'':'ending'}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(SAVE));if(saved&&saved.version===1&&saved.stock?.length===4&&G.FINANCE.some(f=>f.id===saved.finance)&&G.MANAGERS.some(m=>m.id===saved.manager)){state=G.hydrate(saved);if(state.liveVersion>=2){viewByTab.floor='shop';viewByTab.empire='staff';if(state.needsPlan){state=G.auto(state);delete state.needsPlan}}overlay=state.status==='playing'?'':'ending'}}catch{}
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(state));if(state.challenge&&state.status!=='playing'){
- const best=localBest(state.challenge);if(!best||state.profit>best.profit)localStorage.setItem(SAVE+'-daily-'+state.challenge,JSON.stringify({profit:state.profit,stores:state.stores,status:state.status}));
- }}catch{}}
+ const best=localBest(state.challenge,state.liveVersion||0);if(!best||state.profit>best.profit)localStorage.setItem(dailyKey(state.challenge,state.liveVersion||0),JSON.stringify({profit:state.profit,stores:state.stores,status:state.status}));
+ }}catch{const e=$('#save-warning');if(e)e.hidden=false}}
+function archives(){try{return JSON.parse(localStorage.getItem(ARCHIVE))||[]}catch{return []}}
+function archiveCurrent(){if(!state)return true;try{const all=archives().filter(x=>(x.campaignId||x.seed)!==(state.campaignId||state.seed)||x.challenge!==state.challenge);all.unshift(state);localStorage.setItem(ARCHIVE,JSON.stringify(all));return true}catch{toast('Unable to save a campaign backup. Export the records before starting over.');return false}}
+function archiveMarkup(){const all=archives();return all.length?'<details class="saved-campaigns"><summary>Saved campaigns ('+all.length+')</summary>'+all.map((x,i)=>'<button class="ghost full" data-action="restore" data-i="'+i+'">'+(x.challenge?'Daily '+x.challenge:'Career')+' · Week '+Math.min(x.week,16)+' · '+money(x.cash)+' · '+x.status+'</button>').join('')+'</details>':''}
+function downloadRecords(){if(!state)return;const data=JSON.stringify({campaign:state,archived:archives()},null,2),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='YOUR-SHOP-campaign-records.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function toast(msg){$('#toast-root').innerHTML='<div class="toast">'+msg+'</div>';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#toast-root').innerHTML='',2400)}
 function set(n){if(!n)return false;state=n;save();render();return true}
 function metric(g){if(g.name==='Lead rival operating profit')return (g.current<0?'−':'')+decimal(Math.abs(g.current))+' / '+decimal(g.target);return g.name.includes('value')||g.name.includes('profit')?money(g.current)+' / '+money(g.target):fmt(g.current)+' / '+g.target}
@@ -44,12 +49,12 @@ function goals(){return G.metrics(state).map(g=>'<div><div class="goal-label"><s
 function setup(){
  const day=today(),best=localBest(day),daily=campaignMode==='daily';
  const f=G.FINANCE.find(x=>x.id===(daily?'self':finance)),m=G.MANAGERS.find(x=>x.id===(daily?'diaz':manager));
- return `<div class="hero-setup"><div class="eyebrow">Your first business</div><h2>From farm to fortune.</h2><p>Open three shops, earn 85 reputation and outprofit two rivals in 16 weeks.</p></div>
- <div class="setup-select">${dropdown('campaignMode','Game mode',[['career','New campaign'],['daily','Daily challenge · '+day]],campaignMode)}${daily?'<p class="muted">Same starting conditions for everyone. Personal best on this browser: '+(best?money(best.profit):'—')+'. No online leaderboard yet.</p>':''}</div>
+ return `<div class="hero-setup"><div class="eyebrow">Your first business</div><h2>From farm to fortune.</h2><p>Open your shop, serve customers, grow to three locations and beat two rival businesses.</p></div>
+ <div class="setup-select">${dropdown('campaignMode','Game mode',[['career','Live shop campaign'],['daily','Daily live challenge · '+day]],campaignMode)}${daily?'<p class="muted">Same starting conditions and traffic for everyone. Personal best on this browser: '+(best?money(best.profit):'—')+'. No online leaderboard yet.</p>':''}</div>
  <div class="setup-select">${daily?'<b>Fixed financing: Bootstrap</b>':dropdown('financeChoice','Financing',G.FINANCE.map(x=>[x.id,x.name+' · '+money(x.cash)]),finance)}<p class="muted">${f.desc}</p></div>
  <div class="setup-select">${daily?'<b>Fixed manager: Alex Diaz</b>':dropdown('managerChoice','Manager',G.MANAGERS.map(x=>[x.id,x.name+' · '+money(x.wage)+'/wk']),manager)}<p class="muted"><b>${m.role}</b> · ${m.desc}</p></div>
  <div class="setup-total"><div><b>Signed lease & recruitment</b><small style="display:block">Opening costs: $6,800</small></div><strong>${money(f.cash-6800)} left</strong></div>
- <button class="primary full" data-action="start">Open my shop</button>`;
+ <p class="muted">Your manager plans the opening delivery. Sell from the shelves, refill from your backroom, and buy from growers as needed.</p><button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}`;
 }
 function productCards(only=null){
 return G.PRODUCTS.map((p,i)=>{
@@ -91,8 +96,29 @@ function marketPage(){
  if(chosen==='orders')return '<section class="panel compact-panel"><h2>Wholesale order summary</h2><div class="summary-grid"><div><span>Requested units</span><b>'+fmt(state.orders.reduce((a,b)=>a+b,0))+'</b></div><div><span>Units available to fill</span><b>'+fmt(G.PRODUCTS.reduce((a,p,i)=>a+G.quote(state,i).filled,0))+'</b></div><div class="total"><span>Purchase cost</span><b>'+money(G.orderCost(state))+'</b></div></div><button class="primary full" data-action="tab" data-id="floor">Change orders & prices</button></section>';
  return '<section class="panel compact-panel"><div class="panel-heading"><div><h2>Local wholesale exchange</h2><p>Quotes recalculate each week.</p></div></div>'+offers+'<button class="primary full" data-action="tab" data-id="floor">Set price & order</button></section>';
 }
+function storefront(){
+ const e=G.eventFor(state),order=G.orderCost(state),last=state.last;
+ return `<section class="storefront panel compact-panel">
+ <div class="store-hero"><canvas id="scene" width="600" height="210" aria-label="Your market in the Sacramento Valley"></canvas><span class="store-sign">READY TO OPEN</span><span class="store-place">${state.stores===1?'West Sacramento':state.stores+' shops'} · Week ${state.week}</span></div>
+ <div class="store-head"><div><h2>${state.week===1?'Your first shop':'Ready for week '+state.week}?</h2><small>${e.name} · ${e.text}</small></div></div>
+ <div class="opening-shelves">${G.PRODUCTS.map((p,i)=>{const q=G.quote(state,i);return `<button class="opening-item" data-action="plan-product" data-i="${i}"><span class="product-icon" style="background:${p.color}">${p.icon}</span><span><b>${p.name}</b><small>${fmt(state.stock[i]+q.filled)} ready · ${fmt(G.estimate(state,i))} expected</small></span><strong>${decimal(state.prices[i])}</strong></button>`}).join('')}</div>
+ <div class="opening-tools"><button class="secondary" data-action="auto">Plan stock</button><button class="secondary" data-action="promo">Promote shop</button></div>
+ <div class="opening-cost"><span>Stock purchase <b>${money(order)}</b></span><span>Weekly bills <b>${money(G.overhead(state)+Math.min(state.debt,500)+state.debt*.01)}</b></span></div>
+ ${last?`<div class="week-note"><b>Last week: ${money(last.operating)} operating profit</b><span>${last.live?.stockouts?.some(Boolean)?'Some shelves ran empty. Adjust stock or hire a stock clerk.':last.operating<0?'Watch prices and costs before opening.':'Keep the momentum going.'}</span></div>`:''}
+ ${state.stores<3&&G.expand(state)?'<button class="primary full" data-action="expand">Open next shop · $8,500</button>':''}
+ </section>`;
+}
+function teamPage(){
+ const m=G.MANAGERS.find(x=>x.id===state.manager);
+ return `<section class="panel compact-panel team-panel"><h2>Your team</h2><p class="muted">One team per location. Wages scale as you expand.</p>
+ <div class="team-role"><span class="role-icon">👩‍💼</span><div><h3>${m.name} · Manager</h3><small>${m.desc}</small><b>${money(m.wage*state.stores)}/week</b></div></div>
+ ${G.STAFF.map(role=>{const hired=Boolean(state.staff?.[role.id]);return `<div class="team-role"><span class="role-icon">${role.id==='cashier'?'🧑‍💻':'📦'}</span><div><h3>${role.name} ${hired?'· Hired':''}</h3><small>${role.desc}</small><b>${money(role.wage*state.stores)}/week</b><button class="${hired?'ghost':'primary'}" data-action="staff" data-id="${role.id}" ${!hired&&state.cash<role.hire*state.stores?'disabled':''}>${hired?'Release employee':'Hire · '+money(role.hire*state.stores)}</button></div></div>`}).join('')}
+ <div class="opening-cost"><span>Total weekly staff wages <b>${money(m.wage*state.stores+G.staffWages(state))}</b></span></div>
+ </section>`;
+}
 function floor(){
  const v=currentView(),e=G.eventFor(state),cost=G.budget(state),orderCost=G.orderCost(state);
+ if(v==='shop')return storefront();
  if(v==='promotion')return `<div class="view-stack"><section class="panel event"><div class="eyebrow">This week’s opportunity</div><h3>${e.name}</h3><p>${e.text}</p><label class="event-choice"><input type="checkbox" id="eventCheck" ${state.acceptEvent?'checked':''}><span>${e.offer}<small>${money(e.cost)} · boosts demand and reputation</small></span></label></section><section class="panel"><h3>Marketing</h3><div class="summary-grid"><div><span>Weekly promotion</span><b id="marketingAmount">${money(state.marketing)}</b></div></div><input aria-label="Weekly marketing spend" class="range" type="range" min="0" max="600" step="50" value="${state.marketing}" id="marketing"><small>More promotion increases customer demand.</small></section></div>`;
  if(v==='budget')return `<section class="panel compact-panel"><h2>Opening budget</h2><div class="summary-grid"><div><span>Inventory order</span><b>${money(orderCost)}</b></div><div><span>Marketing</span><b>${money(state.marketing)}</b></div><div><span>Event participation</span><b>${money(state.acceptEvent?e.cost:0)}</b></div><div class="total"><span>Cash required</span><b>${money(cost)}</b></div><div><span>Weekly fixed costs</span><b>${money(G.overhead(state))}</b></div><div><span>Cash after orders</span><b class="${state.cash-cost<0?'negative':''}">${money(state.cash-cost)}</b></div></div>${cost>state.cash?'<div class="warning">Not enough cash. Reduce orders or promotions.</div>':''}</section>`;
  const i=Number(v);return '<section class="panel compact-panel"><div class="panel-heading"><div><h2>Stock the shelves</h2><p>Set the price and order quantity for this product.</p></div></div><div class="single-product">'+productCards(i)+'</div><div class="product-nav"><button class="secondary" data-action="prev-product" '+(i===0?'disabled':'')+'>Previous</button><button class="secondary" data-action="next-product" '+(i===G.PRODUCTS.length-1?'disabled':'')+'>Next product</button></div></section>';
@@ -101,11 +127,12 @@ function financePage(){
  const v=currentView();
  if(v==='balance')return '<section class="panel compact-panel"><h2>Balance sheet</h2><div class="summary-grid"><div><span>Cash</span><b>'+money(state.cash)+'</b></div><div><span>Inventory value</span><b>'+money(G.inventoryValue(state))+'</b></div><div><span>Shop assets</span><b>'+money(state.stores*4500)+'</b></div><div><span>Loan balance</span><b>'+money(state.debt)+'</b></div><div class="total"><span>Business value</span><b>'+money(G.value(state))+'</b></div></div><small>Game valuation: cash + inventory at actual weighted purchase cost + shop assets − debt.</small></section>';
  if(v==='totals')return '<section class="panel compact-panel"><h2>Campaign totals</h2><div class="summary-grid"><div><span>Gross sales</span><b>'+money(state.revenue)+'</b></div><div><span>Units sold</span><b>'+fmt(state.served)+'</b></div><div><span>Operating profit</span><b>'+money(state.profit)+'</b></div><div><span>Investor share</span><b>'+Math.round(state.share*100)+'%</b></div></div></section>';
- const rows=state.history.slice().reverse().map(r=>'<tr><td>Week '+r.week+'</td><td>'+money(r.revenue)+'</td><td>'+money(r.cogs)+'</td><td>'+money(r.fixed+r.promo+r.wasteCost)+'</td><td class="'+(r.operating>=0?'positive':'negative')+'">'+money(r.operating)+'</td><td>'+money(r.net)+'</td><td>'+money(r.cash)+'</td></tr>').join('');
+ const rows=state.history.slice().reverse().map(r=>'<tr><td>Week '+r.week+'</td><td>'+money(r.revenue)+'</td><td>'+money(r.cogs)+'</td><td>'+money(r.fixed+r.promo+r.wasteCost+(r.hiringCost||0))+'</td><td class="'+(r.operating>=0?'positive':'negative')+'">'+money(r.operating)+'</td><td>'+money(r.net)+'</td><td>'+money(r.cash)+'</td></tr>').join('');
  return '<section class="panel compact-panel"><div class="panel-heading"><div><h2>Performance</h2><p>Weekly revenue and operating profit</p></div></div><div class="chart"><canvas id="chart" width="640" height="160" aria-label="Weekly revenue and operating profit chart"></canvas></div><div style="display:flex;gap:16px;font-size:13px;margin:0 0 10px"><span>🟩 Revenue</span><span>🟨 Operating profit</span></div><div class="ledger">'+(rows?'<table><thead><tr><th>Period</th><th>Revenue</th><th>COGS</th><th>Other costs</th><th>Op. profit</th><th>Net profit</th><th>Cash</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">Close your first week to see your trading performance.</div>')+'</div></section>';
 }
 function empire(){
  const v=currentView(),required=state.stores===1?65:80,eligible=state.stores<3&&state.rep>=required&&state.cash>=G.EXPAND_COST+2000&&state.week-(state.lastExpansion||0)>=3;
+ if(v==='staff')return teamPage();
  if(v==='manager'){
   const m=G.MANAGERS.find(x=>x.id===state.manager);
   return '<section class="panel compact-panel"><h2>Your manager</h2><h3 style="margin-top:12px">'+m.name+'</h3><p class="muted">'+m.desc+'</p><div class="summary-grid"><div><span>Wage per shop</span><b>'+money(m.wage)+'/wk</b></div><div><span>Open locations</span><b>'+state.stores+'</b></div></div></section>';
@@ -118,46 +145,132 @@ function empire(){
  return '<section class="panel compact-panel"><div class="asset"><div class="large">'+(i<state.stores?'🏪':'🔒')+'</div><h2>'+name+'</h2><small>'+(i<state.stores?'Open · 1,200 sq ft':'Not yet opened')+'</small>'+(i===state.stores?'<p class="muted">Expansion requires '+required+' reputation, '+money(G.EXPAND_COST)+' setup and $2,000 reserve. At least 3 weeks between expansions.</p><button class="primary" data-action="expand" '+(!eligible?'disabled':'')+'>Open location · '+money(G.EXPAND_COST)+'</button>':i>state.stores?'<p class="muted">Open the previous location first.</p>':'<p class="muted">This location is operating.</p>')+'</div></section>';
 }
 function receipt(){
- const r=state.last,available=[['summary','Week summary'],['sales','Retail sales'],...(r.market?[['wholesale','Wholesale settlement']]:[]),...(r.rivals?[['rank','Rival standings']]:[])];
+ const r=state.last,available=[['summary','Week summary'],['sales','Retail sales'],...(r.market?[['wholesale','Wholesale settlement']]:[]),...(r.rivals?[['rank','Rival standings']]:[]),...(r.live?[['shift','Shop floor report']]:[])];
  if(!available.some(x=>x[0]===receiptView))receiptView='summary';
  let detail='';
  if(receiptView==='sales')detail='<table class="receipt-table"><thead><tr><th>Product</th><th>Sold</th><th>Missed</th><th>Left</th></tr></thead><tbody>'+G.PRODUCTS.map((p,i)=>'<tr><td>'+p.icon+' '+p.name+'</td><td>'+r.sales[i]+'</td><td>'+Math.max(0,r.demand[i]-r.sales[i])+'</td><td>'+r.stock[i]+'</td></tr>').join('')+'</tbody></table>';
  else if(receiptView==='wholesale')detail='<table class="receipt-table"><thead><tr><th>Product</th><th>Ordered</th><th>Filled</th><th>Avg cost</th></tr></thead><tbody>'+r.market.map((q,i)=>'<tr><td>'+G.PRODUCTS[i].icon+' '+G.PRODUCTS[i].name+'</td><td>'+q.requested+'</td><td>'+q.filled+'</td><td>'+(q.average===null?'—':decimal(q.average))+'</td></tr>').join('')+'</tbody></table><div class="summary-grid"><div><span>Actual wholesale purchases</span><b>'+money(r.procurement)+'</b></div></div>';
  else if(receiptView==='rank')detail=standings();
- else detail='<div class="summary-grid"><div><span>Cost of goods sold</span><b>'+money(r.cogs)+'</b></div><div><span>Spoilage</span><b>'+money(r.wasteCost)+'</b></div><div><span>Fixed costs & promotions</span><b>'+money(r.fixed+r.promo)+'</b></div><div><span>Interest & investor share</span><b>'+money(r.interest+r.share)+'</b></div><div><span>Loan principal paid</span><b>'+money(r.principal)+'</b></div><div class="total"><span>Net profit</span><b>'+money(r.net)+'</b></div></div>';
+ else if(receiptView==='shift')detail='<div class="summary-grid"><div><span>Customers served</span><b>'+fmt(r.sales.reduce((a,b)=>a+b,0))+'</b></div><div><span>Empty shelf losses</span><b>'+fmt(r.live.stockouts.reduce((a,b)=>a+b,0))+'</b></div><div><span>Left checkout line</span><b>'+fmt(r.live.abandoned.reduce((a,b)=>a+b,0))+'</b></div><div><span>Temporary cashier wages</span><b>'+money(r.live.staffCost)+'</b></div><div><span>Units restocked during trading</span><b>'+fmt((r.live.restocked||[]).reduce((a,b)=>a+b,0))+'</b></div></div>';
+ else detail='<div class="summary-grid"><div><span>Cost of goods sold</span><b>'+money(r.cogs)+'</b></div><div><span>Spoilage</span><b>'+money(r.wasteCost)+'</b></div><div><span>Fixed costs, hiring & promotions</span><b>'+money(r.fixed+r.promo+(r.hiringCost||0))+'</b></div><div><span>Interest & investor share</span><b>'+money(r.interest+r.share)+'</b></div><div><span>Loan principal paid</span><b>'+money(r.principal)+'</b></div><div class="total"><span>Net profit</span><b>'+money(r.net)+'</b></div></div>';
  return '<div class="eyebrow">Trading results</div><h2>Week '+r.week+' complete</h2><p>'+r.event+' · '+fmt(r.sales.reduce((a,x)=>a+x,0))+' products sold.</p><div class="receipt-metrics"><div class="stat"><small>Revenue</small><strong>'+money(r.revenue)+'</strong></div><div class="stat"><small>Operating profit</small><strong class="'+(r.operating>=0?'positive':'negative')+'">'+money(r.operating)+'</strong></div><div class="stat"><small>Ending cash</small><strong>'+money(r.cash)+'</strong></div><div class="stat"><small>Reputation</small><strong>'+Math.round(r.rep)+'/100</strong></div></div>'+dropdown('receiptView','Receipt details',available,receiptView)+detail+'<button class="primary full" data-action="continue">'+(state.status==='playing'?'Plan week '+state.week:'See campaign result')+'</button>';
 }
 function ending(){let won=state.status==='won',dead=state.status==='bankrupt';return '<div class="result-badge">'+(won?'🏆':dead?'📉':'🏪')+'</div><div class="eyebrow">Campaign complete</div><h2>'+(won?'Retail empire achieved!':dead?'The shop ran out of cash.':'Good business. Not yet an empire.')+'</h2><p>'+(won?'You reached every campaign target and built a thriving local business.':dead?'Your liabilities exceeded available cash. Try smaller orders and lower fixed costs next time.':'Review the objectives below, adjust your strategy, and try another campaign.')+'</p><div class="end-goals">'+G.metrics(state).map(g=>'<div class="end-goal"><span>'+(g.current>=g.target?'✅':'◻️')+' '+g.name+'</span><span>'+metric(g)+'</span></div>').join('')+'</div>'+(competitive()?standings():'')+'<div class="receipt-metrics"><div class="stat"><small>Total sales</small><strong>'+money(state.revenue)+'</strong></div><div class="stat"><small>Products sold</small><strong>'+fmt(state.served)+'</strong></div></div><button class="primary full" data-action="reset-confirm">Start another campaign</button><button class="ghost full" style="width:100%;margin-top:10px" data-action="review">Review business records</button>'}
-function help(){return '<div class="eyebrow">Owner’s guide</div><h2>How to play</h2><div class="help-list"><div><h3>1. Start with capital</h3><p>Choose financing and a manager, then pay setup and recruitment costs for your 1,200 sq ft shop.</p></div><div><h3>2. Plan each week</h3><p>Visit the wholesale market to compare finite supplier lots and prices. Set retail prices, order inventory and select promotions. Demand changes by price, weather, events, reputation and stores. Smart restock is a forecast constrained by actual available supply.</p></div><div><h3>3. Trade and review</h3><p>Close the week to sell products and pay operating costs, loan payments and investor share. Unsold goods carry over, with some spoilage. Stockouts harm reputation.</p></div><div><h3>4. Expand</h3><p>Use Empire to buy upgrades and open stores. Each new location costs $8,500 and requires cash, reputation and time. Plan larger orders afterward.</p></div><div><h3>5. Win after 16 weeks</h3><p>'+(!state||competitive()?'Finish with 3 stores, 85 reputation and more cumulative operating profit than either rival. Rival prices and expansion react to market results. Rivals expense their purchases immediately; their unsold goods are not carried into the next week.':'Finish with 3 stores, 85 reputation, $110,000 business value and $100,000 operating profit.')+' Negative cash ends the campaign immediately.</p></div></div><div class="callout">All amounts and business outcomes are simulated. Progress is saved automatically in this browser.</div><button class="primary full" data-action="close">Back to game</button>'}
-function renderModal(){const root=$('#modal-root');if(!overlay){root.innerHTML='';return}let body=overlay==='setup'?setup():overlay==='receipt'?receipt():overlay==='ending'?ending():overlay==='help'?help():'<h2>Start a new game?</h2><p>This replaces your current saved campaign. Daily personal bests are retained.</p><button class="primary full" data-action="reset-confirm">Start new campaign</button><button class="ghost" style="width:100%;margin-top:12px" data-action="close">Keep playing</button>';root.innerHTML='<div class="modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="'+overlay+'"><nav class="modal-nav" aria-label="Game navigation"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">InfoFAQs Home</a></nav>'+body+'</div></div>'}
+function help(){return '<div class="eyebrow">Owner’s guide</div><h2>How to play</h2><div class="help-list"><div><h3>1. Start with capital</h3><p>Choose financing and a manager, then pay setup and recruitment costs for your 1,200 sq ft shop.</p></div><div><h3>2. Plan each week</h3><p>Visit the wholesale market to compare finite supplier lots and prices. Set retail prices, order inventory and select promotions. Demand changes by price, weather, events, reputation and stores. Smart restock is a forecast constrained by actual available supply.</p></div><div><h3>3. Trade and review</h3><p>In a live campaign, open the doors and serve customers over 18 traffic pulses. Help at checkout or hire a temporary cashier to clear busy lines. Change prices while trading. In new campaigns the shelf holds a limited quantity, with additional stock in the backroom. Refill shelves without paying again. Buy more in Market or hire a stock clerk between weeks. Between weeks, hire permanent checkout and stock staff in Team. The week settles automatically and pays operating costs, loan payments and investor share. Older campaigns still settle instantly. Unsold goods carry over, with some spoilage. Stockouts harm reputation.</p></div><div><h3>4. Expand</h3><p>Use Empire to buy upgrades and open stores. Each new location costs $8,500 and requires cash, reputation and time. Plan larger orders afterward.</p></div><div><h3>5. Win after 16 weeks</h3><p>'+(!state||competitive()?'Finish with 3 stores, 85 reputation and more cumulative operating profit than either rival. Rival prices and expansion react to market results. Rivals expense their purchases immediately; their unsold goods are not carried into the next week.':'Finish with 3 stores, 85 reputation, $110,000 business value and $100,000 operating profit.')+' Negative cash ends the campaign immediately.</p></div></div><div class="callout">All amounts and business outcomes are simulated. Progress is saved automatically in this browser.</div><button class="primary full" data-action="close">Back to game</button>'}
+function renderModal(){const root=$('#modal-root');if(!overlay){root.innerHTML='';return}let body=overlay==='setup'?setup():overlay==='receipt'?receipt():overlay==='ending'?ending():overlay==='help'?help():'<h2>Start a new game?</h2><p>Your current campaign and its financial records will be archived on this device.</p><button class="primary full" data-action="reset-confirm">Start new campaign</button><button class="ghost" style="width:100%;margin-top:12px" data-action="close">Keep playing</button>'+archiveMarkup();root.innerHTML='<div class="modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="'+overlay+'"><nav class="modal-nav" aria-label="Game navigation"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">InfoFAQs Home</a></nav>'+body+'</div></div>'}
 function overview(){
  if(currentView()==='rank')return '<section class="panel compact-panel"><h2>Rival standings</h2>'+standings()+'</section>';
  if(currentView()==='goals')return '<section class="mission compact-panel"><div class="eyebrow">Campaign objective</div><h2>Build a retail empire.</h2><p>'+(competitive()?'Outprofit your competitors by week 16.':'Hit every target before the end of week 16.')+'</p><div class="goals">'+goals()+'</div></section>';
  return '<section class="scene compact-panel"><canvas id="scene" width="600" height="210" aria-label="Illustration of the local retail shop"></canvas><div class="scene-label">West Sacramento · '+state.stores+' location'+(state.stores>1?'s':'')+'</div><div class="scene-bottom"><b>YOUR.SHOP · Local goods</b><span>'+G.MANAGERS.find(m=>m.id===state.manager).name+' · Manager</span></div></section>';
 }
+function liveOrderSize(){if(liveOrder!=='smart')return Number(liveOrder);const sh=state.shift,i=liveProduct,remaining=G.SHIFT_TICKS-sh.tick;return Math.max(0,Math.ceil(G.estimate(state,i)*remaining/G.SHIFT_TICKS*1.06)-sh.shelf[i]-sh.backroom[i]);}
+function liveSecondary(){
+ if(tab==='market')return '<section class="live-side"><h2>Wholesale market</h2><p>Buy from the remaining weekly harvest. Deliveries go to your backroom.</p>'+dropdown('liveMarketProduct','Product',PRODUCT_VIEWS,String(liveProduct))+dropdown('liveMarketQuantity','Delivery quantity',[['25','25 units'],['50','50 units'],['100','100 units'],['250','250 units'],['500','500 units'],['smart','Forecast for remaining week']],liveOrder)+'<div class="summary-grid"><div><span id="supplier0"></span><b id="supplierQuote0"></b></div><div><span id="supplier1"></span><b id="supplierQuote1"></b></div><div><span>Supplier stock remaining</span><b id="marketRemaining"></b></div><div><span>Your backroom</span><b id="marketBackroom"></b></div><div><span>Next delivery</span><b id="marketQuote"></b></div><div><span>Available cash</span><b id="marketCash"></b></div></div><button type="button" class="primary full" id="liveMarketBuy" data-action="live-market-buy">Buy delivery</button><p class="muted" id="marketNote"></p></section>';
+ if(tab==='finance')return '<section class="live-side"><h2>Trading this week</h2><div class="summary-grid"><div><span>Cash after purchases and sales</span><b id="moneyCash"></b></div><div><span>Sales received</span><b id="moneyRevenue"></b></div><div><span>Wholesale purchases</span><b id="moneyPurchases"></b></div><div><span>Payroll and fixed bills at closing</span><b id="moneyBills"></b></div><div><span>Operating profit, previous weeks</span><b>'+money(state.profit)+'</b></div></div><p class="muted">Full inventory expense, spoilage, interest and profit are reconciled at weekly close.</p></section>';
+ if(tab==='empire')return '<section class="live-side"><h2>Team on duty</h2><div class="summary-grid"><div><span>Cashiers / shop</span><b id="teamCashiers"></b></div><div><span>Stock clerk</span><b>'+(state.staff?.stocker?'On duty':'Not hired')+'</b></div><div><span>Checkout capacity</span><b id="teamCapacity"></b></div></div><button type="button" class="secondary full" id="liveTeamHire" data-action="live-hire">Hire extra cashier</button><p class="muted">Temporary checkout help lasts this week. Hire permanent staff and expand between trading weeks.</p></section>';
+ return '<section class="live-side"><h2>Rival standings</h2>'+standings()+'<p class="muted">Standings update when all stores close their weekly accounts.</p>'+goals()+'</section>';
+}
+function liveBoard(){
+ const sh=state.shift,stats=G.shiftStats(state),v3=state.liveVersion>=3,showFloor=!v3||tab==='floor',location=state.stores===1?'West Sacramento':state.stores+' locations';
+ $('#app').innerHTML=`<section class="shop-live" aria-label="Live shop floor">
+ <div class="live-top"><div><span class="live-open" id="liveStatus"></span><h2>Week ${state.week} · ${location}</h2></div><button type="button" class="secondary live-toggle" data-action="live-pause" id="livePause">Pause</button></div>
+ <div class="live-progress"><span id="liveProgress"></span></div><div class="live-time"><span id="liveTime"></span><strong id="liveCash"></strong><button type="button" class="speed" data-action="live-speed" id="liveSpeed">1× speed</button></div>
+ ${v3&&!showFloor?liveSecondary():''}<div class="live-floor-content" ${showFloor?'':'hidden'}>
+ <div class="shop-scene"><div class="shop-scene-title"><b>YOUR.SHOP</b><span>FARM FRESH MARKET</span></div>
+ <div class="shelf-grid">${G.PRODUCTS.map((p,i)=>`<button type="button" class="shelf-item" data-action="live-select" data-i="${i}" aria-pressed="${liveProduct===i}" style="--product-color:${p.color}"><span class="shelf-icon">${p.icon}</span><span class="shelf-name">${p.name}</span><strong id="shelf${i}">${sh.shelf[i]}</strong><small>${v3?"on shelf / "+G.shelfCapacity(state):"on shelf"}</small>${v3?'<small class="backroom-count">Stockroom <b id="backroom'+i+'"></b></small>':''}<span class="shelf-meter"><i id="shelfBar${i}"></i></span><b id="shelfPrice${i}">${decimal(state.prices[i])}</b></button>`).join('')}</div>
+ <div class="checkout-area"><div class="checkout-queue"><b>CHECKOUT LINE</b><div id="queuePeople" class="queue-people"></div><span id="liveQueue">0 waiting</span></div><div class="register"><span>REGISTER</span><strong>▤</strong><small id="liveCapacity"></small><span id="liveCashier"></span></div></div>
+ </div>
+ <div class="live-score"><div><small>Sales this shift</small><strong id="liveRevenue"></strong></div><div><small>Served</small><strong id="liveServed"></strong></div><div><small>Missed sales</small><strong id="liveMissed"></strong></div></div>
+ <div class="live-news" id="liveNews"></div>${v3&&state.week===1?'<p class="live-tip">Tap a product to change its price. Refill shelves from your stockroom; buy more in Market. Ring up when queues grow.</p>':''}
+ ${v3?'':'<div class="live-dock"><div class="live-actions"><button type="button" class="primary" id="liveAssist" data-action="live-assist">Help checkout</button><button type="button" class="secondary" id="liveHire" data-action="live-hire"></button></div>'}
+ <div class="live-price"><div><small>Selected shelf · change price</small><b id="liveProductName"></b></div><div class="stepper"><button type="button" data-action="live-price" data-d="-0.5" aria-label="Lower selected product price">−</button><strong id="livePrice"></strong><button type="button" data-action="live-price" data-d="0.5" aria-label="Raise selected product price">+</button></div></div>
+ ${state.liveVersion>=2?'<div class="live-restock"><button type="button" class="primary" data-action="live-restock" id="liveRestock"></button><small id="liveRestockNote"></small><small id="livePriceHint"></small></div>':''}
+ <div class="closing-note">Weekly bills are paid at closing. Progress saves on this device.</div>${v3?'':'</div>'}</div>
+ ${v3?'<div class="live-dock v3-dock"><div class="live-actions"><button type="button" class="primary" id="liveAssist" data-action="live-assist">Ring up</button><button type="button" class="primary" id="liveRefill" data-action="live-refill">Refill shelves</button></div><div class="live-dock-status" id="liveDockStatus"></div></div>':''}
+ </section>`;
+ updateLive();
+}
+function updateLive(){
+ if(!state?.shift||!$('#liveTime'))return;
+ const sh=state.shift,stats=G.shiftStats(state),put=(id,t)=>{const e=$('#'+id);if(e)e.textContent=t};
+ put('liveStatus',livePaused?'● PAUSED':'● OPEN FOR BUSINESS');
+ put('livePause',livePaused?'Resume':'Pause');put('liveSpeed',liveSpeed+'× speed');
+ $('#liveProgress').style.width=100*sh.tick/G.SHIFT_TICKS+'%';
+ put('liveTime',state.liveVersion>=3?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][Math.min(6,Math.floor(sh.tick*7/G.SHIFT_TICKS))]+' · '+sh.tick+'/'+G.SHIFT_TICKS:'Trading '+sh.tick+' / '+G.SHIFT_TICKS);put('liveCash','Cash '+money(stats.cash));put('liveQueue',fmt(stats.queued)+' waiting');
+ put('liveRevenue',money(stats.revenue));put('liveServed',fmt(stats.sold));put('liveMissed',fmt(stats.missed));
+ put('liveCapacity',stats.capacity+' per pulse');put('liveCashier',(1+Number(sh.clerk)+Number(!!state.staff?.cashier))+' CASHIERS / SHOP');
+ const people=$('#queuePeople');people.innerHTML=stats.queued?Array.from({length:Math.min(6,Math.ceil(stats.queued/Math.max(1,state.stores*10)))},(_,i)=>'<span class="shopper" style="--shirt:'+['#c8624b','#56877d','#e0a52f','#8d83b7'][i%4]+'"></span>').join(''):'Line clear';
+ put('liveNews',sh.tick===0?'Doors open. Shoppers are on their way.':fmt(sh.lastArrivals)+' arrived · '+fmt(sh.lastServed)+' checked out'+(sh.lastMissed?' · '+fmt(sh.lastMissed)+' left without buying':''));
+ for(let i=0;i<G.PRODUCTS.length;i++){put('shelf'+i,fmt(sh.shelf[i]));put('backroom'+i,fmt(sh.backroom?.[i]||0));put('shelfPrice'+i,decimal(state.prices[i]));const cap=sh.backroom?G.shelfCapacity(state):sh.initialStock[i];$('#shelfBar'+i).style.width=(cap?Math.min(100,100*sh.shelf[i]/cap):0)+'%';
+  const b=$('.shelf-item[data-i="'+i+'"]');if(b)b.setAttribute('aria-pressed',String(i===liveProduct));
+ }
+ put('liveProductName',G.PRODUCTS[liveProduct].name);put('livePrice',decimal(state.prices[liveProduct])); $('[data-action="live-price"][data-d="-0.5"]').disabled=state.prices[liveProduct]<=G.PRODUCTS[liveProduct].min; $('[data-action="live-price"][data-d="0.5"]').disabled=state.prices[liveProduct]>=G.PRODUCTS[liveProduct].max;
+ $('#liveAssist').disabled=livePaused||!stats.queued||sh.assistTick===sh.tick;
+ for(const id of ['liveHire','liveTeamHire']){put(id,sh.clerk?'Extra cashier hired':'Hire cashier · '+money(180*state.stores));if($('#'+id))$('#'+id).disabled=sh.clerk;}
+ if(sh.backroom){const room=sh.shelf.reduce((a,q,i)=>a+Math.min(sh.backroom[i],Math.max(0,G.shelfCapacity(state)-q)),0);
+  put('liveRefill',room?'Refill '+fmt(room)+' items':'Refill shelves');$('#liveRefill').disabled=!room;
+  put('liveAssist',stats.queued?'Ring up · '+fmt(stats.queued)+' waiting':'Ring up');
+  put('liveDockStatus',fmt(stats.sold)+' sold · '+money(stats.cash)+' cash · '+fmt(sh.backroom.reduce((a,b)=>a+b,0))+' in backroom');
+  const quote=G.restockQuote(state,liveProduct,liveOrderSize()),current=sh.purchases[liveProduct];for(let j=0;j<current.offers.length;j++){const o=current.offers[j],used=current.fills.filter(f=>f.supplier===o.supplier).reduce((a,f)=>a+f.quantity,0);put('supplier'+j,o.supplier);put('supplierQuote'+j,decimal(o.unitPrice)+' · '+fmt(o.quantity-used)+' left');}
+  put('marketRemaining',fmt(current.available-current.filled));put('marketBackroom',fmt(sh.backroom[liveProduct]));put('marketQuote',fmt(quote.filled)+' · '+money(quote.cost));put('marketCash',money(stats.cash));put('marketNote',quote.filled?'Your order uses only the remaining supplier lots.':quote.requested?'Suppliers are sold out for this week.':'Your remaining stock covers the forecast.');put('liveMarketBuy',quote.filled?'Buy '+fmt(quote.filled)+' · '+decimal(quote.cost):quote.requested?'Sold out':'Stock sufficient');if($('#liveMarketBuy'))$('#liveMarketBuy').disabled=!quote.filled||quote.cost>stats.cash;
+  put('moneyCash',money(stats.cash));put('moneyRevenue',money(stats.revenue));put('moneyPurchases',money(sh.purchases.reduce((a,q)=>a+q.cost,0)));put('moneyBills',money(G.overhead(state)+sh.staffCost+Math.min(state.debt,500)+state.debt*.01));put('teamCashiers',1+Number(sh.clerk)+Number(!!state.staff?.cashier));put('teamCapacity',stats.capacity+' per pulse');
+ }
+ if(state.liveVersion>=2){const q=G.restockQuote(state,liveProduct,50*state.stores);put('liveRestock',q.filled?(sh.backroom?'Buy '+fmt(q.filled)+' for backroom':'Restock '+fmt(q.filled))+' · '+decimal(q.cost):'Supplier sold out');$('#liveRestock').disabled=!q.filled||q.cost>stats.cash;const current=sh.purchases[liveProduct],units=sh.initialStock[liveProduct],unitCost=units?(G.stockBook(state,liveProduct)+current.cost)/units:current.lowPrice;put('livePriceHint','Unit margin '+decimal(state.prices[liveProduct]-unitCost)+' · rival prices '+(current.rivals?.length?current.rivals.map(r=>decimal(r.price)).join(' / '):'not available'));put('liveRestockNote',state.staff?.stocker?'Stock clerk on duty · manual orders are optional':q.cost>stats.cash?'Not enough cash for this delivery':sh.backroom?'Delivery to backroom · use Refill to stock shelves':'Instant wholesale delivery · remaining market supply is finite');}
+
+}
+function saveLive(next){if(!next)return false;state=next;save();updateLive();return true}
+let nextPulse=0;
+function liveTick(){
+ if(!state?.shift||livePaused||overlay||document.hidden)return;
+ const now=Date.now();if(now<nextPulse)return;
+ nextPulse=now+Math.round(1500/liveSpeed);
+ if(state.shift.tick<G.SHIFT_TICKS)saveLive(G.stepShift(state));
+ if(state.shift.tick===G.SHIFT_TICKS){const next=G.finishShift(state);if(next){livePaused=true;receiptView='summary';overlay='receipt';tab='overview';if(next.liveVersion>=2&&next.status==='playing')next.needsPlan=true;set(next)}}
+}
+function beginLive(){
+ const n=G.startShift(state);if(!n){toast('Reduce the order to fit your cash.');return}
+ livePaused=false;liveProduct=0;liveSpeed=1;liveOrder='50';tab='floor';nextPulse=Date.now()+1500;set(n);window.scrollTo({top:0,behavior:'auto'});
+}
 function render(){
+ document.body?.classList.toggle('modern',Boolean(state?.liveVersion>=2&&(!state.shift||state.liveVersion>=3)));document.body?.classList.toggle('live-v3',Boolean(state?.liveVersion>=3&&state.shift));
  renderRibbon();
+ if(state?.shift){liveBoard();renderModal();return}
  if(!state){
   $('#app').innerHTML='<div class="scene"><canvas id="scene" width="600" height="210"></canvas><div class="scene-label">West Sacramento, California</div><div class="scene-bottom"><b>YOUR.SHOP</b><span>Ready to open</span></div></div>';drawScene();renderModal();return;
  }
  const time=Math.min(state.week,G.MAX_WEEKS),active=state.status==='playing';const rank=competitive()?1+G.ranking(state).filter(r=>r.profit>state.profit).length:null;
  const content=tab==='overview'?overview():tab==='floor'&&active?floor():tab==='market'?marketPage():tab==='empire'&&active?empire():financePage();
  $('#app').innerHTML=`<div class="weekbar"><h2>${active?'Week '+time:'Campaign complete'}</h2><span class="weekpill">${active?(state.challenge?'Daily · ':'')+(17-time)+' weeks remaining':state.status==='won'?'Victory':'Finished'}</span></div><div class="weeks">${Array.from({length:16},(_,i)=>'<div class="'+(i+1<state.week?'past':i+1===state.week?'current':'')+'"></div>').join('')}</div>
- <section class="stats compact-stats"><div class="stat"><small>Cash</small><strong class="num ${state.cash<0?'negative':''}">${money(state.cash)}</strong></div><div class="stat"><small>Op. profit</small><strong class="num">${money(state.profit)}</strong></div><div class="stat"><small>Reputation</small><strong>${Math.round(state.rep)}/100</strong></div><div class="stat"><small>Locations</small><strong>${state.stores}/3</strong></div></section>${rank?'<div class="race-status"><span>Race for profit · <b>Rank '+rank+' of 3'+(G.ranking(state).filter(r=>r.profit===state.profit).length>1?' (tied)':'')+'</b></span><button data-action="rank">Standings ›</button></div>':''}${subRibbon()}${content}
+ <section class="stats compact-stats"><div class="stat"><small>Cash</small><strong class="num ${state.cash<0?'negative':''}">${money(state.cash)}</strong></div><div class="stat"><small>Op. profit</small><strong class="num">${money(state.profit)}</strong></div><div class="stat"><small>Reputation</small><strong>${Math.round(state.rep)}/100</strong></div><div class="stat"><small>Locations</small><strong>${state.stores}/3</strong></div></section>${rank?'<div class="race-status"><span>Race for profit · <b>Rank '+rank+' of 3'+(G.ranking(state).filter(r=>r.profit===state.profit).length>1?' (tied)':'')+'</b></span><button data-action="rank">Standings ›</button></div>':''}${active&&!(state.liveVersion>=2)?'<div class="migration compact-panel"><button class="primary full" data-action="enable-live">Switch to live trading</button><small>Keep your cash, stock, goals and all historical records. Live trading adds customer queues and staffing.</small></div>':''}${subRibbon()}${content}${tab==='finance'?'<button class="ghost export-records" data-action="export">Export campaign records</button>':''}
  <p class="foot"><a href="/" style="color:inherit">InfoFAQs home</a> · YOUR.UNIVERSITY · © 2026 Richard Nathan Stein. All rights reserved. Your Company Incorporated.</p>
- <div class="bottom"><div><small>${active?'Cash required to trade':'Final business value'}</small><strong>${money(active?G.budget(state):G.value(state))}</strong></div><button class="primary gold" data-action="${active?'advance':'ending'}" ${active&&G.budget(state)>state.cash?'disabled':''}>${active?'Trade & close week':'View campaign result'}</button></div>`;
+ <div class="bottom"><div><small>${active?'Opening order':'Final business value'}</small><strong>${money(active?G.budget(state):G.value(state))}</strong></div><button class="primary gold" data-action="${active?'advance':'ending'}" ${active&&G.budget(state)>state.cash?'disabled':''}> ${active?(state.liveVersion?'Open doors':'Trade & close week'):'View campaign result'}</button></div>`;
  drawScene();drawChart();renderModal();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const a=b.dataset.action,i=Number(b.dataset.i),d=Number(b.dataset.d),id=b.dataset.id;switch(a){
 case 'finance':finance=id;renderModal();break;case 'manager':manager=id;renderModal();break;
-case 'start':state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);overlay='';tab='market';viewByTab.market='0';viewByTab.floor='0';set(state);toast('Your first shop is open. Check the market before ordering.');break;
-case 'help':overlay='help';renderModal();break;case 'close':overlay=state?'':'setup';renderModal();break;case 'reset':overlay=state?'reset':'setup';renderModal();break;
-case 'reset-confirm':state=null;try{localStorage.removeItem(SAVE)}catch{}overlay='setup';tab='floor';viewByTab.floor='0';viewByTab.market='0';viewByTab.overview='goals';render();break;
+case 'start':state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);state=G.enableLive(state,3);state.campaignId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);overlay='';tab='floor';viewByTab.market='0';viewByTab.floor='shop';viewByTab.empire='staff';set(G.auto(state));toast('Opening delivery planned. Open the doors when ready.');break;
+case 'help':if(state?.shift){livePaused=true;updateLive()}overlay='help';renderModal();break;case 'close':overlay=state?'':'setup';renderModal();break;case 'reset':if(state?.shift){livePaused=true;updateLive()}overlay=state?'reset':'setup';renderModal();break;
+case 'reset-confirm':if(!archiveCurrent())break;state=null;try{localStorage.removeItem(SAVE)}catch{}overlay='setup';tab='floor';viewByTab.floor='0';viewByTab.market='0';viewByTab.overview='goals';render();break;
 case 'rank':tab='overview';viewByTab.overview='rank';render();window.scrollTo({top:0,behavior:'auto'});break;case 'tab':if((tab==='floor'&&id==='market')||(tab==='market'&&id==='floor')){if(PRODUCT_VIEWS.some(v=>v[0]===currentView()))viewByTab[id]=currentView()}tab=id;render();window.scrollTo({top:0,behavior:'auto'});break;case 'prev-product':case 'next-product':viewByTab.floor=String(Math.max(0,Math.min(G.PRODUCTS.length-1,Number(currentView())+(a==='prev-product'?-1:1))));render();break;case 'price':set(G.amend(state,'price',i,state.prices[i]+d));break;
 case 'order':set(G.amend(state,'order',i,state.orders[i]+d));break;case 'auto':set(G.auto(state));toast('Forecast stock order updated.');break;
-case 'advance':{if(!state.orders.some(x=>x>0)&&!state.stock.some(x=>x>0)&&!confirm('No products on your shelves. Trade anyway?'))break;const n=G.advance(state);if(n){receiptView='summary';overlay='receipt';set(n)}else toast('Reduce your order to fit available cash.');break}
-case 'continue':overlay=state.status==='playing'?'':'ending';tab=state.status==='playing'?'market':'overview';render();window.scrollTo({top:0,behavior:'auto'});break;
-case 'expand':{let n=G.expand(state);if(set(n))toast('New store opened. Restock for your larger network!');else toast('Expansion requirements are not yet met.');break}
+case 'live-pause':livePaused=!livePaused;nextPulse=Date.now()+Math.round(1500/liveSpeed);updateLive();break;
+case 'live-speed':liveSpeed=liveSpeed===1?2:liveSpeed===2?4:1;nextPulse=Date.now()+Math.round(1500/liveSpeed);updateLive();break;
+case 'enable-live':{const n=G.enableLive(state);if(n){viewByTab.floor='shop';viewByTab.empire='staff';tab='floor';set(n)}break}
+case 'plan-product':tab='floor';viewByTab.floor=String(i);render();window.scrollTo({top:0,behavior:'auto'});break;
+case 'promo':tab='floor';viewByTab.floor='promotion';render();break;
+case 'staff':{const n=G.staffChange(state,id,!state.staff?.[id]);if(n)set(n);else toast('Cannot change staff right now.');break}
+case 'export':downloadRecords();break;
+case 'restore':{const target=archives()[i];if(!target||!archiveCurrent())break;state=G.hydrate(target);overlay=state.status==='playing'?'':'ending';tab='floor';viewByTab.floor=state.liveVersion>=2?'shop':'0';viewByTab.empire=state.liveVersion>=2?'staff':'location0';livePaused=true;set(state);break}
+case 'live-refill':if(!saveLive(G.refillShelves(state)))toast('Shelves are full or backroom is empty.');break;
+case 'live-market-buy':if(!saveLive(G.restock(state,liveProduct,liveOrderSize())))toast('This delivery is unavailable.');break;
+case 'live-restock':if(!saveLive(G.restock(state,liveProduct,50*state.stores)))toast('This delivery is unavailable.');break;
+case 'live-select':liveProduct=i;updateLive();break;
+case 'live-price':saveLive(G.shiftPrice(state,liveProduct,d));break;
+case 'live-assist':if(!livePaused)saveLive(G.assistCheckout(state));break;
+case 'live-hire':if(!saveLive(G.hireClerk(state)))toast('Extra wages exceed available funds.');break;
+case 'advance':{if(!state.orders.some(x=>x>0)&&!state.stock.some(x=>x>0)&&!confirm('No products on your shelves. Trade anyway?'))break;if(state.liveVersion){beginLive();break}const n=G.advance(state);if(n){receiptView='summary';overlay='receipt';set(n)}else toast('Reduce your order to fit available cash.');break}
+case 'continue':overlay=state.status==='playing'?'':'ending';tab=state.status==='playing'?(state.liveVersion>=2?'floor':'market'):'overview';if(state.status==='playing'&&state.liveVersion>=2){viewByTab.floor='shop';state=G.auto(state);delete state.needsPlan;save()}render();window.scrollTo({top:0,behavior:'auto'});break;
+case 'expand':{let n=G.expand(state);if(set(n&&n.liveVersion>=2?G.auto(n):n))toast('New store opened. Stock plan updated for your larger network!');else toast('Expansion requirements are not yet met.');break}
 case 'upgrade':{if(set(G.upgrade(state,id)))toast('Upgrade installed.');break}
 case 'ending':overlay='ending';renderModal();break;case 'review':overlay='';tab='finance';render();break;
 }});
@@ -165,6 +278,8 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='campaignMode'){campaignMode=t.value;renderModal();return}
  if(t.id==='financeChoice'){finance=t.value;renderModal();return}
  if(t.id==='managerChoice'){manager=t.value;renderModal();return}
+ if(t.id==='liveMarketProduct'){liveProduct=Number(t.value);updateLive();return}
+ if(t.id==='liveMarketQuantity'){liveOrder=t.value;updateLive();return}
  if(t.id==='receiptView'){receiptView=t.value;renderModal();return}
  if(t.id==='pageView'){const r=RIBBONS.find(r=>r.id===tab);if(r?.views.some(x=>x[0]===t.value)){viewByTab[tab]=t.value;render();window.scrollTo({top:0,behavior:'auto'})}return}
  if(!state)return;if(t.matches('[data-order]'))set(G.amend(state,'order',Number(t.dataset.order),Number(t.value)||0));if(t.id==='marketing')set(G.amend(state,'marketing',0,Number(t.value)));if(t.id==='eventCheck')set(G.amend(state,'event',0,t.checked))});
@@ -180,4 +295,5 @@ let count=state?Math.min(9,Math.max(3,Math.round(state.rep/12))):3;
 for(let i=0;i<count;i++){let a=100+((i*91+31)%450),b=172+(i%3)*7,col=['#3a7465','#c88156','#e8b746','#6776a1','#b9737a'][i%5];rect(a,b-15,7,7,'#bd895e');rect(a-1,b-17,9,3,'#554b38');rect(a-2,b-8,11,8,col);rect(a,b,3,8,'#4d6656');rect(a+4,b,3,8,'#4d6656');rect(a+8,b-6,4,7,'#e2cc95')}
 rect(466,175,20,10,'#727f56');rect(469,171,14,5,'#f4d76c');text(12,17,'SACRAMENTO VALLEY',8,'#436a50');
 }
+if(typeof setInterval==='function'){setInterval(liveTick,100);document.addEventListener('visibilitychange',()=>{if(document.hidden&&state?.shift){livePaused=true;save();updateLive()}})}
 render();

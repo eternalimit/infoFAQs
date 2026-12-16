@@ -1,0 +1,66 @@
+# YOUR.SHOP — live retail release candidate (HOLD)
+
+## Start playing
+Serve this checkout from its root, for example `python3 -m http.server 8765`,
+then open `http://localhost:8765/games/your-shop/`. No backend, real money, or account is required.
+The standalone HTML build has the same JavaScript embedded and can also be opened in a
+desktop browser. Browser-local saves are scoped to the origin, so a standalone
+copy is not the same save storage as infofaqs.com.
+
+1. Choose financing and a manager. Stock is planned from finite supplier offers and the initial shelves are filled up to capacity.
+2. Open the doors. Choose a shelf, change its price, refill shelves from the backroom, buy more inventory while trading,
+   and help the checkout queue during rushes. Pause or change speed to suit your play.
+3. Review closing receipts. Stock is planned for the next week; change the plan in
+   Shop or compare supplier prices and competition in Market.
+4. Hire a permanent cashier or stock clerk under Team. Wages and hiring costs matter.
+   Expand when reputation, reserves and time allow it.
+5. Beat both competitors in operating profit, reach 85 reputation, and build three
+   locations before week 16 ends. A negative closing cash balance ends the campaign.
+
+## Preservation and decisions
+- Existing financing, the four local goods, named competing stores, finite grower supply
+  and tiered prices, weighted average inventory, marketing, spoilage, upgrades, daily
+  seed and 16-week challenge are retained.
+- Live gameplay was adapted from the repository's pre-existing live-floor branch.
+  The Claude prototype was played and reviewed for its storefront, visible shelves,
+  customer throughput, restocking and employee-driven bottlenecks. No Claude assets or
+  source code were copied.
+- New campaigns use live v3; saved v2 campaigns continue unchanged. v3 adds finite shelf capacity of 60 units per product per location, a separate backroom, no-cost inventory transfers, and live Market/Team/Money/Goals tabs. Daily v3 records are isolated from v2 scores. The stock clerk fills shelves and reorders when inventory is low. Earlier campaigns continue on their original rules until
+  the player explicitly selects Switch to live trading; this preserves their financial
+  history, cash, stock, loan, and competition rules. Incoming purchases are locked at
+  actual finite supplier quotes and additional restocks consume those same remaining lots.
+- Save after gameplay actions and traffic pulses; an interrupted shift resumes paused.
+  The game does not simulate closed-app time or surprise players with offline losses.
+  Campaigns are archived on this device before starting over; completed records can
+  be exported from Money. No server sync, online leaderboard, or real-money gems.
+- The live floor models groups of customers per traffic pulse, not an individual
+  basket transaction for every animated avatar. The register preserves the quoted
+  price of shoppers already in line. Cash is displayed net of actual procurement,
+  marketing and temporary staffing; fixed costs and debt service settle at closing.
+- Permanent staff are per-location teams, paid each week. Hiring cash is paid when
+  hired and expensed once in the next closing period, not charged twice.
+
+## Verification
+```sh
+node --check games/your-shop/engine.js
+node --check games/your-shop/game.js
+node scripts/your-shop.test.cjs
+node scripts/your-shop-ui.test.cjs
+node --test scripts/craft-engine.test.mjs scripts/artifact-library.test.mjs
+```
+
+The UI event-loop runner drives real game event handlers and timer callbacks against
+a DOM adapter and checks generated controls and persistent state. It cannot prove
+rendered layout or touch geometry. The browser release gate is independent:
+```sh
+npm install --no-save playwright
+npx playwright install chromium webkit
+node scripts/your-shop-browser.test.cjs chromium
+node scripts/your-shop-browser.test.cjs webkit
+```
+Browser checks require an available browser executable. Physical iPhone / Safari
+playtesting remains distinct from emulated viewport checks.
+
+**Release HOLD:** no production deployment or merge. Do not mark this candidate
+commercially release-ready until the rendered browser and physical iPhone gates
+have passed and Richard has authorized release.
