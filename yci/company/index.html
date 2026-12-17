@@ -39,6 +39,9 @@ details{background:white;border:1px solid var(--border);border-radius:12px;margi
 <article class="card"><div class="card-title"><span class="glyph" aria-hidden="true">F</span><h3>YOUR.FACTORY</h3></div><div class="card-data"><div class="major" id="factory-value">—</div><div class="minor" id="factory-sub">Checking campaign</div></div><a href="/games/your-factory/">Play factory <span aria-hidden="true">›</span></a></article>
 <article class="card"><div class="card-title"><span class="glyph" aria-hidden="true">XP</span><h3>Business skills</h3></div><div class="card-data"><div class="major" id="skill-value">—</div><div class="minor" id="skill-sub">Earned factory progress</div></div><a href="#skill-details" id="skills-link">View skills <span aria-hidden="true">›</span></a></article>
 </section>
+<details id="operating-details"><summary>Closed weeks by business</summary><div class="detailbody">
+<p class="foot">Sales and operating profit from finished weeks. These aren’t company cash or ledger entries.</p>
+<div id="operating-rows"></div></div></details>
 <details id="skill-details"><summary>Skills and credentials</summary><div class="detailbody" id="skill-rows"></div></details>
 <details><summary>Financial records</summary><div class="detailbody" id="financial-rows"></div></details>
 <div id="error" role="status" hidden></div>
@@ -48,7 +51,7 @@ details{background:white;border:1px solid var(--border);border-radius:12px;margi
 <script src="/yci/core/customer.js?v=company-001"></script>
 <script src="/games/your-factory/engine.js?v=career-20261217-5-shared"></script>
 <script src="/yci/core/factory-skills.js?v=company-002-quests"></script>
-<script src="/yci/core/company.js?v=company-002-quests"></script>
+<script src="/yci/core/company.js?v=company-003-operating"></script>
 <script>
 'use strict';
 (()=>{
@@ -77,6 +80,15 @@ function render(){
  card(factory,'factory',v=>dollars(v.operating),v=>num(v.weeks)+' settled weeks · Level '+v.level);
  card(factory,'skill',v=>v.skills.credentials+'/12 credentials',v=>num(v.skills.total)+' XP');
  if(factory.status==='unavailable')issues.pop();
+ const periods=$('operating-rows');periods.replaceChildren();
+ for(const [label,source] of [['Shop',shop],['Factory',factory]]){
+  const records=source.value?.records;
+  if(!records?.length){row(periods,label,source.status==='unavailable'?'Records unavailable':'No closed weeks');continue}
+  for(const record of [...records].reverse()){
+   const name=label+(record.level===null?'':' L'+record.level)+' · Week '+record.week;
+   row(periods,name,dollars(record.revenue)+' sales / '+dollars(record.operating)+' profit');
+  }
+ }
  $('skill-rows').replaceChildren();if(factory.status==='ok')for(const v of factory.value.skills.values)row($('skill-rows'),v.name,'Lv '+v.rank+' · '+num(v.xp)+' XP');else row($('skill-rows'),'Factory campaign',factory.status==='missing'?'Start playing to earn XP':'Unavailable');
  const f=$('financial-rows');f.replaceChildren();if(books.status==='ok'){row(f,'Company assets',dollars(s.assets));row(f,'Company liabilities',dollars(s.liabilities));row(f,'Company equity',dollars(s.equity));row(f,'Journal entries',num(s.ledgerEntries))}
  if(crm.status==='ok'){row(f,'CRM open pipeline',dollars(crm.value.open));row(f,'CRM fulfilled order value',dollars(crm.value.realized))}
