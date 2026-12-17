@@ -28,7 +28,7 @@
 </main>
 </div>
 <dialog id="settings"><form method="dialog"><header class="dialog-header"><h2>Workspace settings</h2><button class="quiet" value="close" aria-label="Close">×</button></header><p>Progress is saved in this browser. Export a state file to back up or move your company records.</p><label class="upload">Import a saved state <input id="state-file" type="file" accept=".json,application/json"></label><button type="button" data-action="reset" class="danger">Reset to verified starting state</button><button value="close" class="primary">Done</button></form></dialog>
-<script src="/yci/core/financial.js?v=company-004-recovery"></script><script src="/yci/core/customer.js?v=company-004-recovery"></script><script>
+<script src="/yci/core/financial.js?v=company-005-capital"></script><script src="/yci/core/customer.js?v=company-005-capital"></script><script>
 'use strict';
 (()=>{
 const {workflow,expenses,replenishment,sha256,baseline}=window.YCI;
@@ -59,12 +59,15 @@ function load(){
 }
 function refreshCompany(){try{const raw=localStorage.getItem(storageKey);if(raw===storedValue)return;if(raw===null&&storedValue!==null)throw Error('Company records removed; restore a backup or reload explicitly');const e=raw===null?copy(baseline):JSON.parse(raw);const r=verify(e);state=e.state;receipt=r;policy=r.policy;storedValue=raw;blocked=false;render()}catch(e){blocked=true;message('Company records need attention: '+e.message,true);render()}}
 function message(s,error=false){notice.textContent=s;notice.hidden=false;notice.className='notice'+(error?' error':'')}
+const withCompanyLock=fn=>navigator.locks?navigator.locks.request("yci-company-writer",fn):Promise.resolve().then(fn);
 function save(next,nextReceipt,replace=false){
+ if(localStorage.getItem('your-zone-transfer-pending-v1')!==null)throw Error('Finish pending capital transfer in YOUR.COMPANY first');
+ if(replace&&receipt.transfers?.some(t=>!nextReceipt.transfers.some(n=>JSON.stringify(n)===JSON.stringify(t))))throw Error('Backup/reset would remove audited capital transfers');
  const text=JSON.stringify(envelope(next));
  if(storageOK){
   let current;
   try{current=localStorage.getItem(storageKey)}catch(e){storageOK=false}
-  if(storageOK&&!replace&&current!==storedValue)throw Error('State changed in another browser tab. Reload before continuing.');
+  if(storageOK&&current!==storedValue)throw Error('State changed in another browser tab. Reload before continuing.');
   if(storageOK){try{localStorage.setItem(storageKey,text);storedValue=text}catch(e){storageOK=false}}
  }
  state=next;receipt=nextReceipt;policy=receipt.policy;blocked=false;
@@ -148,14 +151,14 @@ function exportState(){
  const value=blocked&&storedValue?storedValue:JSON.stringify(envelope(state),null,2)+'\n';
  const url=URL.createObjectURL(new Blob([value],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='YCI-company-state.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const a=b.dataset.action,k=b.dataset.kind,id=b.dataset.id;
  if(b.dataset.tab){nav(b.dataset.tab);return}
  if(!a)return;
  try{
  if(a==='settings'){document.getElementById('settings').showModal();return}
  if(a==='export'){exportState();return}
- if(a==='reset'){if(confirm('Reset this browser to the verified starting company? Export first to keep your work.')){const v=verify(baseline);save(copy(baseline.state),v,true);document.getElementById('settings').close();message('Verified starting state restored');nav('overview')}return}
+ if(a==='reset'){if(confirm('Reset this browser to the verified starting company? Export first to keep your work.')){const v=verify(baseline);await withCompanyLock(()=>save(copy(baseline.state),v,true));document.getElementById('settings').close();message('Verified starting state restored');nav('overview')}return}
  if(a==='new'||a==='type'){kind=k;prefill=null;nav('operate');return}
  if(a==='plan-purchase'){const p=plan();if(!p.requiresApproval)throw Error('Manager has no purchase recommendation');kind='purchase';prefill={qty:p.proposedQty,price:(p.unitCost/100).toFixed(2)};nav('operate');return}
  if(a==='toggle-history'){historyOpen=!historyOpen;render();return}
@@ -170,21 +173,21 @@ document.addEventListener('click',e=>{
  else if(a==='reinspect')step={action:'reinspect-purchase',id,accepted:whole(b.closest('.work-card').querySelector('.qc-qty').value),approver:'SIMULATION-OWNER'};
  else if(['qc-return','qc-scrap'].includes(a)){if(!confirm('Resolve QC hold and '+(a==='qc-return'?'return rejected units for their book cost':'write off rejected units')+'?'))return;step={action:'resolve-purchase-qc',id,disposition:a==='qc-return'?'return':'scrap',approver:'SIMULATION-OWNER'}}
  else return;
- commit(step,({approve:'Approved',cancel:'Cancelled',execute:{sale:'Sale fulfilled',purchase:'Stock received',expense:'Expense paid'}[k],inspect:'Inspection recorded',store:'Moved to stock',reinspect:'Reinspection recorded','qc-return':'QC returned','qc-scrap':'QC scrapped'})[a]+' · '+id);
+ await withCompanyLock(()=>commit(step,({approve:'Approved',cancel:'Cancelled',execute:{sale:'Sale fulfilled',purchase:'Stock received',expense:'Expense paid'}[k],inspect:'Inspection recorded',store:'Moved to stock',reinspect:'Reinspection recorded','qc-return':'QC returned','qc-scrap':'QC scrapped'})[a]+' · '+id));
  }catch(err){message(err.message,true)}
 });
-document.addEventListener('submit',e=>{
+document.addEventListener('submit',async e=>{
  if(!['assignment','policy'].includes(e.target.id))return;e.preventDefault();
  try{
  const data=new FormData(e.target);
- if(e.target.id==='policy'){const next={reorderPoint:whole(data.get('point')),targetStock:whole(data.get('target')),unitCost:money(data.get('cost'))};replenishment.plan(receipt,next);commit({action:'update-policy',policy:next},'Manager policy updated');return}
+ if(e.target.id==='policy'){const next={reorderPoint:whole(data.get('point')),targetStock:whole(data.get('target')),unitCost:money(data.get('cost'))};replenishment.plan(receipt,next);await withCompanyLock(()=>commit({action:'update-policy',policy:next},'Manager policy updated'));return}
  const id='CONSOLE-'+kind.toUpperCase()+'-'+String(state.steps.length+1).padStart(4,'0');
  const order=kind==='expense'?{id,reference:String(data.get('reference')).trim(),category:data.get('category'),amount:money(data.get('amount'))}:kind==='sale'?{id,qty:whole(data.get('qty')),unitPrice:money(data.get('price'))}:{id,qty:whole(data.get('qty')),unitCost:money(data.get('price'))};
- commit({action:kind==='sale'?'sales-order':kind==='purchase'?'purchase-order':'expense-order',order},'Assignment created · '+id);prefill=null;nav('work');
+ await withCompanyLock(()=>commit({action:kind==='sale'?'sales-order':kind==='purchase'?'purchase-order':'expense-order',order},'Assignment created · '+id));prefill=null;nav('work');
  }catch(err){message(err.message,true)}
 });
 document.getElementById('state-file').addEventListener('change',async e=>{
- try{const file=e.target.files[0];if(!file)return;if(file.size>2000000)throw Error('State file is too large');const parsed=JSON.parse(await file.text()),r=verify(parsed);if(!confirm('Replace current company records with this valid saved state?'))return;save(parsed.state,r,true);document.getElementById('settings').close();message('State imported and reconciled');nav('overview')}catch(err){message(err.message,true)}finally{e.target.value=''}
+ try{const file=e.target.files[0];if(!file)return;if(file.size>2000000)throw Error('State file is too large');const parsed=JSON.parse(await file.text()),r=verify(parsed);if(!confirm('Replace current company records with this valid saved state?'))return;await withCompanyLock(()=>save(parsed.state,r,true));document.getElementById('settings').close();message('State imported and reconciled');nav('overview')}catch(err){message(err.message,true)}finally{e.target.value=''}
 });
 load();policy=receipt.policy;render();window.addEventListener('storage',e=>{if(e.key===storageKey)refreshCompany();else if(e.key==='yci-customer-001')render();});window.addEventListener('pageshow',refreshCompany);
 })();

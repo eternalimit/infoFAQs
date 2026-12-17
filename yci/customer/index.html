@@ -11,7 +11,7 @@
 <main><header><div><p class="eyebrow">YOUR.CUSTOMER</p><h1 id="title">Sales overview</h1><a href="/yci/company/" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;font-size:13px">Company HQ ›</a></div><button class="primary" data-action="new-deal">+ New opportunity</button></header>
 <div id="notice" role="status" hidden></div><div id="view" aria-live="polite"></div><footer><span id="saved">Checking workspace</span><span id="company-status"></span></footer></main></div>
 <dialog id="dialog"><form id="dialog-form"><div class="modal-header"><h2 id="dialog-title"></h2><button type="button" class="ghost" data-action="close-dialog" aria-label="Close">×</button></div><div id="dialog-body"></div><div id="dialog-error" role="alert"></div><div class="modal-actions"><button type="button" class="secondary" data-action="close-dialog">Cancel</button><button type="submit" class="primary" id="dialog-submit">Save</button></div></form></dialog>
-<div style="padding:12px"><button class="secondary" data-action="backup">Export CRM backup</button> <label>Restore CRM backup <input type="file" id="crm-import" accept=".json,application/json"></label></div><script src="/yci/core/financial.js?v=company-004-recovery"></script><script src="/yci/core/customer.js?v=company-004-recovery"></script><script>
+<div style="padding:12px"><button class="secondary" data-action="backup">Export CRM backup</button> <label>Restore CRM backup <input type="file" id="crm-import" accept=".json,application/json"></label></div><script src="/yci/core/financial.js?v=company-005-capital"></script><script src="/yci/core/customer.js?v=company-005-capital"></script><script>
 'use strict';
 (()=>{
 const C=window.Customer,Y=window.YCI,view=document.getElementById('view'),notice=document.getElementById('notice'),dialog=document.getElementById('dialog'),form=document.getElementById('dialog-form');
@@ -38,11 +38,11 @@ function load(){try{
  readCompany();if(companyError)msg('Company records could not be reconciled. Order handoff is disabled: '+companyError,true)}
 function save(next){if(blocked||!storageOK)throw Error('Customer workspace is not writable');C.validate(next);if(localStorage.getItem(C.CUSTOMER_KEY)!==crmRaw)throw Error('Customer records changed in another tab. Refresh before continuing.');const s=JSON.stringify(next);localStorage.setItem(C.CUSTOMER_KEY,s);crm=next;crmRaw=s}
 function refresh(){try{if(blocked)return;const raw=localStorage.getItem(C.CUSTOMER_KEY);if(raw!==crmRaw){if(raw===null)throw Error('Customer records were removed. Reload to start again.');crm=C.validate(JSON.parse(raw));crmRaw=raw}readCompany();render()}catch(e){blocked=true;msg(e.message,true);render()}}
-function win(id){if(!company)throw Error('Company records are unavailable');if(blocked)throw Error('Customer workspace is not writable');
+function win(id){if(localStorage.getItem("your-zone-transfer-pending-v1")!==null)throw Error("Finish pending capital transfer in YOUR.COMPANY first");if(!company)throw Error('Company records are unavailable');if(blocked)throw Error('Customer workspace is not writable');
  const currentRaw=localStorage.getItem(C.COMPANY_KEY),current=C.verifyCompany(currentRaw,Y);
  save(C.prepareWin(crm,id,current.receipt));
  const result=C.handoff(crm,id,current.state,Y);
- if(result.created){if(localStorage.getItem(C.COMPANY_KEY)!==currentRaw)throw Error('Company records changed. Refresh and retry the pending handoff.');localStorage.setItem(C.COMPANY_KEY,C.envelope(result.state,Y))}
+ if(result.created){if(localStorage.getItem('your-zone-transfer-pending-v1')!==null)throw Error('Finish pending capital transfer first');if(localStorage.getItem(C.COMPANY_KEY)!==currentRaw)throw Error('Company records changed. Refresh and retry the pending handoff.');localStorage.setItem(C.COMPANY_KEY,C.envelope(result.state,Y))}
  readCompany();
  save(result.crm);msg(result.created?'Customer order '+C.orderId(deal(id))+' sent to YOUR.MANAGER for approval.':'Customer order already exists; handoff reconciled.');render()
 }
@@ -89,7 +89,7 @@ function modal(type,id){modalType=type;modalId=id;const content=document.getElem
  if(type==='win'){const d=deal(id);heading='Send order to YOUR.MANAGER?';body='<p>Confirm '+esc(acc(d.accountId).name)+' for <strong>'+money(d.qty*d.unitPrice)+'</strong> ('+d.qty+' units).</p><p>The order will require manager approval and stock fulfillment before revenue is recognized.</p>';submit.textContent='Send order'}
  document.getElementById('dialog-title').textContent=heading;content.innerHTML='<div class="fields">'+body+'</div>';if(!dialog.open)dialog.showModal()
 }
-form.addEventListener('submit',e=>{e.preventDefault();const input=Object.fromEntries(new FormData(form));try{
+form.addEventListener('submit',async e=>{e.preventDefault();const input=Object.fromEntries(new FormData(form));try{
  if(modalType==='profile'){save(C.updateAccount(crm,modalId,input));msg('Profile saved');tab='accounts'}
  else if(modalType==='detail'){save(C.updateDeal(crm,modalId,input,receipt()));msg('Opportunity updated')}
  else if(modalType==='edit-task'){save(C.updateTask(crm,modalId,input));msg('Follow-up updated')}
@@ -99,7 +99,7 @@ form.addEventListener('submit',e=>{e.preventDefault();const input=Object.fromEnt
  else if(modalType==='new-task'){save(C.createTask(crm,input));msg('Follow-up scheduled');tab='activities'}
  else if(modalType==='set-quota'){save(C.setQuota(crm,modalId,input.amount));msg('Sales quota updated')}
  else if(modalType==='lose'){save(C.changeStage(crm,modalId,'Lost',receipt()));msg('Opportunity closed as lost')}
- else if(modalType==='win'){win(modalId);tab='orders'}
+ else if(modalType==='win'){const id=modalId;if(navigator.locks)await navigator.locks.request('yci-company-writer',()=>win(id));else win(id);tab='orders'}
  dialog.close();render()
  }catch(err){document.getElementById('dialog-error').textContent=err.message;render()}
 });

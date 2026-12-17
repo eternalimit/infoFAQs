@@ -322,7 +322,7 @@ function replay(state){
   const o=validateOrder(state.order),fingerprint=digest(o),amount=o.qty*o.unitCost;
   const stored='stock.'+o.sku,receiving='receiving.'+o.id;
   let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null,policy={reorderPoint:2,targetStock:5,unitCost:150};
-  const salesOrders=new Map(),purchaseOrders=new Map(),expenseOrders=new Map();
+  const salesOrders=new Map(),purchaseOrders=new Map(),expenseOrders=new Map(),transfers=[];
   ledger=F.apply(ledger,{id:o.id+':fund',type:'fund',amount:o.openingCash});
   for(const step of state.steps){
     switch(step.action){
@@ -344,6 +344,12 @@ function replay(state){
         // a location reclassification with equal quantity and zero conversion cost.
         ledger=F.apply(ledger,{id:o.id+':store',type:'produce',sku:stored,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
         status='STORED';break;
+      case 'campaign-capital': {
+        const t=step.transfer;
+        if(!t||!['shop','factory'].includes(t.source)||typeof t.campaign!=='string'||!t.campaign.startsWith(t.source+':')||t.campaign.length>160||! /^[a-f0-9]{64}$/.test(t.id)||! /^[a-f0-9]{64}$/.test(t.evidence)||!Number.isSafeInteger(t.amount)||t.amount<=0||!Number.isSafeInteger(t.before)||!Number.isSafeInteger(t.after)||t.before-t.amount!==t.after||t.after<0||transfers.some(x=>x.id===t.id||x.campaign===t.campaign))throw Error('Invalid or duplicate campaign transfer');
+        ledger=F.apply(ledger,{id:'capital:'+t.id,type:'fund',amount:t.amount,source:t.source,campaign:t.campaign,evidence:t.evidence});
+        transfers.push({...t});break;
+      }
       case 'update-policy':
         if(!step.policy||!Number.isSafeInteger(step.policy.reorderPoint)||step.policy.reorderPoint<0||!Number.isSafeInteger(step.policy.targetStock)||step.policy.targetStock<=step.policy.reorderPoint||!Number.isSafeInteger(step.policy.unitCost)||step.policy.unitCost<=0)throw Error('Invalid replenishment policy');
         policy={reorderPoint:step.policy.reorderPoint,targetStock:step.policy.targetStock,unitCost:step.policy.unitCost};break;
@@ -367,7 +373,7 @@ function replay(state){
   if(!statements.balanced)throw Error('Financial statements do not balance');
   return {workOrder:o.id,simulationOnly:true,approvalFingerprint:fingerprint,status,inspection,authorizedCost:amount,
     receiving:ledger.inventory[receiving]||F.pool(),stored:ledger.inventory[stored]||F.pool(),
-    statements,journal:ledger.journal,policy,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
+    statements,journal:ledger.journal,policy,transfers,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
     ...(purchaseOrders.size?{replenishment:Replenishment.report(ledger,purchaseOrders)}:{}),
     ...(expenseOrders.size?{expenses:Expenses.report(ledger,expenseOrders,Replenishment.metrics(purchaseOrders).committedCash)}:{})};
 }

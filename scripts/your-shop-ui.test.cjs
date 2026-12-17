@@ -23,7 +23,7 @@ function client(store=new Map()){
  const id=attr(m,'id')||sel;
  if(!nodes.has(id)||nodes.get(id).markup!==m)nodes.set(id,make(m));return nodes.get(id)};
  const document={querySelector:query,body:{classList:{toggle:noop}},hidden:false,addEventListener:(n,f)=>handlers[n]=f};
- const box={window:{SHOP:G,scrollTo:noop},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:f=>{const id=++timerSeq;timers.set(id,f);return id},clearTimeout:id=>timers.delete(id),setInterval:f=>{loop=f},confirm:()=>true,Date:class extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}};
+ const box={window:{CompanyHQ:require("../yci/core/company.js"),SHOP:G,scrollTo:noop},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:f=>{const id=++timerSeq;timers.set(id,f);return id},clearTimeout:id=>timers.delete(id),setInterval:f=>{loop=f},confirm:()=>true,Date:class extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}};
  vm.createContext(box);vm.runInContext(source,box);
  const current=()=>JSON.parse(store.get(SAVE)||'null');
  function flush(){for(let n=0;timers.size&&n<100;n++){const [id,f]=timers.entries().next().value;timers.delete(id);f()}assert.equal(timers.size,0,'pending timers did not settle')}

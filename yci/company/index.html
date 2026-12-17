@@ -16,6 +16,7 @@ details{background:white;border:1px solid var(--border);border-radius:12px;margi
 @media(max-width:350px){header{padding-inline:10px}.mark{width:36px;height:36px;flex:0 0 36px;font-size:20px}.head{gap:5px}.brand{gap:6px}.home{font-size:12px}.open{padding-inline:9px}.wrap{padding-inline:9px}.card-title,.card-data{padding-inline:9px}.card-title h3{font-size:12px}.tag{font-size:10px}.company{padding:12px}.figures strong{font-size:13px}}
 /* One next job, with the career path tucked away. */
 .quest{margin:14px 0 10px;background:#143c35;border:1px solid #214c40;color:white;border-radius:16px;padding:13px 14px;box-shadow:0 4px 14px #103b2920}.quest-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#c3ded0;font-weight:750}.quest-top span{min-width:0;overflow-wrap:anywhere}.quest progress{width:100%;height:8px;display:block;margin:8px 0 12px;border:0;border-radius:8px;overflow:hidden;background:#496c60;accent-color:#e3c26f}.quest progress::-webkit-progress-bar{background:#496c60}.quest progress::-webkit-progress-value{background:#e3c26f}.quest progress::-moz-progress-bar{background:#e3c26f}.quest-main{display:flex;align-items:center;gap:10px;justify-content:space-between}.quest-main>div{min-width:0;flex:1}.quest h2{font-size:19px;margin:0 0 3px;line-height:1.18;overflow-wrap:anywhere}.quest p{font-size:13px;color:#d9e8df;margin:3px 0;overflow-wrap:anywhere}.quest .open{background:#e3c26f;color:#18352e;max-width:42%}.quest .open[hidden]{display:none}.quest details{background:transparent;border:0;border-top:1px solid #496c60;border-radius:0;padding:0;margin:8px 0 0}.quest summary{color:#e3eadd}.quest .detailrow{border-color:#496c60}.quest .detailrow b{color:#e3c26f}.quest-note{color:#c3ded0;font-size:12px}
+#capital-details input,#capital-details select,#capital-details button{font:inherit;min-height:44px;margin:4px 0;max-width:100%}#capital-details label{display:block}#capital-details .detailrow{overflow-wrap:anywhere}
 #operating-details .foot{margin:0 0 10px}#operating-history{margin-top:4px;border:0;border-top:1px solid var(--border);border-radius:0;padding:0}#operating-history[hidden]{display:none}#operating-rows .detailrow{gap:10px}
 </style>
 </head>
@@ -40,6 +41,12 @@ details{background:white;border:1px solid var(--border);border-radius:12px;margi
 <article class="card"><div class="card-title"><span class="glyph" aria-hidden="true">F</span><h3>YOUR.FACTORY</h3></div><div class="card-data"><div class="major" id="factory-value">—</div><div class="minor" id="factory-sub">Checking campaign</div></div><a href="/games/your-factory/">Play factory <span aria-hidden="true">›</span></a></article>
 <article class="card"><div class="card-title"><span class="glyph" aria-hidden="true">XP</span><h3>Business skills</h3></div><div class="card-data"><div class="major" id="skill-value">—</div><div class="minor" id="skill-sub">Earned factory progress</div></div><a href="#skill-details" id="skills-link">View skills <span aria-hidden="true">›</span></a></article>
 </section>
+<details id="capital-details"><summary>Transfer earned capital</summary><div class="detailbody">
+<p>Move available profit from a completed campaign into company capital. One transfer per campaign; it reduces campaign cash and does not count as company revenue. Close the game tab before transferring.</p>
+<label for="capital-source">Campaign</label> <select id="capital-source"><option value="shop">YOUR.SHOP</option><option value="factory">YOUR.FACTORY</option></select>
+<label for="capital-amount">Amount ($)</label> <input id="capital-amount" type="number" min="0.01" step="0.01" style="max-width:9rem">
+<button id="capital-transfer" type="button">Transfer</button> <button id="capital-recover" type="button" hidden>Recover pending transfer</button>
+<p id="capital-status" role="status"></p><div id="capital-receipts"></div></div></details>
 <details id="operating-details"><summary>Closed weeks by business</summary><div class="detailbody">
 <p class="foot">Sales and operating profit from finished weeks. These aren’t company cash or ledger entries.</p>
 <div id="operating-rows" aria-label="Latest closed weeks"></div>
@@ -47,23 +54,47 @@ details{background:white;border:1px solid var(--border);border-radius:12px;margi
 <details id="skill-details"><summary>Skills and credentials</summary><div class="detailbody" id="skill-rows"></div></details>
 <details><summary>Financial records</summary><div class="detailbody" id="financial-rows"></div></details>
 <div id="error" role="status" hidden></div>
-<p class="foot">Company and customer records share a ledger on this browser. Game campaigns report settled results separately; game cash and CRM pipeline are not added to company assets or revenue.</p>
+<p class="foot">Company and customer records share a ledger on this browser. Game cash is separate until explicitly transferred as capital; CRM pipeline is not company revenue. Records are stored in this browser.</p>
 </main>
-<script src="/yci/core/financial.js?v=company-004-recovery"></script>
-<script src="/yci/core/customer.js?v=company-004-recovery"></script>
+<script src="/yci/core/financial.js?v=company-005-capital"></script>
+<script src="/yci/core/customer.js?v=company-005-capital"></script>
 <script src="/games/your-factory/engine.js?v=career-20261217-5-shared"></script>
 <script src="/yci/core/factory-skills.js?v=company-002-quests"></script>
-<script src="/yci/core/company.js?v=company-003-operating"></script>
+<script src="/yci/core/company.js?v=company-005-capital"></script>
 <script>
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id),dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100),num=n=>Number(n).toLocaleString('en-US');
 function set(id,value,negative=false){const e=$(id);e.textContent=value;e.classList.toggle('negative',negative)}
 function row(root,label,value){const item=document.createElement('div');item.className='detailrow';const a=document.createElement('span'),b=document.createElement('b');a.textContent=label;b.textContent=value;item.append(a,b);root.appendChild(item)}
+const deps={Y:window.YCI,C:window.Customer,G:window.FACTORY,Skills:window.FactorySkills};
+async function transfer(recover=false){
+ const status=$('capital-status');$('capital-transfer').disabled=true;$('capital-recover').disabled=true;
+ try{
+  if(!navigator.locks)throw Error('This browser does not support safe concurrent transfers');
+  await navigator.locks.request(CompanyHQ.PENDING,{ifAvailable:true},async lock=>{
+   if(!lock)throw Error('Another transfer is in progress');
+   const pending=localStorage.getItem(CompanyHQ.PENDING),source=recover?JSON.parse(pending).plan.source:$('capital-source').value;
+   await navigator.locks.request(CompanyHQ.KEYS[source]+'-writer',{ifAvailable:true},gameLock=>{
+    if(!gameLock)throw Error('Close the source game tab before transferring');
+    const amount=recover?0:deps.C.cents($('capital-amount').value);
+    if(!recover&&!confirm('Transfer '+dollars(amount)+' of earned capital into the company?'))return;
+    return navigator.locks.request('yci-company-writer',()=>{const t=recover?CompanyHQ.recoverTransfer(localStorage,deps):CompanyHQ.startTransfer(localStorage,source,amount,deps);
+    status.textContent='Transfer reconciled: '+dollars(t.amount)+' · '+t.id.slice(0,12);});
+   });
+  });
+ }catch(e){status.textContent=e.message}finally{$('capital-transfer').disabled=false;$('capital-recover').disabled=false;render()}
+}
+$('capital-transfer').addEventListener('click',()=>transfer());$('capital-recover').addEventListener('click',()=>transfer(true));
 function render(){
  const issues=[];let r;
  try{r=CompanyHQ.capture(k=>localStorage.getItem(k),{Y:window.YCI,C:window.Customer,G:window.FACTORY,Skills:window.FactorySkills})}
  catch(e){$('error').hidden=false;$('error').textContent='Company records could not be loaded. '+e.message;return}
+ try{
+  const pending=localStorage.getItem(CompanyHQ.PENDING)!==null;$('capital-recover').hidden=!pending;$('capital-transfer').disabled=pending;
+  $('capital-receipts').replaceChildren();
+  for(const t of deps.C.verifyCompany(localStorage.getItem(CompanyHQ.KEYS.company),deps.Y).receipt.transfers)row($('capital-receipts'),t.source+' · '+t.id.slice(0,12),dollars(t.amount));
+ }catch(e){$('capital-status').textContent=e.message}
  const q=CompanyHQ.quests(r),next=q.next;
  set('quest-rank',q.rank);set('quest-count',q.completed+'/'+q.total+' jobs complete');$('quest-progress').value=q.completed;
  set('quest-title',next?next.title:'Business career complete!');set('quest-target',next?next.target:'You earned all eight business milestones.');
@@ -105,7 +136,7 @@ function render(){
  $('error').hidden=!issues.length;$('error').textContent=issues.join(' · ');
 }
 $('refresh').addEventListener('click',render);$('skills-link').addEventListener('click',()=>$('skill-details').open=true);
-window.addEventListener('storage',e=>{if(e.key===null||Object.values(CompanyHQ.KEYS).includes(e.key))render()});window.addEventListener('pageshow',render);render();
+window.addEventListener('storage',e=>{if(e.key===null||[CompanyHQ.PENDING,...Object.values(CompanyHQ.KEYS)].includes(e.key))render()});window.addEventListener('pageshow',render);render();
 })();
 </script>
 </body></html>

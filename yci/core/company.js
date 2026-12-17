@@ -1,6 +1,4 @@
-/* YOUR.COMPANY read-only reporting adapter, schema 1.
-   Canonical company books are YCI's replayed ledger; separate game campaigns
-   supply settled operating reports and earned skills, never cash postings. */
+/* YOUR.COMPANY reporting and explicit campaign capital transfers. */
 (function(root,make){
 'use strict';
 if(typeof module==='object'&&module.exports)module.exports=make();
@@ -77,6 +75,68 @@ function capture(read,deps){
  },true);
  return {company,customer,shop:get(KEYS.shop,raw=>shop(JSON.parse(raw)),true),factory:get(KEYS.factory,raw=>factory(JSON.parse(raw),G,Skills),true)};
 }
+const PENDING='your-zone-transfer-pending-v1';
+function campaignKey(source,s){
+ assert(s&&['shop','factory'].includes(source),'Invalid source campaign');
+ const identity=source==='shop'?(s.campaignId||[s.seed,s.finance,s.manager,s.challenge||'career'].join(':')):[s.career?.completed?.[0]?.seed??s.seed,s.finance,s.career?'career':'classic'].join(':');
+ return source+':'+identity;
+}
+function assertTransferSave(read,source,s){
+ assert(read(PENDING)===null,'Finish the pending capital transfer in YOUR.COMPANY first');
+ if(!s)return;
+ const raw=read(KEYS.company);if(raw===null){assert(!s.integrationTransfer,"Campaign receipt has no matching company transaction");return;}
+ const state=JSON.parse(raw).state;
+ assert(Array.isArray(state?.steps),'Company records need recovery');
+ const t=state.steps.find(x=>x.action==='campaign-capital'&&x.transfer.campaign===campaignKey(source,s))?.transfer;
+ if(t)assert(s.integrationTransfer?.id===t.id&&s.integrationTransfer.amount===t.amount&&(source==='shop'?cents(s.cash,'cash'):s.cash)===t.after,'This campaign already transferred capital. Restore its post-transfer backup instead.');
+ else assert(!s.integrationTransfer,'Campaign receipt has no matching company transaction');
+}
+function transferPlan(source,sourceRaw,companyRaw,amount,deps){
+ const {Y,C,G,Skills}=deps,s=JSON.parse(sourceRaw);
+ const r=source==='shop'?shop(s):source==='factory'?factory(s,G,Skills):null;
+ assert(r&&(s.status==='won'||s.status==='finished')&&!s.shift,'Finish the campaign before transferring earned capital');
+ assert(source!=='shop'||!s.challenge,'Daily challenges are not eligible for capital transfers');
+ assert(source!=='factory'||!s.career||s.career.level===G.LEVELS.length-1,'Finish the full factory career first');
+ assert(!s.integrationTransfer,'Campaign already transferred capital');
+ const current=C.verifyCompany(companyRaw,Y),campaign=campaignKey(source,s);
+ assert(!current.receipt.transfers.some(t=>t.campaign===campaign),'Campaign already transferred capital');
+ const eligible=Math.min(r.cash,source==='factory'?s.totalProfit:r.operating);
+ assert(Number.isSafeInteger(amount)&&amount>0&&amount<=eligible,'Amount exceeds earned, available capital');
+ const evidence=Y.sha256(sourceRaw),t={id:Y.sha256(campaign),source,campaign,amount,before:r.cash,after:r.cash-amount,evidence};
+ const next={...s,cash:source==='shop'?t.after/100:t.after,integrationTransfer:t};
+ if(source==='factory')assert(G.valid(next),'Invalid resulting factory campaign');
+ const step={action:'campaign-capital',transfer:t};
+ const target=Y.workflow.transition(current.state,step);
+ assert(target.receipt.statements.cash-current.receipt.statements.cash===amount&&target.receipt.statements.balanced,'Capital posting failed to reconcile');
+ return {source,sourceBefore:sourceRaw,sourceAfter:JSON.stringify(next),companyBefore:companyRaw,step};
+}
+function recoverTransfer(storage,deps){
+ const raw=storage.getItem(PENDING);assert(raw!==null,'No pending transfer');
+ const {Y,C}=deps,record=JSON.parse(raw);
+ assert(record.checksum===Y.sha256(JSON.stringify(record.plan)),'Transfer recovery checksum mismatch');
+ const p=record.plan,t=p.step.transfer,key=KEYS[p.source];
+ const expected=transferPlan(p.source,p.sourceBefore,p.companyBefore,t.amount,deps);
+ assert(JSON.stringify(expected)===JSON.stringify(p),'Transfer recovery record does not reconcile');
+ const current=storage.getItem(key);
+ assert(current===p.sourceBefore||current===p.sourceAfter,'Source campaign changed; retain recovery record');
+ let companyRaw=storage.getItem(KEYS.company),company=C.verifyCompany(companyRaw,Y);
+ const existing=company.receipt.transfers.find(x=>x.id===t.id);
+ if(existing)assert(JSON.stringify(existing)===JSON.stringify(t),'Conflicting company transfer');
+ if(current===p.sourceBefore){storage.setItem(key,p.sourceAfter);assert(storage.getItem(key)===p.sourceAfter,'Source debit could not be verified')}
+ if(!existing){
+  const next=Y.workflow.transition(company.state,p.step);assert(storage.getItem(KEYS.company)===companyRaw,'Company changed; retry recovery');
+  storage.setItem(KEYS.company,C.envelope(next.next,Y));
+ }
+ const posted=C.verifyCompany(storage.getItem(KEYS.company),Y).receipt.transfers.find(x=>x.id===t.id);
+ assert(JSON.stringify(posted)===JSON.stringify(t)&&storage.getItem(key)===p.sourceAfter,'Transfer could not be reconciled; retain recovery record');
+ storage.removeItem(PENDING);return t;
+}
+function startTransfer(storage,source,amount,deps){
+ assert(storage.getItem(PENDING)===null,'Resolve the pending transfer first');
+ const plan=transferPlan(source,storage.getItem(KEYS[source]),storage.getItem(KEYS.company),amount,deps);
+ storage.setItem(PENDING,JSON.stringify({plan,checksum:deps.Y.sha256(JSON.stringify(plan))}));
+ return recoverTransfer(storage,deps);
+}
 // Career quests are derived from actual records, never stored or claimed by a click.
 const tasks=[
  ['customer-order','First deal','Win a customer order.','customer','/yci/customer/',v=>v.booked>0,v=>v.booked>0?'Order booked':'Find a buyer'],
@@ -97,5 +157,5 @@ function quests(r){
  const ranks=['Entrepreneur','Associate','Operator','Supervisor','Director'];
  return {entries,completed,total:entries.length,rank:ranks[Math.floor(completed/2)],next:entries.find(x=>!x.done)||null};
 }
-return Object.freeze({KEYS,shop,factory,capture,quests});
+return Object.freeze({KEYS,PENDING,shop,factory,capture,quests,campaignKey,assertTransferSave,transferPlan,startTransfer,recoverTransfer});
 });

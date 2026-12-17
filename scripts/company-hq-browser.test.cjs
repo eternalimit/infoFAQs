@@ -69,6 +69,24 @@ try{
   await manager.locator('button[data-action="approve"][data-id="CRM-DEAL-2"]').waitFor();assert.match(await manager.locator('#order-CRM-DEAL-2').innerText(),/Riverbend Pantry/);
   await page.locator('a[href="/yci/console/?order=CRM-DEAL-2"]').tap();await page.waitForURL('**/yci/console/?order=CRM-DEAL-2');assert.equal(await page.locator('.work-card').count(),1);
   await manager.locator('nav button[data-tab="inventory"]').tap();await manager.locator('input[name="target"]').fill('6');await manager.getByRole('button',{name:'Update policy'}).tap();await manager.reload();await manager.locator('nav button[data-tab="inventory"]').tap();assert.equal(await manager.locator('input[name="target"]').inputValue(),'6');await manager.close();
+  // Complete a real retail career, transfer via rendered controls, and verify actual ledgers.
+  let finished=six;while(finished.status==='playing')finished=Shop.advance(Shop.auto(finished));
+  await page.goto(base+'/yci/company/');
+  await page.evaluate(v=>localStorage.setItem('your-shop-farm-to-fortune-v1',JSON.stringify(v)),finished);
+  await page.locator('#refresh').tap();
+  await page.locator('#capital-details summary').tap();
+  await page.locator('#capital-amount').fill('5.00');
+  const starting=await page.locator('#cash').innerText();
+  const accept=d=>d.accept();page.on('dialog',accept);
+  await page.locator('#capital-transfer').tap();
+  if(await page.evaluate(()=>!!navigator.locks)){
+   await page.getByText('Transfer reconciled:',{exact:false}).waitFor();
+   const records=await page.evaluate(()=>({source:JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')),target:Customer.verifyCompany(localStorage.getItem('yci-console-001'),YCI).receipt,pending:localStorage.getItem(CompanyHQ.PENDING)}));
+   assert.equal(records.source.cash,finished.cash-5);assert.equal(records.target.transfers.length,1);assert.equal(records.target.transfers[0].amount,500);assert.equal(records.pending,null);
+   assert.equal(await page.locator('#cash').innerText(),money(Number(starting.replace(/[^0-9.]/g,''))+5));assert.equal(await read(),expected);
+   await page.locator('#capital-transfer').tap();await page.getByText('Campaign already transferred capital').waitFor();
+  }else await page.getByText('This browser does not support safe concurrent transfers').waitFor();
+  page.off('dialog',accept);
   assert.deepEqual(errors,[]);await ctx.close();console.log('PASS',engine,width+'x'+height,'real order handoff, approve, fulfill, ledger reconciliation, isolated campaigns, reload and touch targets');
  }
 }finally{await b.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

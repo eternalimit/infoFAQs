@@ -6,9 +6,9 @@ const sandbox={window:{},TextEncoder,structuredClone};vm.createContext(sandbox);
 const deps={Y,C,G:Factory,Skills},K=HQ.KEYS,read=map=>HQ.capture(k=>map.get(k)??null,deps);
 const baseline=Y.workflow.replay(Y.baseline.state);
 test('shared financial core is pinned to QC and policy revision',()=>{
- assert.equal(crypto.createHash('sha256').update(financial).digest('hex'),'072b693f8adcdacc2b4b307b300278bacb3709ee38ce67320eba88d8bbadc1cb');
+ assert.equal(crypto.createHash('sha256').update(financial).digest('hex'),'2f36eb6ddc244ae31fa19f98e6bda13f2951811df382491a508234643894b603');
  for(const path of ['../yci/console/index.html','../yci/customer/index.html','../yci/company/index.html']){
-  const html=fs.readFileSync(require.resolve(path),'utf8');assert.equal((html.match(/src="\/yci\/core\/financial\.js\?v=company-004-recovery"/g)||[]).length,1);assert.doesNotMatch(html,/const factories=\{/);
+  const html=fs.readFileSync(require.resolve(path),'utf8');assert.equal((html.match(/src="\/yci\/core\/financial\.js\?v=company-005-capital"/g)||[]).length,1);assert.doesNotMatch(html,/const factories=\{/);
  }
  assert.equal(baseline.statements.balanced,true);
  const result=read(new Map());assert.equal(result.company.status,'ok');assert.equal(result.company.saved,false);assert.equal(result.company.value.cash,baseline.statements.cash);assert.equal(result.customer.status,'missing');assert.equal(result.shop.status,'missing');assert.equal(result.factory.status,'missing');
@@ -153,4 +153,37 @@ test('M05/M06/M09/M13: profile, opportunity, tasks, roster and backup transition
  s=C.addRep(s,'New Rep','12.34');assert.ok(C.reps(s).includes('New Rep'));s=C.removeRep(s,'New Rep');assert.throws(()=>C.removeRep(s,'Alex Morgan'));
  const b=C.backup(s,Y);assert.deepEqual(C.restoreBackup(b,Y,baseline),s);assert.throws(()=>C.restoreBackup({...b,checksum:'wrong'},Y,baseline));
  const h=C.handoff(won,'DEAL-1',Y.baseline.state,Y);assert.throws(()=>C.restoreBackup(b,Y,h.receipt));assert.deepEqual(C.restoreBackup(C.backup(h.crm,Y),Y,h.receipt),h.crm);
+});
+test('M12: completed shop and factory campaigns debit earned cash and post matching equity, not revenue',()=>{
+ let s=playShop();while(s.status==='playing')s=Shop.advance(Shop.auto(s));
+ const f=playFactory().s;
+ const map=new Map([[K.shop,JSON.stringify(s)],[K.factory,JSON.stringify(f)]]);
+ const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const before=read(map).company.value;
+ assert.throws(()=>HQ.transferPlan('shop',JSON.stringify(playShop()),null,100,deps),/Finish/);
+ assert.throws(()=>HQ.startTransfer(storage,'shop',Number.MAX_SAFE_INTEGER,deps),/exceeds/);
+ const a=HQ.startTransfer(storage,'shop',500,deps);
+ assert.equal(JSON.parse(map.get(K.shop)).cash,s.cash-5);
+ assert.equal(a.before-a.after,500);
+ assert.throws(()=>HQ.startTransfer(storage,'shop',100,deps),/already/);
+ assert.throws(()=>HQ.assertTransferSave(storage.getItem,'shop',s),/already transferred/);
+ HQ.assertTransferSave(storage.getItem,'shop',JSON.parse(map.get(K.shop)));
+ const b=HQ.startTransfer(storage,'factory',100,deps);
+ assert.equal(JSON.parse(map.get(K.factory)).cash,f.cash-100);
+ const after=read(map).company.value;
+ assert.equal(after.cash,before.cash+600);assert.equal(after.equity,before.equity+600);assert.equal(after.revenue,before.revenue);assert.equal(after.balanced,true);
+ const receipt=C.verifyCompany(map.get(K.company),Y).receipt;
+ assert.deepEqual(JSON.parse(JSON.stringify(receipt.transfers)),[a,b]);assert.equal(receipt.journal.filter(j=>j.event.id.startsWith('capital:')).length,2);
+ assert.equal(storage.getItem(HQ.PENDING),null);
+});
+test('M12: interruption between debit and credit is recoverable without duplicated debit or posting',()=>{
+ let s=playShop();while(s.status==='playing')s=Shop.advance(Shop.auto(s));
+ const map=new Map([[K.shop,JSON.stringify(s)]]);let fail=true;
+ const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>{if(fail&&k===K.company)throw Error('Injected storage failure');map.set(k,v)},removeItem:k=>map.delete(k)};
+ assert.throws(()=>HQ.startTransfer(storage,'shop',250,deps),/Injected/);
+ assert.equal(JSON.parse(map.get(K.shop)).cash,s.cash-2.5);assert.ok(map.has(HQ.PENDING));assert.equal(read(map).company.value.cash,baseline.statements.cash);
+ assert.throws(()=>HQ.assertTransferSave(storage.getItem,'shop',null),/pending/);
+ fail=false;const t=HQ.recoverTransfer(storage,deps);
+ assert.equal(t.amount,250);assert.equal(read(map).company.value.cash,baseline.statements.cash+250);assert.equal(JSON.parse(map.get(K.shop)).cash,s.cash-2.5);assert.equal(map.has(HQ.PENDING),false);
+ assert.throws(()=>HQ.recoverTransfer(storage,deps),/No pending/);
 });
