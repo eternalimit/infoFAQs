@@ -1,0 +1,562 @@
+{
+  "result": "PASS",
+  "checks": 165,
+  "processes": 44,
+  "baselineStateSha256": "36d1ea51fa0fc6045b8643952ee73774c5d329df483a84fbfe79686081b864f8",
+  "closingStateSha256": "de0264df1a4c220cc04711d2a5b8f5f53bb6c789a5bc7aca8a2922fc7bd44498",
+  "management": {
+    "opening": {
+      "simulationOnly": true,
+      "revenue": 1150,
+      "cogs": 685,
+      "grossProfit": 465,
+      "waste": 0,
+      "operatingExpenses": 0,
+      "operatingProfit": 465,
+      "interest": 0,
+      "netIncome": 465,
+      "result": "PROFIT",
+      "cash": 10175,
+      "committedCash": 0,
+      "uncommittedCash": 10175,
+      "inventory": 290,
+      "assets": 10465,
+      "liabilities": 0,
+      "equity": 10465,
+      "balanced": true
+    },
+    "closing": {
+      "simulationOnly": true,
+      "revenue": 1150,
+      "cogs": 685,
+      "grossProfit": 465,
+      "waste": 0,
+      "operatingExpenses": 300,
+      "operatingProfit": 165,
+      "interest": 0,
+      "netIncome": 165,
+      "result": "PROFIT",
+      "cash": 9875,
+      "committedCash": 0,
+      "uncommittedCash": 9875,
+      "inventory": 290,
+      "assets": 10165,
+      "liabilities": 0,
+      "equity": 10165,
+      "balanced": true
+    },
+    "breakEven": {
+      "simulationOnly": true,
+      "revenue": 1150,
+      "cogs": 685,
+      "grossProfit": 465,
+      "waste": 0,
+      "operatingExpenses": 465,
+      "operatingProfit": 0,
+      "interest": 0,
+      "netIncome": 0,
+      "result": "BREAK_EVEN",
+      "cash": 9710,
+      "committedCash": 0,
+      "uncommittedCash": 9710,
+      "inventory": 290,
+      "assets": 10000,
+      "liabilities": 0,
+      "equity": 10000,
+      "balanced": true
+    },
+    "loss": {
+      "simulationOnly": true,
+      "revenue": 1150,
+      "cogs": 685,
+      "grossProfit": 465,
+      "waste": 0,
+      "operatingExpenses": 500,
+      "operatingProfit": -35,
+      "interest": 0,
+      "netIncome": -35,
+      "result": "LOSS",
+      "cash": 9675,
+      "committedCash": 0,
+      "uncommittedCash": 9675,
+      "inventory": 290,
+      "assets": 9965,
+      "liabilities": 0,
+      "equity": 9965,
+      "balanced": true
+    },
+    "combinedCommitment": {
+      "simulationOnly": true,
+      "revenue": 1150,
+      "cogs": 685,
+      "grossProfit": 465,
+      "waste": 0,
+      "operatingExpenses": 0,
+      "operatingProfit": 465,
+      "interest": 0,
+      "netIncome": 465,
+      "result": "PROFIT",
+      "cash": 10175,
+      "committedCash": 10150,
+      "uncommittedCash": 25,
+      "inventory": 290,
+      "assets": 10465,
+      "liabilities": 0,
+      "equity": 10465,
+      "balanced": true
+    }
+  },
+  "receipt": {
+    "workOrder": "YCI-RECEIVE-001",
+    "simulationOnly": true,
+    "approvalFingerprint": "0146c2070566cf3265655551d0be53357974d40c377e3043e4d3ed4a1dfa7d11",
+    "status": "STORED",
+    "inspection": {
+      "inspected": 3,
+      "accepted": 3,
+      "rejected": 0
+    },
+    "authorizedCost": 375,
+    "receiving": {
+      "qty": 0,
+      "cost": 0
+    },
+    "stored": {
+      "qty": 2,
+      "cost": 290
+    },
+    "statements": {
+      "cash": 9875,
+      "inventory": 290,
+      "equipment": 0,
+      "revenue": 1150,
+      "cogs": 685,
+      "waste": 0,
+      "expenses": 300,
+      "interest": 0,
+      "operating": 165,
+      "net": 165,
+      "assets": 10165,
+      "liabilities": 0,
+      "equity": 10165,
+      "balanced": true
+    },
+    "journal": [
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:fund",
+          "type": "fund",
+          "amount": 10000
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 10000,
+            "credit": 0
+          },
+          {
+            "account": "capital",
+            "debit": 0,
+            "credit": 10000
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:receive",
+          "type": "buy",
+          "sku": "receiving.YCI-RECEIVE-001",
+          "qty": 3,
+          "amount": 375
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 0,
+            "credit": 375
+          },
+          {
+            "account": "inventory",
+            "debit": 375,
+            "credit": 0
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:store",
+          "type": "produce",
+          "sku": "stock.rice",
+          "qty": 3,
+          "inputs": [
+            {
+              "sku": "receiving.YCI-RECEIVE-001",
+              "qty": 3
+            }
+          ],
+          "conversionCost": 0
+        },
+        "lines": []
+      },
+      {
+        "event": {
+          "id": "sale:YCI-SALE-001:fulfill",
+          "type": "sell",
+          "sku": "stock.rice",
+          "qty": 2,
+          "amount": 400
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 400,
+            "credit": 0
+          },
+          {
+            "account": "revenue",
+            "debit": 0,
+            "credit": 400
+          },
+          {
+            "account": "inventory",
+            "debit": 0,
+            "credit": 250
+          },
+          {
+            "account": "cogs",
+            "debit": 250,
+            "credit": 0
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "purchase:YCI-REPLENISH-001:receive",
+          "type": "buy",
+          "sku": "replenishment.YCI-REPLENISH-001",
+          "qty": 4,
+          "amount": 600
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 0,
+            "credit": 600
+          },
+          {
+            "account": "inventory",
+            "debit": 600,
+            "credit": 0
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "purchase:YCI-REPLENISH-001:store",
+          "type": "produce",
+          "sku": "stock.rice",
+          "qty": 4,
+          "inputs": [
+            {
+              "sku": "replenishment.YCI-REPLENISH-001",
+              "qty": 4
+            }
+          ],
+          "conversionCost": 0
+        },
+        "lines": []
+      },
+      {
+        "event": {
+          "id": "sale:YCI-SALE-006:fulfill",
+          "type": "sell",
+          "sku": "stock.rice",
+          "qty": 3,
+          "amount": 750
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 750,
+            "credit": 0
+          },
+          {
+            "account": "revenue",
+            "debit": 0,
+            "credit": 750
+          },
+          {
+            "account": "inventory",
+            "debit": 0,
+            "credit": 435
+          },
+          {
+            "account": "cogs",
+            "debit": 435,
+            "credit": 0
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "expense:YCI-EXP-RENT:pay",
+          "type": "expense",
+          "amount": 150
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 0,
+            "credit": 150
+          },
+          {
+            "account": "expense",
+            "debit": 150,
+            "credit": 0
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "expense:YCI-EXP-LABOR:pay",
+          "type": "expense",
+          "amount": 100
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 0,
+            "credit": 100
+          },
+          {
+            "account": "expense",
+            "debit": 100,
+            "credit": 0
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "expense:YCI-EXP-UTILITY:pay",
+          "type": "expense",
+          "amount": 50
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 0,
+            "credit": 50
+          },
+          {
+            "account": "expense",
+            "debit": 50,
+            "credit": 0
+          }
+        ]
+      }
+    ],
+    "sales": {
+      "orders": [
+        {
+          "id": "YCI-SALE-001",
+          "sourceWorkOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 2,
+          "unitPrice": 200,
+          "amount": 400,
+          "fingerprint": "d253f0609eca8eda6684344cd3527bcc68aa1b04c39e99b96e3a9a5ca2a57284",
+          "status": "FULFILLED",
+          "cogs": 250
+        },
+        {
+          "id": "YCI-SALE-002",
+          "sourceWorkOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 2,
+          "unitPrice": 200,
+          "amount": 400,
+          "fingerprint": "c93ddebb13b77befb652fc1426e4b121058e9f584873154f755b842c37b30557",
+          "status": "CANCELLED"
+        },
+        {
+          "id": "YCI-SALE-003",
+          "sourceWorkOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 1,
+          "unitPrice": 200,
+          "amount": 200,
+          "fingerprint": "ab99d1a36b654aea5e991d68e1fdc5db409b17ccd0e5f6b4632612d884877131",
+          "status": "CANCELLED"
+        },
+        {
+          "id": "YCI-SALE-006",
+          "sourceWorkOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 3,
+          "unitPrice": 250,
+          "amount": 750,
+          "fingerprint": "100db401110e31a72a2ea74ba72775c076cc29c313a73288e0492cbd7cedf2f9",
+          "status": "FULFILLED",
+          "cogs": 435
+        }
+      ],
+      "reserved": 0,
+      "available": 2
+    },
+    "replenishment": {
+      "committedCash": 0,
+      "inbound": 0,
+      "held": 0,
+      "orders": [
+        {
+          "id": "YCI-REPLENISH-001",
+          "companyOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 4,
+          "unitCost": 150,
+          "amount": 600,
+          "fingerprint": "af5e28fcaf40b288334b753fa9709fa6b763b25297d50fed3d991fb538a912bf",
+          "status": "STORED",
+          "inspection": {
+            "inspected": 4,
+            "accepted": 4,
+            "rejected": 0
+          },
+          "receiving": {
+            "qty": 0,
+            "cost": 0
+          }
+        },
+        {
+          "id": "YCI-REPLENISH-OVER",
+          "companyOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 100,
+          "unitCost": 100,
+          "amount": 10000,
+          "fingerprint": "011daa14651972969e5d8da77da5392a865c41ea65b9d0d8eb6692ac62d0b5cf",
+          "status": "CANCELLED",
+          "receiving": {
+            "qty": 0,
+            "cost": 0
+          }
+        },
+        {
+          "id": "YCI-REPLENISH-CANCEL",
+          "companyOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 1,
+          "unitCost": 100,
+          "amount": 100,
+          "fingerprint": "a7e9fe3333d464733f2ffaebd8171683a47c3b31301d3e7867f40742935430f4",
+          "status": "CANCELLED",
+          "receiving": {
+            "qty": 0,
+            "cost": 0
+          }
+        }
+      ]
+    },
+    "expenses": {
+      "paidTotal": 300,
+      "byCategory": {
+        "rent": 150,
+        "labor": 100,
+        "utilities": 50,
+        "marketing": 0,
+        "shipping": 0,
+        "maintenance": 0,
+        "other": 0
+      },
+      "committedCash": 0,
+      "orders": [
+        {
+          "id": "YCI-EXP-RENT",
+          "companyOrder": "YCI-RECEIVE-001",
+          "reference": "RENT-CYCLE-1-2",
+          "category": "rent",
+          "amount": 150,
+          "fingerprint": "5b3f3a2b1c288312a9289a70c958a7a38ea03cd01aff75bab3e00f0395b7434e",
+          "status": "PAID"
+        },
+        {
+          "id": "YCI-EXP-CANCEL",
+          "companyOrder": "YCI-RECEIVE-001",
+          "reference": "CANCELLED",
+          "category": "marketing",
+          "amount": 500,
+          "fingerprint": "d82599f930b23b9a38b25a02653c718194172bfeebf242625679dc3d0d9b285d",
+          "status": "CANCELLED"
+        },
+        {
+          "id": "YCI-EXP-LABOR",
+          "companyOrder": "YCI-RECEIVE-001",
+          "reference": "LABOR-CYCLE-1-2",
+          "category": "labor",
+          "amount": 100,
+          "fingerprint": "27cdd639e9eb09158388a4e835f6bac8d407146eb8ac10463325773c01bb5475",
+          "status": "PAID"
+        },
+        {
+          "id": "YCI-EXP-UTILITY",
+          "companyOrder": "YCI-RECEIVE-001",
+          "reference": "UTIL-CYCLE-1-2",
+          "category": "utilities",
+          "amount": 50,
+          "fingerprint": "cf85709f506fd7a8fb2f0122e5772c4a33c965d2451fde4c688e2779318a3e4a",
+          "status": "PAID"
+        }
+      ]
+    }
+  },
+  "rejectedActions": [
+    {
+      "action": "expense-order",
+      "rejection": "Invalid expense category"
+    },
+    {
+      "action": "expense-order",
+      "rejection": "Invalid expense amount"
+    },
+    {
+      "action": "expense-order",
+      "rejection": "Duplicate expense ID or reference"
+    },
+    {
+      "action": "expense-order",
+      "rejection": "Duplicate expense ID or reference"
+    },
+    {
+      "action": "pay-expense",
+      "rejection": "Payment requires an unused approved expense order"
+    },
+    {
+      "action": "approve-expense",
+      "rejection": "Expense approval missing or mismatched"
+    },
+    {
+      "action": "approve-expense",
+      "rejection": "Expense approval missing or mismatched"
+    },
+    {
+      "action": "approve-purchase",
+      "rejection": "Insufficient uncommitted virtual cash"
+    },
+    {
+      "action": "approve-expense",
+      "rejection": "Insufficient uncommitted virtual cash"
+    },
+    {
+      "action": "pay-expense",
+      "rejection": "Payment requires an unused approved expense order"
+    },
+    {
+      "action": "pay-expense",
+      "rejection": "Payment requires an unused approved expense order"
+    },
+    {
+      "action": "cancel-expense",
+      "rejection": "Only unpaid expense orders can be cancelled"
+    }
+  ]
+}
