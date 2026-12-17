@@ -72,3 +72,17 @@ Mina gives the briefing when hired; otherwise IFFY acts as manager. The Crew
 menu also opens the briefing, including a live shift-specific message. The
 optional Listen control uses the device's speech synthesis when available.
 No new employee class, engine rule or save format is introduced.
+
+## Business skills
+Business skills are derived from settled weekly production and financial results:
+Purchasing, Production, Quality control, Sales, Management and Finance. Each
+earns 0–15 XP per completed week; ranks unlock at 0, 20, 50, 90 and 140 XP.
+Level 2 and level 4 unlock two optional business assignments per skill. Complete
+an assignment in a subsequent real week that meets its published conditions to
+earn the credential. No XP or credentials are awarded by tapping menus or by
+reloading. Existing records and completed factories are replayed chronologically,
+so old saves receive earned credit and career advancement retains progress.
+View Skills in the Crew menu, or the XP line on the weekly report. Level and
+credential rewards are progression and optional challenges, not changes to the
+economic model, prices, financing, or quota unlock rules. Quality metrics compare
+inspected and filled weekly volume, not defect rates or traceable batch yield.
