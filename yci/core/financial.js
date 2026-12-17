@@ -89,6 +89,7 @@ function apply(state,event){
       spend(extra);put(e.sku,receive(get(e.sku),q,sum([c,extra])));post('inventory',extra);break
     }
     case 'sell': {const a=money(),c=remove(e.sku,e.qty);post('cash',a);post('revenue',-a);post('inventory',-c);post('cogs',c);break}
+    case 'returnPurchase': {const c=remove(e.sku,e.qty);post('inventory',-c);post('cash',c);break}
     case 'writeOff': {const c=remove(e.sku,e.qty);post('inventory',-c);post('waste',c);break}
     case 'expense': {const a=money();spend(a);post('expense',a);break}
     case 'interest': {const a=money();spend(a);post('interest',a);break}
@@ -163,7 +164,7 @@ module.exports={actions,execute,report};
 /* Simulated repeat purchasing on the existing company financial ledger. */
 'use strict';
 const F=require('./engine'),{createHash}=require('node:crypto');
-const actions=Object.freeze(['purchase-order','approve-purchase','receive-purchase','inspect-purchase','store-purchase','cancel-purchase']);
+const actions=Object.freeze(['purchase-order','approve-purchase','receive-purchase','inspect-purchase','store-purchase','cancel-purchase','reinspect-purchase','resolve-purchase-qc']);
 const positive=(x,name)=>{if(!Number.isSafeInteger(x)||x<=0)throw Error('Invalid '+name);return x};
 const add=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n))throw Error('Unsafe total');return n};
 function idOf(id){if(typeof id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id))throw Error('Invalid purchase order ID');return id}
@@ -206,6 +207,20 @@ function execute(ledger,orders,step,source,expenseCommitments=0){
      if(!Number.isSafeInteger(step.accepted)||step.accepted<0||step.accepted>o.qty)throw Error('Invalid accepted quantity');
      o.inspection={inspected:o.qty,accepted:step.accepted,rejected:o.qty-step.accepted};
      o.status=o.inspection.rejected?'QC_HOLD':'QC_PASSED';return ledger;
+   case 'reinspect-purchase':
+     if(o.status!=='QC_HOLD'||step.approver!=='SIMULATION-OWNER')throw Error('Manager authorization and QC hold required');
+     if(!Number.isSafeInteger(step.accepted)||step.accepted<0||step.accepted>o.qty)throw Error('Invalid accepted quantity');
+     o.inspectionHistory=[...(o.inspectionHistory||[]),o.inspection];
+     o.inspection={inspected:o.qty,accepted:step.accepted,rejected:o.qty-step.accepted};
+     o.status=o.inspection.rejected?'QC_HOLD':'QC_PASSED';return ledger;
+   case 'resolve-purchase-qc':{
+     if(o.status!=='QC_HOLD'||step.approver!=='SIMULATION-OWNER'||!['return','scrap'].includes(step.disposition))throw Error('Authorized QC disposition required');
+     const {accepted,rejected}=o.inspection;
+     let n=ledger;
+     if(accepted)n=F.apply(n,{id:'purchase:'+id+':accepted',type:'produce',sku:stock,qty:accepted,inputs:[{sku:receiving,qty:accepted}],conversionCost:0});
+     if(rejected)n=F.apply(n,{id:'purchase:'+id+':'+step.disposition,type:step.disposition==='return'?'returnPurchase':'writeOff',sku:receiving,qty:rejected});
+     o.disposition={accepted,rejected,method:step.disposition,approver:step.approver};o.status='QC_RESOLVED';return n;
+   }
    case 'store-purchase':{
      if(o.status!=='QC_PASSED')throw Error('Purchase storage requires passed inspection');
      const n=F.apply(ledger,{id:'purchase:'+id+':store',type:'produce',sku:stock,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
@@ -306,7 +321,7 @@ function replay(state){
   if(state?.schema!==1||state.simulationOnly!==true||!Array.isArray(state.steps))throw Error('Invalid skill state');
   const o=validateOrder(state.order),fingerprint=digest(o),amount=o.qty*o.unitCost;
   const stored='stock.'+o.sku,receiving='receiving.'+o.id;
-  let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null;
+  let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null,policy={reorderPoint:2,targetStock:5,unitCost:150};
   const salesOrders=new Map(),purchaseOrders=new Map(),expenseOrders=new Map();
   ledger=F.apply(ledger,{id:o.id+':fund',type:'fund',amount:o.openingCash});
   for(const step of state.steps){
@@ -329,6 +344,9 @@ function replay(state){
         // a location reclassification with equal quantity and zero conversion cost.
         ledger=F.apply(ledger,{id:o.id+':store',type:'produce',sku:stored,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
         status='STORED';break;
+      case 'update-policy':
+        if(!step.policy||!Number.isSafeInteger(step.policy.reorderPoint)||step.policy.reorderPoint<0||!Number.isSafeInteger(step.policy.targetStock)||step.policy.targetStock<=step.policy.reorderPoint||!Number.isSafeInteger(step.policy.unitCost)||step.policy.unitCost<=0)throw Error('Invalid replenishment policy');
+        policy={reorderPoint:step.policy.reorderPoint,targetStock:step.policy.targetStock,unitCost:step.policy.unitCost};break;
       default:
         if(Sales.actions.includes(step.action)){
           if(status!=='STORED')throw Error('Sales require cleared stock in storage');
@@ -349,7 +367,7 @@ function replay(state){
   if(!statements.balanced)throw Error('Financial statements do not balance');
   return {workOrder:o.id,simulationOnly:true,approvalFingerprint:fingerprint,status,inspection,authorizedCost:amount,
     receiving:ledger.inventory[receiving]||F.pool(),stored:ledger.inventory[stored]||F.pool(),
-    statements,journal:ledger.journal,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
+    statements,journal:ledger.journal,policy,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
     ...(purchaseOrders.size?{replenishment:Replenishment.report(ledger,purchaseOrders)}:{}),
     ...(expenseOrders.size?{expenses:Expenses.report(ledger,expenseOrders,Replenishment.metrics(purchaseOrders).committedCash)}:{})};
 }

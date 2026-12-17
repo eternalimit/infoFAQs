@@ -37,16 +37,30 @@ function subRibbon(){
  return `<div class="sub-ribbon">${dropdown('pageView',selected.label+' view',views,currentView())}${tab==='floor'&&currentView()!=='shop'?'<button type="button" class="secondary" data-action="auto">Restock all</button>':tab==='market'&&active?'<button type="button" class="secondary" data-action="market-plan">Set order</button>':''}</div>`;
 }
 
-try{const saved=JSON.parse(localStorage.getItem(SAVE));if(saved&&saved.version===1&&saved.stock?.length===4&&G.FINANCE.some(f=>f.id===saved.finance)&&G.MANAGERS.some(m=>m.id===saved.manager)){state=G.hydrate(saved);if(state.liveVersion>=2){viewByTab.floor='shop';viewByTab.empire='staff';if(state.needsPlan){state=G.auto(state);delete state.needsPlan}}overlay=state.status==='playing'?'':'ending'}}catch{}
-function save(){try{localStorage.setItem(SAVE,JSON.stringify(state));if(state.challenge&&state.status!=='playing'){
- const best=localBest(state.challenge,state.liveVersion||0,state.competitionVersion||0);if(!best||state.profit>best.profit)localStorage.setItem(dailyKey(state.challenge,state.liveVersion||0,state.competitionVersion||0),JSON.stringify({profit:state.profit,stores:state.stores,status:state.status}));
- }}catch{const e=$('#save-warning');if(e)e.hidden=false}}
+
+let persisted=null,saveBlocked=false,corruptRaw=null;
+let leaseReady=!window.navigator?.locks,releaseLease=null;
+function requestLease(){if(!window.navigator?.locks)return;leaseReady=false;window.navigator.locks.request(SAVE+'-writer',{ifAvailable:true},lock=>{if(!lock){saveWarning('Another tab controls this campaign. Close it and reload to edit.');return}leaseReady=true;return new Promise(resolve=>{releaseLease=resolve})}).catch(()=>saveWarning('Could not obtain exclusive save access. Reload.'))}
+requestLease();
+window.addEventListener?.('pagehide',()=>{releaseLease?.();releaseLease=null;leaseReady=!window.navigator?.locks});
+window.addEventListener?.('pageshow',e=>{if(e.persisted)requestLease()});
+function validCampaign(s){return !!(s&&s.version===1&&G.FINANCE.some(f=>f.id===s.finance)&&G.MANAGERS.some(m=>m.id===s.manager)&&['playing','won','finished','bankrupt','lost'].includes(s.status)&&Number.isFinite(s.cash)&&Number.isInteger(s.week)&&s.week>=1&&s.week<=17&&Array.isArray(s.history)&&['stock','orders','prices'].every(k=>Array.isArray(s[k])&&s[k].length===4&&s[k].every(n=>Number.isFinite(n)&&n>=0)))}
+function saveWarning(text){livePaused=true;const n=$('#save-warning');if(n){n.hidden=false;n.textContent=text};}
+try{persisted=localStorage.getItem(SAVE);if(persisted!==null){const saved=JSON.parse(persisted);if(!validCampaign(saved))throw Error('Invalid campaign');state=G.hydrate(saved);if(state.liveVersion>=2){viewByTab.floor='shop';viewByTab.empire='staff';if(state.needsPlan){state=G.auto(state);delete state.needsPlan}}overlay=state.status==='playing'?'':'ending'}}catch{state=null;corruptRaw=persisted;saveBlocked=true}
+function canWrite(){if(!leaseReady){saveWarning('Another tab controls this campaign or save access is pending. Close it and reload to edit.');return false}try{if(saveBlocked||localStorage.getItem(SAVE)!==persisted){saveBlocked=true;saveWarning(corruptRaw!==null?'Saved campaign is invalid. Download or quarantine it before starting again.':'Campaign changed in another tab. Reload before making changes.');return false}return true}catch{saveBlocked=true;saveWarning('Storage unavailable. Export your records and reload.');return false}}
+function save(next=state){if(!canWrite())return false;try{const raw=next===null?null:JSON.stringify(next);if(raw===null)localStorage.removeItem(SAVE);else localStorage.setItem(SAVE,raw);persisted=raw;if(next&&next.challenge&&next.status!=='playing'){const best=localBest(next.challenge,next.liveVersion||0,next.competitionVersion||0);if(!best||next.profit>best.profit)try{localStorage.setItem(dailyKey(next.challenge,next.liveVersion||0,next.competitionVersion||0),JSON.stringify({profit:next.profit,stores:next.stores,status:next.status}))}catch{}} return true}catch{saveWarning('Unable to save. Export your records and reload.');saveBlocked=true;return false}}
+async function backupDigest(payload){if(!window.crypto?.subtle)throw Error('Backup checksum unavailable');const bytes=new TextEncoder().encode(JSON.stringify(payload));return Array.from(new Uint8Array(await window.crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')}
+function downloadRaw(){const raw=corruptRaw??persisted;if(raw===null)return;const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='YOUR-SHOP-recovery.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function quarantine(){if(!leaseReady||corruptRaw===null)return;try{if(localStorage.getItem(SAVE)!==persisted)throw Error('Changed');if(!confirm('Preserve the invalid save in recovery storage and start again?'))return;let key=SAVE+'-recovery-'+Date.now();localStorage.setItem(key,corruptRaw);localStorage.removeItem(SAVE);persisted=null;corruptRaw=null;saveBlocked=false;const warning=$('#save-warning');if(warning)warning.hidden=true;render()}catch{saveWarning('Recovery could not be saved. Download the original and retain it.')}}
+function recoveryControls(){return (corruptRaw!==null?'<section role="alert"><p>Saved campaign cannot be read. Your original data has not been changed.</p><button data-action="recover-download">Download original save</button><button data-action="recover-quarantine">Quarantine and start over</button></section>':'')+'<label>Restore external backup <input type="file" style="max-width:100%" id="campaign-import" accept=".json,application/json"></label>'}
+async function importCampaign(file){try{if(!leaseReady)throw Error('Another tab controls this campaign');if(!file||file.size>8000000)throw Error('Invalid backup size');const b=JSON.parse(await file.text()),payload=b.kind==='YOUR-SHOP-backup'?b.payload:b;if(b.kind==='YOUR-SHOP-backup'&&(b.schema!==2||b.checksum!==await backupDigest(payload)))throw Error('Backup checksum mismatch');const candidate=payload.campaign??payload, incoming=payload.archived??[];if(!Array.isArray(incoming)||!incoming.every(x=>validCampaign(x)))throw Error('Invalid archived campaigns');if(!validCampaign(candidate))throw Error('Invalid campaign backup');if(!confirm('Restore this campaign? Current saved bytes will be preserved first.'))return;if(localStorage.getItem(SAVE)!==persisted)throw Error('Campaign changed in another tab; reload');if(persisted!==null)localStorage.setItem(SAVE+'-recovery-'+Date.now(),persisted);const priorArchive=localStorage.getItem(ARCHIVE);if(priorArchive!==null)localStorage.setItem(ARCHIVE+'-recovery-'+Date.now(),priorArchive);const combined=[...archives(),...incoming];const unique=[...new Map(combined.map(x=>[JSON.stringify(x),x])).values()];if(unique.length)localStorage.setItem(ARCHIVE,JSON.stringify(unique));saveBlocked=false;corruptRaw=null;const next=G.hydrate(candidate);if(!save(next))throw Error('Could not persist restored campaign');state=next;const warning=$('#save-warning');if(warning)warning.hidden=true;overlay=state.status==="playing"?"":"ending";tab="floor";viewByTab.floor=state.liveVersion>=2?"shop":"0";livePaused=true;render();toast('Campaign restored from backup.')}catch{saveWarning('Backup rejected. Existing saved records were not replaced.')}}
+window.addEventListener?.('storage',e=>{if(e.key===SAVE&&e.newValue!==persisted)canWrite()});
 function archives(){try{return JSON.parse(localStorage.getItem(ARCHIVE))||[]}catch{return []}}
 function archiveCurrent(){if(!state)return true;try{const all=archives().filter(x=>(x.campaignId||x.seed)!==(state.campaignId||state.seed)||x.challenge!==state.challenge);all.unshift(state);localStorage.setItem(ARCHIVE,JSON.stringify(all));return true}catch{toast('Unable to save a campaign backup. Export the records before starting over.');return false}}
 function archiveMarkup(){const all=archives();return all.length?'<details class="saved-campaigns"><summary>Saved campaigns ('+all.length+')</summary>'+all.map((x,i)=>'<button class="ghost full" data-action="restore" data-i="'+i+'">'+(x.challenge?'Daily '+x.challenge:'Career')+' · Week '+Math.min(x.week,16)+' · '+money(x.cash)+' · '+x.status+'</button>').join('')+'</details>':''}
-function downloadRecords(){if(!state)return;const data=JSON.stringify({campaign:state,archived:archives()},null,2),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='YOUR-SHOP-campaign-records.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+async function downloadRecords(){if(!state)return;const payload={campaign:state,archived:archives()};let data;try{data=JSON.stringify({kind:'YOUR-SHOP-backup',schema:2,checksum:await backupDigest(payload),payload},null,2)}catch{data=JSON.stringify(payload,null,2)}const url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='YOUR-SHOP-campaign-records.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function toast(msg){$('#toast-root').innerHTML='<div class="toast">'+msg+'</div>';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#toast-root').innerHTML='',2400)}
-function set(n){if(!n)return false;state=n;save();render();return true}
+function set(n){if(!n||!save(n))return false;state=n;render();return true}
 // The Phantom explains the market; it never changes the market or plays for you.
 // All amounts come from the current campaign or settled accounting records.
 function phantomSignal(s,phase,context={}){
@@ -231,7 +245,7 @@ function setup(){
  <div class="setup-select">${daily?'<b>Fixed financing: Bootstrap</b>':dropdown('financeChoice','Financing',G.FINANCE.map(x=>[x.id,x.name+' · '+money(x.cash)]),finance)}<p class="muted">${f.desc}</p></div>
  <div class="setup-select">${daily?'<b>Fixed manager: Alex Diaz</b>':dropdown('managerChoice','Manager',G.MANAGERS.map(x=>[x.id,x.name+' · '+money(x.wage)+'/wk']),manager)}<p class="muted"><b>${m.role}</b> · ${m.desc}</p></div>
  <div class="setup-total"><div><b>Signed lease & recruitment</b><small style="display:block">Opening costs: $6,800</small></div><strong>${money(f.cash-6800)} left</strong></div>
- ${phantomCard('setup',phantomSignal(null,'setup'))}<button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}`;
+ ${phantomCard('setup',phantomSignal(null,'setup'))}<button class="primary full" data-action="start">Open my shop</button>${archiveMarkup()}${recoveryControls()}`;
 }
 function productCards(only=null){
 return G.PRODUCTS.map((p,i)=>{
@@ -365,7 +379,7 @@ function help(){
  <p><strong>Lose:</strong> End a week with negative cash, or reach the end of week 16 without meeting ${currentGoals?'all three goals':'all your goals'}.</p>
  <button class="primary full" data-action="close">Back to game</button>`;
 }
-function renderModal(){if(overlay&&townWalking){cancelTownWalk();updateTownAvatar()}const root=$('#modal-root');if(!overlay){root.innerHTML='';return}let body=overlay==='setup'?setup():overlay==='receipt'?receipt():overlay==='ending'?ending():overlay==='help'?help():'<h2>Start a new game?</h2><p>Your current campaign and its financial records will be archived on this device.</p><button class="primary full" data-action="reset-confirm">Start new campaign</button><button class="ghost" style="width:100%;margin-top:12px" data-action="close">Keep playing</button>'+archiveMarkup();root.innerHTML='<div class="modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="'+overlay+'"><nav class="modal-nav" aria-label="Game navigation"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">InfoFAQs Home</a>'+(['receipt','ending'].includes(overlay)?'<a class="home-link" href="/yci/company/">Career jobs</a>':'')+'</nav>'+body+'</div></div>'}
+function renderModal(){if(overlay&&townWalking){cancelTownWalk();updateTownAvatar()}const root=$('#modal-root');if(!overlay){root.innerHTML='';return}let body=overlay==='setup'?setup():overlay==='receipt'?receipt():overlay==='ending'?ending():overlay==='help'?help()+recoveryControls():'<h2>Start a new game?</h2><p>Your current campaign and its financial records will be archived on this device.</p><button class="primary full" data-action="reset-confirm">Start new campaign</button><button class="ghost" style="width:100%;margin-top:12px" data-action="close">Keep playing</button>'+archiveMarkup();root.innerHTML='<div class="modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="'+overlay+'"><nav class="modal-nav" aria-label="Game navigation"><a class="home-link" href="/" aria-label="Return to InfoFAQs home">InfoFAQs Home</a>'+(['receipt','ending'].includes(overlay)?'<a class="home-link" href="/yci/company/">Career jobs</a>':'')+'</nav>'+body+'</div></div>'}
 function overview(){
  if(currentView()==='rank')return '<section class="panel compact-panel"><h2>Rival standings</h2>'+standings()+'</section>';
  if(currentView()==='goals')return '<section class="mission compact-panel"><div class="eyebrow">Campaign objective</div><h2>Build a retail empire.</h2><p>'+(competitive()?'Outprofit your competitors by week 16.':'Hit every target before the end of week 16.')+'</p><div class="goals">'+goals()+'</div></section>';
@@ -620,10 +634,10 @@ function worldFeedback(effect){
  world.setAttribute('data-effect',effect);
  setTimeout(()=>world.setAttribute('data-effect',''),450);
 }
-function saveLive(next){if(!next)return false;state=next;save();updateLive();return true}
+function saveLive(next){if(!next||!save(next))return false;state=next;updateLive();return true}
 let nextPulse=0;
 function liveTick(){
- if(!state?.shift||livePaused||overlay||document.hidden)return;
+ if(!state?.shift||livePaused||overlay||document.hidden||!canWrite())return;
  const now=Date.now();if(now<nextPulse)return;
  nextPulse=now+Math.round(1500/liveSpeed);
  if(state.shift.tick<G.SHIFT_TICKS)saveLive(G.stepShift(state));
@@ -649,7 +663,7 @@ function render(){
  <div class="bottom"><div><small>${active?'Opening order':'Final business value'}</small><strong>${money(active?G.budget(state):G.value(state))}</strong></div><button class="primary gold" data-action="${active?'advance':'ending'}" ${active&&G.budget(state)>state.cash?'disabled':''}> ${active?(state.liveVersion?'Open doors':'Trade & close week'):'View campaign result'}</button></div>`;
  drawScene();drawChart();renderModal();
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b){townGroundClick(e);return}if(b.disabled)return;const a=b.dataset.action,i=Number(b.dataset.i),d=Number(b.dataset.d),id=b.dataset.id;switch(a){
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b){townGroundClick(e);return}if(b.disabled)return;const a=b.dataset.action,i=Number(b.dataset.i),d=Number(b.dataset.d),id=b.dataset.id;if(a==='recover-download'){downloadRaw();return}if(a==='recover-quarantine'){quarantine();return}if(!['export','help','close','finance','manager'].includes(a)&&!canWrite())return;switch(a){
 case 'town-path':townWalkTo([i,d]);break;
 case 'town-visit':if(state?.liveVersion>=3&&state.status==='playing'){const d=townDoor(id);if(d&&inTownMap())townWalkTo([d[2],d[3]],id);else if(d&&!overlay)visitTown(id);}break;
 case 'town-back':townInterior='';townPlace='map';tab='town';render();window.scrollTo({top:0,behavior:'auto'});break;
@@ -660,7 +674,7 @@ case 'story-rival':if(G.PRODUCTS[i]){tab='market';viewByTab.market=String(i);if(
 case 'finance':finance=id;renderModal();break;case 'manager':manager=id;renderModal();break;
 case 'start':resetTownWalk();state=campaignMode==='daily'?G.daily(today()):G.create(finance,manager);state=G.enableLive(state,3);state.campaignId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);overlay='';tab='floor';viewByTab.market='0';viewByTab.floor='shop';viewByTab.empire='staff';set(G.auto(state));break;
 case 'help':if(state?.shift){livePaused=true;updateLive()}overlay='help';renderModal();break;case 'close':overlay=state?'':'setup';renderModal();break;case 'reset':if(state?.shift){livePaused=true;updateLive()}overlay=state?'reset':'setup';renderModal();break;
-case 'reset-confirm':if(!archiveCurrent())break;state=null;try{localStorage.removeItem(SAVE)}catch{}overlay='setup';tab='floor';viewByTab.floor='0';viewByTab.market='0';viewByTab.overview='goals';render();break;
+case 'reset-confirm':if(!archiveCurrent())break;if(!save(null))break;state=null;overlay='setup';tab='floor';viewByTab.floor='0';viewByTab.market='0';viewByTab.overview='goals';render();break;
 case 'rank':tab='overview';viewByTab.overview='rank';render();window.scrollTo({top:0,behavior:'auto'});break;case 'tab':townInterior='';if(id==='town')townPlace='map';else if(id==='floor')townPosition=[1,0];if((tab==='floor'&&id==='market')||(tab==='market'&&id==='floor')){if(PRODUCT_VIEWS.some(v=>v[0]===currentView()))viewByTab[id]=currentView()}if(state?.liveVersion>=3&&!state.shift&&id==='floor')viewByTab.floor='shop';tab=id;render();window.scrollTo({top:0,behavior:'auto'});break;case 'prev-product':case 'next-product':viewByTab.floor=String(Math.max(0,Math.min(G.PRODUCTS.length-1,Number(currentView())+(a==='prev-product'?-1:1))));render();break;case 'price':set(G.amend(state,'price',i,state.prices[i]+d));break;
 case 'order':set(G.amend(state,'order',i,state.orders[i]+d));break;case 'auto':set(G.auto(state));toast('Forecast stock order updated.');break;
 case 'live-pause':livePaused=!livePaused;nextPulse=Date.now()+Math.round(1500/liveSpeed);updateLive();break;
@@ -686,7 +700,7 @@ case 'upgrade':{if(set(G.upgrade(state,id)))toast('Upgrade installed.');break}
 case 'ending':overlay='ending';renderModal();break;case 'review':overlay='';tab='finance';render();break;
 }});
 document.addEventListener('keydown',e=>{if(!inTownMap()||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName||''))return;const dir={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'}[e.key];if(dir){e.preventDefault();townStep(dir)}else if(e.key==='Enter'&&e.target?.tagName!=='BUTTON'){e.preventDefault();townEnter()}});
-document.addEventListener('change',e=>{const t=e.target;
+document.addEventListener('change',e=>{const t=e.target;if(['campaign-import','campaign-import-header'].includes(t.id)){importCampaign(t.files?.[0]);return}if(!canWrite())return;
  if(t.id==='campaignMode'){campaignMode=t.value;renderModal();return}
  if(t.id==='financeChoice'){finance=t.value;renderModal();return}
  if(t.id==='managerChoice'){manager=t.value;renderModal();return}
@@ -717,5 +731,6 @@ if(state?.liveVersion>=3){
  }
  rect(466,175,20,10,'#727f56');rect(469,171,14,5,'#f4d76c');text(12,17,'SACRAMENTO VALLEY',8,'#436a50');
 }
-if(typeof setInterval==='function'){setInterval(liveTick,100);document.addEventListener('visibilitychange',()=>{if(document.hidden&&townWalking){cancelTownWalk();updateTownAvatar()}if(document.hidden&&state?.shift){livePaused=true;save();updateLive()}})}
+if(typeof setInterval==='function'){setInterval(liveTick,100);document.addEventListener('visibilitychange',()=>{if(document.hidden&&townWalking){cancelTownWalk();updateTownAvatar()}if(document.hidden&&state?.shift){livePaused=true;if(canWrite())save();updateLive()}})}
+if(saveBlocked)saveWarning(corruptRaw!==null?'Saved campaign is invalid. Use recovery controls.':'Storage unavailable; progress is blocked.');
 render();

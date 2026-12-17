@@ -5,10 +5,10 @@ const financial=fs.readFileSync(require.resolve('../yci/core/financial.js'),'utf
 const sandbox={window:{},TextEncoder,structuredClone};vm.createContext(sandbox);vm.runInContext(financial,sandbox);const Y=sandbox.window.YCI;
 const deps={Y,C,G:Factory,Skills},K=HQ.KEYS,read=map=>HQ.capture(k=>map.get(k)??null,deps);
 const baseline=Y.workflow.replay(Y.baseline.state);
-test('single financial core is byte-identical to both previously deployed inline engines',()=>{
- assert.equal(crypto.createHash('sha256').update(financial).digest('hex'),'5fa656711f45ea18f7160cc78d5ca1bcb42b19fe44aaebae4804797d9b5a5074');
+test('shared financial core is pinned to QC and policy revision',()=>{
+ assert.equal(crypto.createHash('sha256').update(financial).digest('hex'),'072b693f8adcdacc2b4b307b300278bacb3709ee38ce67320eba88d8bbadc1cb');
  for(const path of ['../yci/console/index.html','../yci/customer/index.html','../yci/company/index.html']){
-  const html=fs.readFileSync(require.resolve(path),'utf8');assert.equal((html.match(/src="\/yci\/core\/financial\.js\?v=company-001"/g)||[]).length,1);assert.doesNotMatch(html,/const factories=\{/);
+  const html=fs.readFileSync(require.resolve(path),'utf8');assert.equal((html.match(/src="\/yci\/core\/financial\.js\?v=company-004-recovery"/g)||[]).length,1);assert.doesNotMatch(html,/const factories=\{/);
  }
  assert.equal(baseline.statements.balanced,true);
  const result=read(new Map());assert.equal(result.company.status,'ok');assert.equal(result.company.saved,false);assert.equal(result.company.value.cash,baseline.statements.cash);assert.equal(result.customer.status,'missing');assert.equal(result.shop.status,'missing');assert.equal(result.factory.status,'missing');
@@ -121,4 +121,36 @@ test('shared closed-week records reconcile to each game without touching company
  assert.deepEqual(r.company.value,read(new Map()).company.value);
  map.set(K.factory,JSON.stringify(F));
  assert.equal(JSON.stringify([...map]),before);
+});
+test('M03: authorized partial QC disposition returns or scraps only rejected units, with no duplicate posting',()=>{
+ for(const disposition of ['return','scrap']){
+  let state=Y.baseline.state,id='AUDIT-QC-1';const before=Y.workflow.replay(state);const go=step=>{const t=Y.workflow.transition(state,step);state=t.next;return t.receipt};
+  let r=go({action:'purchase-order',order:{id,qty:3,unitCost:150}});const o=r.replenishment.orders.find(x=>x.id===id);
+  go({action:'approve-purchase',id,fingerprint:o.fingerprint,approver:'SIMULATION-OWNER'});go({action:'receive-purchase',id});r=go({action:'inspect-purchase',id,accepted:2});
+  assert.equal(r.replenishment.held,3);
+  assert.throws(()=>go({action:'resolve-purchase-qc',id,disposition,approver:'BAD'}));
+  r=go({action:'resolve-purchase-qc',id,disposition,approver:'SIMULATION-OWNER'});
+  assert.equal(r.replenishment.held,0);assert.equal(r.stored.qty,before.stored.qty+2);
+  assert.equal(r.stored.cost,before.stored.cost+300);assert.equal(r.statements.cash,before.statements.cash-(disposition==='return'?300:450));
+  assert.equal(r.statements.waste,before.statements.waste+(disposition==='scrap'?150:0));assert.equal(r.statements.balanced,true);
+  assert.throws(()=>go({action:'resolve-purchase-qc',id,disposition,approver:'SIMULATION-OWNER'}));
+ }
+});
+test('M08: policy survives replay/export and invalid policies are rejected',()=>{
+ const next={reorderPoint:3,targetStock:6,unitCost:175};
+ const t=Y.workflow.transition(Y.baseline.state,{action:'update-policy',policy:next});
+ const restored=C.verifyCompany(C.envelope(t.next,Y),Y).receipt;
+ assert.equal(JSON.stringify(restored.policy),JSON.stringify(next));
+ assert.equal(Y.replenishment.plan(restored,restored.policy).targetStock,6);
+ assert.throws(()=>Y.workflow.transition(t.next,{action:'update-policy',policy:{...next,targetStock:2}}));
+});
+test('M05/M06/M09/M13: profile, opportunity, tasks, roster and backup transitions',()=>{
+ const original=C.seed('2026-12-17');let s=C.updateAccount(original,'AC-1',{...original.accounts[0],contact:'Updated contact'});
+ assert.equal(s.accounts[0].contact,'Updated contact');assert.equal(s.history[0].before.contact,original.accounts[0].contact);
+ const d=s.deals[1];s=C.updateDeal(s,d.id,{...d,qty:'3',price:'4.25'},baseline);assert.equal(s.deals[1].unitPrice,425);
+ let won=C.prepareWin(s,'DEAL-1',baseline);assert.throws(()=>C.updateDeal(won,'DEAL-1',{...s.deals[0],qty:'2',price:'4.00'},baseline));
+ s=C.updateTask(s,'TASK-4',{subject:'New subject',due:'2026-12-31'});s=C.completeTask(s,'TASK-4');s=C.taskAction(s,'TASK-4','reopen');assert.equal(s.tasks[0].done,false);s=C.taskAction(s,'TASK-4','delete');assert.equal(s.tasks.length,2);
+ s=C.addRep(s,'New Rep','12.34');assert.ok(C.reps(s).includes('New Rep'));s=C.removeRep(s,'New Rep');assert.throws(()=>C.removeRep(s,'Alex Morgan'));
+ const b=C.backup(s,Y);assert.deepEqual(C.restoreBackup(b,Y,baseline),s);assert.throws(()=>C.restoreBackup({...b,checksum:'wrong'},Y,baseline));
+ const h=C.handoff(won,'DEAL-1',Y.baseline.state,Y);assert.throws(()=>C.restoreBackup(b,Y,h.receipt));assert.deepEqual(C.restoreBackup(C.backup(h.crm,Y),Y,h.receipt),h.crm);
 });

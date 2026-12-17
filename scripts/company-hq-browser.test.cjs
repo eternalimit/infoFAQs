@@ -53,6 +53,22 @@ try{
   await page.locator('#quest-details summary').tap();assert.equal(await page.locator('#quest-rows .detailrow').count(),8);await page.locator('#quest-details summary').tap();await page.locator('#skills-link').tap();assert.equal(await page.locator('#skill-rows .detailrow').count(),6);const after=await snapshot();await page.reload();assert.deepEqual(await snapshot(),after);assert.equal(await read(),expected);
   const bounds=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const q=e.getBoundingClientRect();return q.right>document.documentElement.clientWidth+1||q.left< -1}).map(e=>({tag:e.tagName,id:e.id,cls:e.className,right:Math.round(e.getBoundingClientRect().right)})).slice(0,12)}));assert.ok(bounds.scroll<=bounds.width+1,'HQ horizontal overflow '+JSON.stringify(bounds));
   for(const el of await page.locator('main a,main button,summary').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44,'Small touch target '+await el.innerText())}
+  // Remediation browser gate: CRM lifecycle, ordered detail, durable policy, and live queue refresh.
+  await page.goto(base+'/yci/customer/');
+  await page.locator('button[data-tab="accounts"]').tap();
+  await page.locator('button[data-action="profile"][data-id="AC-1"]').first().tap();
+  await page.locator('dialog input[name="contact"]').fill('Audit contact');
+  await page.locator('#dialog-submit').tap();assert.match(await page.locator('.account').first().innerText(),/Audit contact/);
+  await page.locator('button[data-tab="pipeline"]').tap();
+  await page.locator('button[data-action="detail"][data-id="DEAL-2"]').tap();
+  await page.locator('dialog input[name="qty"]').fill('1');await page.locator('#dialog-submit').tap();
+  const manager=await ctx.newPage();await manager.goto(base+'/yci/console/');await manager.locator('nav button[data-tab="work"]').tap();
+  await page.locator('button[data-action="advance"][data-id="DEAL-2"]').tap();
+  await page.locator('button[data-action="advance"][data-id="DEAL-2"]').tap();
+  await page.locator('button[data-action="win"][data-id="DEAL-2"]').tap();await page.getByRole('button',{name:'Send order',exact:true}).tap();
+  await manager.locator('button[data-action="approve"][data-id="CRM-DEAL-2"]').waitFor();assert.match(await manager.locator('#order-CRM-DEAL-2').innerText(),/Riverbend Pantry/);
+  await page.locator('a[href="/yci/console/?order=CRM-DEAL-2"]').tap();await page.waitForURL('**/yci/console/?order=CRM-DEAL-2');assert.equal(await page.locator('.work-card').count(),1);
+  await manager.locator('nav button[data-tab="inventory"]').tap();await manager.locator('input[name="target"]').fill('6');await manager.getByRole('button',{name:'Update policy'}).tap();await manager.reload();await manager.locator('nav button[data-tab="inventory"]').tap();assert.equal(await manager.locator('input[name="target"]').inputValue(),'6');await manager.close();
   assert.deepEqual(errors,[]);await ctx.close();console.log('PASS',engine,width+'x'+height,'real order handoff, approve, fulfill, ledger reconciliation, isolated campaigns, reload and touch targets');
  }
 }finally{await b.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

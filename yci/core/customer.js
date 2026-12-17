@@ -25,15 +25,18 @@
     {id:'TASK-5',dealId:'DEAL-2',subject:'Send pricing proposal',due:addDays(today,1),done:false},
     {id:'TASK-6',dealId:'DEAL-3',subject:'Contact the buyer',due:addDays(today,2),done:false}],
   quotas:{[REPS[0]]:1500,[REPS[1]]:1500,[REPS[2]]:1500}}}
+ function reps(s){return Object.keys(s.quotas)}
  function validate(s){
   assert(s&&s.schema===1&&positive(s.next)&&Array.isArray(s.accounts)&&Array.isArray(s.deals)&&Array.isArray(s.tasks)&&s.quotas,'Invalid customer workspace');
+  assert(reps(s).length>0&&reps(s).length<=100&&reps(s).every(r=>str(r,80)&&!Object.hasOwn(Object.prototype,r)&&positive(s.quotas[r])),'Invalid representative roster');
   const ids=new Set();function unique(id){assert(idOk(id)&&!ids.has(id),'Duplicate or invalid record ID');ids.add(id)}
-  for(const a of s.accounts){unique(a.id);assert(str(a.name)&&str(a.contact)&&typeof a.email==='string'&&a.email.length<=160&&REPS.includes(a.owner),'Invalid customer record')}
-  for(const d of s.deals){unique(d.id);assert(s.accounts.some(a=>a.id===d.accountId)&&str(d.title)&&positive(d.qty)&&positive(d.unitPrice)&&positive(d.qty*d.unitPrice)&&[...STAGES,'Lost'].includes(d.stage)&&REPS.includes(d.owner)&&dateOk(d.close)&&typeof d.notes==='string'&&d.notes.length<=1000,'Invalid opportunity');
+  for(const a of s.accounts){unique(a.id);assert(str(a.name)&&str(a.contact)&&typeof a.email==='string'&&a.email.length<=160&&reps(s).includes(a.owner),'Invalid customer record')}
+  for(const d of s.deals){unique(d.id);assert(s.accounts.some(a=>a.id===d.accountId)&&str(d.title)&&positive(d.qty)&&positive(d.unitPrice)&&positive(d.qty*d.unitPrice)&&[...STAGES,'Lost'].includes(d.stage)&&reps(s).includes(d.owner)&&dateOk(d.close)&&typeof d.notes==='string'&&d.notes.length<=1000,'Invalid opportunity');
    if(d.submission){assert(d.stage==='Negotiation'&&d.submission.orderId===orderId(d)&&['pending','confirmed'].includes(d.submission.status)&&d.submission.qty===d.qty&&d.submission.unitPrice===d.unitPrice,'Invalid order handoff')}
   }
   for(const t of s.tasks){unique(t.id);assert(s.deals.some(d=>d.id===t.dealId)&&str(t.subject)&&dateOk(t.due)&&typeof t.done==='boolean','Invalid follow-up')}
-  for(const rep of REPS)assert(positive(s.quotas[rep]),'Invalid quota');
+  for(const rep of reps(s))assert(positive(s.quotas[rep]),'Invalid quota');
+  if(s.history!==undefined)assert(Array.isArray(s.history)&&s.history.every(h=>idOk(h.id)&&str(h.action)&&typeof h.at==='string'&&h.before&&typeof h.before==='object'),'Invalid record history');
   return s;
  }
  function orderId(d){return 'CRM-'+d.id}
@@ -45,7 +48,17 @@
  function dealById(s,id){const d=s.deals.find(x=>x.id===id);assert(d,'Opportunity not found');return d}
  function changeStage(s,id,stage,receipt){s=clone(validate(s));const d=dealById(s,id);assert(!d.submission&&!findOrder(d,receipt),'An ordered opportunity cannot change stages');assert(d.stage!=='Lost','Lost opportunity is closed');const i=STAGES.indexOf(d.stage);assert(stage==='Lost'||i<STAGES.length-1&&stage===STAGES[i+1],'Advance through the sales stages in order');d.stage=stage;return validate(s)}
  function completeTask(s,id){s=clone(validate(s));const t=s.tasks.find(t=>t.id===id);assert(t&&!t.done,'Follow-up already completed or missing');t.done=true;return validate(s)}
- function setQuota(s,rep,amount){s=clone(validate(s));assert(REPS.includes(rep),'Unknown sales representative');s.quotas[rep]=cents(amount);return validate(s)}
+ function setQuota(s,rep,amount){s=clone(validate(s));assert(reps(s).includes(rep),'Unknown sales representative');s.quotas[rep]=cents(amount);return validate(s)}
+
+ function appendHistory(s,id,action,before){s.history??=[];s.history.push({id,action,before,at:new Date().toISOString()});return s}
+ function updateAccount(s,id,input){s=clone(validate(s));const a=s.accounts.find(x=>x.id===id);assert(a,'Customer not found');appendHistory(s,id,'Profile edited',clone(a));Object.assign(a,{name:input.name.trim(),contact:input.contact.trim(),email:input.email.trim(),owner:input.owner});return validate(s)}
+ function updateDeal(s,id,input,receipt){s=clone(validate(s));const d=dealById(s,id);assert(!d.submission&&!findOrder(d,receipt)&&d.stage!=='Lost','Booked or closed opportunity is immutable');appendHistory(s,id,'Opportunity edited',clone(d));Object.assign(d,{title:input.title.trim(),qty:qty(input.qty),unitPrice:cents(input.price),owner:input.owner,close:input.close,notes:input.notes.trim()});return validate(s)}
+ function updateTask(s,id,input){s=clone(validate(s));const t=s.tasks.find(x=>x.id===id);assert(t,'Follow-up not found');appendHistory(s,id,'Follow-up edited',clone(t));Object.assign(t,{subject:input.subject.trim(),due:input.due});return validate(s)}
+ function taskAction(s,id,action){s=clone(validate(s));const t=s.tasks.find(x=>x.id===id);assert(t,'Follow-up not found');assert(['reopen','delete'].includes(action),'Invalid task action');appendHistory(s,id,action,clone(t));if(action==='delete')s.tasks=s.tasks.filter(x=>x.id!==id);else{assert(t.done,'Follow-up is already open');t.done=false}return validate(s)}
+ function addRep(s,name,amount){s=clone(validate(s));name=name.trim();assert(str(name,80)&&!Object.hasOwn(Object.prototype,name)&&!Object.hasOwn(s.quotas,name),'Invalid or duplicate representative');s.quotas[name]=cents(amount);return validate(s)}
+ function removeRep(s,name){s=clone(validate(s));assert(reps(s).length>1&&reps(s).includes(name)&&!s.accounts.some(a=>a.owner===name)&&!s.deals.some(d=>d.owner===name),'Reassign all customer and opportunity records first');delete s.quotas[name];return validate(s)}
+ function backup(s,Y){const state=clone(validate(s));return {schema:1,kind:'YCI-CRM',checksum:Y.sha256(JSON.stringify(state)),state}}
+ function restoreBackup(b,Y,receipt){assert(b?.schema===1&&b.kind==='YCI-CRM'&&Y.sha256(JSON.stringify(b.state))===b.checksum,'CRM backup checksum mismatch');const s=validate(b.state);for(const d of s.deals){const st=status(d,receipt);assert(st!=='Order missing','Restore corresponding company backup first')}for(const o of receipt?.sales?.orders||[])if(o.id.startsWith('CRM-'))assert(s.deals.some(d=>orderId(d)===o.id&&d.submission),'Backup would orphan a company order');return clone(s)}
  function verifyCompany(raw,Y){
   const e=raw===null?clone(Y.baseline):JSON.parse(raw),b=Y.baseline.state;
   assert(e&&Y.sha256(JSON.stringify(e.state))===e.checksum,'Company state checksum mismatch');
@@ -60,15 +73,15 @@
   assert(d.submission.status==='pending','Confirmed order missing; restore the company records before proceeding');
   const x=Y.workflow.transition(state,{action:'sales-order',order:{id:orderId(d),qty:d.qty,unitPrice:d.unitPrice}});d.submission.status='confirmed';return {crm:validate(s),state:x.next,receipt:x.receipt,created:true}
  }
- function stats(s,receipt){validate(s);let open=0,weighted=0,booked=0,realized=0,lost=0,won=0;const reps=REPS.map(name=>({name,quota:s.quotas[name],booked:0,realized:0,commission:0}));
-  for(const d of s.deals){const val=d.qty*d.unitPrice,st=status(d,receipt),r=reps.find(x=>x.name===d.owner);
+ function stats(s,receipt){validate(s);let open=0,weighted=0,booked=0,realized=0,lost=0,won=0;const roster=reps(s).map(name=>({name,quota:s.quotas[name],booked:0,realized:0,commission:0}));
+  for(const d of s.deals){const val=d.qty*d.unitPrice,st=status(d,receipt),r=roster.find(x=>x.name===d.owner);
    if(STAGES.includes(st)){open+=val;weighted+=Math.round(val*WEIGHTS[STAGES.indexOf(st)]/100)}
    else if(['Won','Approved','Fulfilled'].includes(st)){booked+=val;r.booked+=val;won++;if(st==='Fulfilled'){realized+=val;r.realized+=val}}
    else if(['Lost','Cancelled'].includes(st))lost++;
   }
-  for(const r of reps)r.commission=Math.floor(r.realized*5/100);
-  return {open,weighted,booked,realized,lost,won,rate:won+lost?won/(won+lost):null,reps};
+  for(const r of roster)r.commission=Math.floor(r.realized*5/100);
+  return {open,weighted,booked,realized,lost,won,rate:won+lost?won/(won+lost):null,reps:roster};
  }
- return {STAGES,WEIGHTS,REPS,COMPANY_KEY,CUSTOMER_KEY,seed,validate,cents,qty,orderId,status,findOrder,createAccount,createDeal,createTask,changeStage,completeTask,setQuota,verifyCompany,envelope,prepareWin,handoff,stats};
+ return {STAGES,WEIGHTS,REPS,reps,updateAccount,updateDeal,updateTask,taskAction,addRep,removeRep,backup,restoreBackup,COMPANY_KEY,CUSTOMER_KEY,seed,validate,cents,qty,orderId,status,findOrder,createAccount,createDeal,createTask,changeStage,completeTask,setQuota,verifyCompany,envelope,prepareWin,handoff,stats};
 });
 
