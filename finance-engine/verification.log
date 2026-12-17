@@ -1,0 +1,34 @@
+YCI Finance Engine — candidate 0.1.0
+Executed 2026-12-17, America/Los_Angeles
+Runtime: Node.js v24.24.0
+Source baseline commit: fe0a57400b6be91f5d6ccb1da53e312e36f6a05d
+Pinned sources verified with git hash-object:
+350233624f2c452efb5f2929d6c493857288a346  shop.js
+38108b8f6995e294d31d14bf669f61bf9eadfde9  factory.js
+SHA-256:
+54e526e480b96992a8fb99898eaaeb65141c5a87a003eb3ccb75b0923cdffe3d  shop.js
+682031388ac57ba4f56c04a46996ff04d01de3d3afcf17d2fd1b5b2da900c598  factory.js
+d759edbaed920c26a7d44f6391b04251475b0f45e2e0768813a90dd8cab67865  engine.js
+35c50cbbea5d782d100b32c3a3c2cb308a352f3c3036646dbb7ebe373ee3167a  test.js
+1666c0541bde80aa9ece127b4524cbf5094107af90fc34b0f6b6a951675cfed0  README.md
+
+Initial run: exit 1; retail partner share exact rounding 27185 cents versus source 27184 cents at operating profit 151025 cents. Added explicit legacy-dollar rate policy; exact remains default.
+
+Final command: node finance-engine/test.js /tmp/yci-engine-baseline
+Exit code: 0
+Output:
+{
+  "status": "PASS",
+  "assertions": 55324,
+  "shopClosedWeeks": 3840,
+  "factoryClosedWeeks": 2400
+}
+
+Separate exact-versus-legacy rounding check: exit 0
+PASS: exact cents vs YOUR.SHOP legacy share rounding regression
+
+Scope: 40 fixed seeds, three financing choices, two game modes per source.
+Shop modes: weekly planning and live v3 (including hire).
+Factory modes: classic and first career level.
+Not an independent human signoff, full-game integration test, complete career sweep,
+persistence qualification, or deployment receipt. Release remains HOLD.
