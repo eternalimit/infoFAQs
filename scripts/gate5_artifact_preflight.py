@@ -15,7 +15,8 @@ required = ["index.html", "site-index.html", "site-index.json", "404.html", "rob
             "gateway/genesis/index.html", "gateway/genesis/README.md",
             "gateway/genesis/COSMO8.md", "gateway/genesis/BACKWARDS_PROTOCOL.md", "bin/index.html", "receipt/index.html",
             "genesis/by-monroe.html", "board/lipin.html", "infofaq/index.html", "ers-control-test.html", "games/your-shop/index.html", "games/your-shop/engine.js", "games/your-shop/game.js",
-            "games/your-factory/index.html", "games/your-factory/engine.js", "games/your-factory/game.js", "games/your-factory/cannery.webp", "yci/console/index.html", "yci/customer/index.html", ".nojekyll"]
+            "games/your-factory/index.html", "games/your-factory/engine.js", "games/your-factory/game.js", "games/your-factory/cannery.webp", "yci/console/index.html", "yci/customer/index.html", "yci/company/index.html",
+            "yci/core/financial.js", "yci/core/customer.js", "yci/core/factory-skills.js", "yci/core/company.js", ".nojekyll"]
 errors = []
 for name in required:
     p = root / name

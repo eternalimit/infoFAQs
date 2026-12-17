@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#153f3a"><title>YOUR.COMPANY — Company HQ</title>
+<meta name="description" content="Company books, customer orders and business career progress in one workspace.">
+<style>
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.4;color:#18352e;background:#edf2eb;--green:#164d43;--muted:#5d7067;--border:#cbd9cd;--paper:#fff;--gold:#e3c26f}
+*{box-sizing:border-box}body{margin:0}a,button,summary{touch-action:manipulation}a{color:var(--green)}button{font:inherit;cursor:pointer}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #b87917;outline-offset:3px}
+.wrap{max-width:1030px;margin:auto;padding:0 16px 24px}header{background:#143c35;color:white;padding:13px 16px;border-bottom:4px solid var(--gold)}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:998px;margin:auto}.brand{display:flex;align-items:center;gap:10px}.mark{display:grid;place-items:center;background:var(--gold);color:#173d35;border-radius:12px;font-size:24px;width:46px;height:46px;font-weight:900}.brand h1{font-size:clamp(18px,4vw,25px);margin:0;letter-spacing:-.03em}.brand small{color:#c3ded0;font-size:12px;display:block}.home{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:white;font-weight:750;font-size:13px;white-space:nowrap}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 10px}.heading h2{font-size:18px;margin:0}.tag{font-size:11px;background:#deeddf;color:#244f3b;border-radius:999px;padding:4px 8px;font-weight:700;white-space:nowrap}.tag.bad{background:#f5dcd5;color:#8f3424}
+.company{background:var(--paper);border:1px solid var(--border);border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px #103b2910}.company-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.company-top span{font-size:12px;color:var(--muted);display:block}.cash{font-size:clamp(25px,6vw,37px);font-weight:850;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.open{display:inline-flex;min-height:44px;align-items:center;justify-content:center;text-decoration:none;background:var(--green);color:white;border-radius:10px;padding:0 13px;font-size:13px;font-weight:800;white-space:nowrap}.figures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;border-top:1px solid var(--border);padding-top:10px;margin-top:10px}.figures strong{display:block;font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.figures span{display:block;font-size:11px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card{background:white;border:1px solid var(--border);border-radius:13px;display:flex;flex-direction:column;min-width:0;overflow:hidden}.card-title{padding:11px 12px 6px;display:flex;align-items:center;gap:8px}.glyph{height:30px;min-width:30px;font-size:13px;display:grid;place-items:center;background:#e0eee4;color:#245443;font-weight:850;border-radius:8px}.card-title h3{font-size:14px;margin:0;overflow-wrap:anywhere}.card-data{padding:2px 12px 10px;min-height:73px;flex:1}.major{font-weight:850;font-size:clamp(16px,4vw,22px);letter-spacing:-.03em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.minor{font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}.card>a{display:flex;justify-content:space-between;padding:0 12px;align-items:center;min-height:44px;background:#e6efe7;text-decoration:none;font-size:13px;font-weight:800;border-top:1px solid var(--border)}.negative{color:#a04430}
+details{background:white;border:1px solid var(--border);border-radius:12px;margin-top:8px;padding:0 12px}summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:750;cursor:pointer;font-size:13px}summary::after{content:'+';font-size:17px}details[open] summary::after{content:'−'}.detailbody{padding:0 0 10px}.detailrow{display:flex;justify-content:space-between;padding:6px 0;gap:9px;border-top:1px solid #e1e9e1;font-size:12px}.detailrow b{font-variant-numeric:tabular-nums;text-align:right}.foot{font-size:11px;color:var(--muted);margin:13px 0 0}#error{font-size:13px;background:#fbe9e1;color:#7b2d1d;padding:10px;border-radius:10px;margin-top:12px}#refresh{display:inline-flex;align-items:center;min-height:44px;background:none;border:0;color:var(--green);font-size:13px;font-weight:750;padding:0 5px}
+@media(min-width:750px){.grid{grid-template-columns:repeat(4,1fr)}.wrap{padding-inline:20px}.company{padding:19px}.figures strong{font-size:20px}.card-data{min-height:100px}.minor{font-size:13px}}
+@media(max-width:350px){.wrap{padding-inline:9px}.card-title,.card-data{padding-inline:9px}.card-title h3{font-size:12px}.tag{font-size:10px}.company{padding:12px}.figures strong{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="head"><div class="brand"><div class="mark" aria-hidden="true">Y.</div><div><h1>YOUR.COMPANY</h1><small>Company HQ</small></div></div><a class="home" href="/#your-zone">YOUR.ZONE</a></div></header>
+<main class="wrap">
+<div class="heading"><h2>Company books</h2><span id="ledger-status" class="tag">Checking records</span></div>
+<section class="company" aria-label="Company ledger">
+<div class="company-top"><div><span>Cash available</span><div class="cash" id="cash">—</div></div><a class="open" href="/yci/console/">Manage company ›</a></div>
+<div class="figures"><div><span>Revenue</span><strong id="revenue">—</strong></div><div><span>Net income</span><strong id="net">—</strong></div><div><span>Inventory</span><strong id="inventory">—</strong></div></div>
+</section>
+<div class="heading"><h2>Business operations</h2><button id="refresh" type="button">Refresh ↻</button></div>
+<section class="grid" aria-label="Business operations">
+<article class="card"><div class="card-title"><span class="glyph" aria-hidden="true">CRM</span><h3>YOUR.CUSTOMER</h3></div><div class="card-data"><div class="major" id="customer-value">—</div><div class="minor" id="customer-sub">Checking sales</div></div><a href="/yci/customer/">Customers <span aria-hidden="true">›</span></a></article>
+<article class="card"><div class="card-title"><span class="glyph" aria-hidden="true">S</span><h3>YOUR.SHOP</h3></div><div class="card-data"><div class="major" id="shop-value">—</div><div class="minor" id="shop-sub">Checking campaign</div></div><a href="/games/your-shop/">Play shop <span aria-hidden="true">›</span></a></article>
+<article class="card"><div class="card-title"><span class="glyph" aria-hidden="true">F</span><h3>YOUR.FACTORY</h3></div><div class="card-data"><div class="major" id="factory-value">—</div><div class="minor" id="factory-sub">Checking campaign</div></div><a href="/games/your-factory/">Play factory <span aria-hidden="true">›</span></a></article>
+<article class="card"><div class="card-title"><span class="glyph" aria-hidden="true">XP</span><h3>Business skills</h3></div><div class="card-data"><div class="major" id="skill-value">—</div><div class="minor" id="skill-sub">Earned factory progress</div></div><a href="#skill-details" id="skills-link">View skills <span aria-hidden="true">›</span></a></article>
+</section>
+<details id="skill-details"><summary>Skills and credentials</summary><div class="detailbody" id="skill-rows"></div></details>
+<details><summary>Financial records</summary><div class="detailbody" id="financial-rows"></div></details>
+<div id="error" role="status" hidden></div>
+<p class="foot">Company and customer records share a ledger on this browser. Game campaigns report settled results separately; game cash and CRM pipeline are not added to company assets or revenue.</p>
+</main>
+<script src="/yci/core/financial.js?v=company-001"></script>
+<script src="/yci/core/customer.js?v=company-001"></script>
+<script src="/games/your-factory/engine.js?v=career-20261217-5-shared"></script>
+<script src="/yci/core/factory-skills.js?v=company-001"></script>
+<script src="/yci/core/company.js?v=company-001"></script>
+<script>
+'use strict';
+(()=>{
+const $=id=>document.getElementById(id),dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100),num=n=>Number(n).toLocaleString('en-US');
+function set(id,value,negative=false){const e=$(id);e.textContent=value;e.classList.toggle('negative',negative)}
+function row(root,label,value){const item=document.createElement('div');item.className='detailrow';const a=document.createElement('span'),b=document.createElement('b');a.textContent=label;b.textContent=value;item.append(a,b);root.appendChild(item)}
+function render(){
+ const issues=[];let r;
+ try{r=CompanyHQ.capture(k=>localStorage.getItem(k),{Y:window.YCI,C:window.Customer,G:window.FACTORY,Skills:window.FactorySkills})}
+ catch(e){$('error').hidden=false;$('error').textContent='Company records could not be loaded. '+e.message;return}
+ const books=r.company,crm=r.customer,shop=r.shop,factory=r.factory;
+ function card(a,id,format,detail){set(id+'-value',a.status==='ok'?format(a.value):a.status==='missing'?'Not started':'Unavailable');set(id+'-sub',a.status==='ok'?detail(a.value):a.status==='missing'?'Open to begin':'Record needs review');if(a.status==='unavailable')issues.push(id+': '+a.reason)}
+ const s=books.value||{};
+ for(const k of ['cash','revenue','net','inventory'])set(k,books.status==='ok'?dollars(s[k]):'—',s[k]<0);
+ set('ledger-status',books.status==='ok'?(books.saved?'Books balanced':'Opening books'):'Books unavailable');
+ $('ledger-status').classList.toggle('bad',books.status!=='ok');
+ if(books.status!=='ok')issues.push('company: '+books.reason);
+ card(crm,'customer',v=>dollars(v.open),v=>num(v.accounts)+' customers · '+num(v.followups)+' follow-ups');
+ card(shop,'shop',v=>dollars(v.operating),v=>num(v.weeks)+' settled week'+(v.weeks===1?'':'s')+' · '+num(v.locations)+' shops');
+ card(factory,'factory',v=>dollars(v.operating),v=>num(v.weeks)+' settled weeks · Level '+v.level);
+ card(factory,'skill',v=>num(v.skills.total)+' XP',v=>v.skills.credentials+'/12 credentials');
+ if(factory.status==='unavailable')issues.pop();
+ $('skill-rows').replaceChildren();if(factory.status==='ok')for(const v of factory.value.skills.values)row($('skill-rows'),v.name,'Lv '+v.rank+' · '+num(v.xp)+' XP');else row($('skill-rows'),'Factory campaign',factory.status==='missing'?'Start playing to earn XP':'Unavailable');
+ const f=$('financial-rows');f.replaceChildren();if(books.status==='ok'){row(f,'Company assets',dollars(s.assets));row(f,'Company liabilities',dollars(s.liabilities));row(f,'Company equity',dollars(s.equity));row(f,'Journal entries',num(s.ledgerEntries))}
+ if(crm.status==='ok'){row(f,'CRM open pipeline',dollars(crm.value.open));row(f,'CRM fulfilled order value',dollars(crm.value.realized))}
+ if(shop.status==='ok'){row(f,'Shop settled revenue',dollars(shop.value.revenue));row(f,'Shop campaign cash',dollars(shop.value.cash))}
+ if(factory.status==='ok'){row(f,'Factory settled career revenue',dollars(factory.value.revenue));row(f,'Current factory cash',dollars(factory.value.cash))}
+ if(!f.children.length)row(f,'Records','Unavailable');
+ $('error').hidden=!issues.length;$('error').textContent=issues.join(' · ');
+}
+$('refresh').addEventListener('click',render);$('skills-link').addEventListener('click',()=>$('skill-details').open=true);
+window.addEventListener('storage',e=>{if(e.key===null||Object.values(CompanyHQ.KEYS).includes(e.key))render()});window.addEventListener('pageshow',render);render();
+})();
+</script>
+</body></html>
