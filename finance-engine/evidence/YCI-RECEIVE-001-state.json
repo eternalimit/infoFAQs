@@ -1,0 +1,31 @@
+{
+  "checksum": "68278b8fda88ead76d01aadd9bdc3d040585fd9afbeddc990d5d8e15f248d6de",
+  "state": {
+    "schema": 1,
+    "simulationOnly": true,
+    "order": {
+      "id": "YCI-RECEIVE-001",
+      "sku": "rice",
+      "qty": 3,
+      "unitCost": 125,
+      "openingCash": 10000
+    },
+    "steps": [
+      {
+        "action": "approve",
+        "fingerprint": "0146c2070566cf3265655551d0be53357974d40c377e3043e4d3ed4a1dfa7d11",
+        "approver": "SIMULATION-OWNER"
+      },
+      {
+        "action": "receive"
+      },
+      {
+        "action": "inspect",
+        "accepted": 3
+      },
+      {
+        "action": "store"
+      }
+    ]
+  }
+}
