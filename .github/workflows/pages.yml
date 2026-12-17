@@ -92,9 +92,13 @@ jobs:
             test ! -L "games/your-factory/$file"
             cp "games/your-factory/$file" "_site/games/your-factory/$file"
           done
+          mkdir -p _site/yci/console
+          test -f yci/console/index.html
+          test ! -L yci/console/index.html
+          cp yci/console/index.html _site/yci/console/index.html
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 38
+          test "$(find _site -type f | wc -l)" -eq 39
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
@@ -157,3 +161,22 @@ jobs:
             rm -f "$tmp"
             echo "PASS: $url matches deployed artifact byte-for-byte"
           done
+
+      - name: Verify live YCI management console
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="_site/yci/console/index.html"
+          url="https://infofaqs.com/yci/console/"
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --location --max-time 20 "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
+              sha256sum "$target" "$tmp"
+              echo "PASS: $url matches deployed artifact byte-for-byte"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Published YCI console unavailable or mismatched: $url"
+          exit 1
