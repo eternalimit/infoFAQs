@@ -147,7 +147,7 @@ document.addEventListener('submit',e=>{
  }catch(err){message(err.message,true)}
 });
 document.getElementById('state-file').addEventListener('change',async e=>{
- try{const file=e.target.files[0];if(!file)return;if(file.size>2000000)throw Error('State file is too large');const parsed=JSON.parse(await file.text()),r=verify(parsed);if(!confirm('Replace current browser simulation with this valid saved state?'))return;save(parsed.state,r,true);document.getElementById('settings').close();message('State imported and reconciled');nav('overview')}catch(err){message(err.message,true)}finally{e.target.value=''}
+ try{const file=e.target.files[0];if(!file)return;if(file.size>2000000)throw Error('State file is too large');const parsed=JSON.parse(await file.text()),r=verify(parsed);if(!confirm('Replace current company records with this valid saved state?'))return;save(parsed.state,r,true);document.getElementById('settings').close();message('State imported and reconciled');nav('overview')}catch(err){message(err.message,true)}finally{e.target.value=''}
 });
 load();render();
 })();
