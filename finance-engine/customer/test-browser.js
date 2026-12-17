@@ -13,7 +13,7 @@ let checks=0;async function check(predicate,message){assert(await predicate,mess
  await page.getByRole('button',{name:'Customers',exact:true}).click();await page.getByRole('button',{name:'+ Add customer',exact:true}).click();
  await page.getByLabel('Company name').fill('Maple Corner Foods');await page.getByLabel('Contact name').fill('Riley Avery');await page.getByRole('button',{name:'Add customer',exact:true}).click();
  await check(page.getByText('Maple Corner Foods',{exact:true}).isVisible(),'customer saved');
- await page.getByRole('button',{name:'+ New opportunity',exact:true}).click();await page.getByLabel('Customer',{exact:true}).selectOption({label:'Maple Corner Foods'});await page.getByLabel('Opportunity name').fill('Maple trial');await page.getByLabel('Quantity',{exact:true}).fill('1');await page.getByLabel('Unit price ($)').fill('4.25');await page.getByRole('button',{name:'Create opportunity',exact:true}).click();
+ await page.getByRole('button',{name:'+ New opportunity',exact:true}).click();await page.locator('#dialog-form select[name=accountId]').selectOption({label:'Maple Corner Foods'});await page.getByLabel('Opportunity name').fill('Maple trial');await page.getByLabel('Quantity',{exact:true}).fill('1');await page.getByLabel('Unit price ($)').fill('4.25');await page.getByRole('button',{name:'Create opportunity',exact:true}).click();
  await check(page.getByRole('heading',{name:'Maple trial',exact:true}).isVisible(),'new opportunity in pipeline');
  const newCard=page.locator('.deal').filter({has:page.getByRole('heading',{name:'Maple trial',exact:true})});
  await newCard.getByRole('button',{name:'Advance',exact:true}).click();

@@ -60,7 +60,7 @@ function render(){document.getElementById('title').textContent=title[tab];docume
 }
 function nav(t){tab=t;render();window.scrollTo({top:0,behavior:'instant'})}
 const field=(label,name,attrs='')=>'<label><span class="label">'+label+'</span><input name="'+name+'" '+attrs+'></label>';
-const select=(label,name,options)=>'<label><span class="label">'+label+'</span><select name="'+name+'" required>'+options+'</select></label>';
+const select=(label,name,options)=>'<div><label class="label" for="field-'+name+'">'+label+'</label><select id="field-'+name+'" name="'+name+'" required>'+options+'</select></div>';
 function modal(type,id){modalType=type;modalId=id;const content=document.getElementById('dialog-body'),submit=document.getElementById('dialog-submit');document.getElementById('dialog-error').textContent='';submit.hidden=false;
  let heading='',body='';
  if(type==='new-account'){heading='Add a customer';body=field('Company name','name','required maxlength="120"')+field('Contact name','contact','required maxlength="120"')+field('Email (optional)','email','type="email" maxlength="160"')+select('Account owner','owner',repOptions(C.REPS[0]));submit.textContent='Add customer'}
