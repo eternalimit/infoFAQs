@@ -62,6 +62,7 @@ jobs:
               assert f.is_file(),f'Missing sitemap target: {url}'
           print('PASS: homepage assets, protected labels, robots, sitemap, and local links')
           PY
+          python3 scripts/validate-site-navigation.py .
   your-shop-touch:
     runs-on: ubuntu-latest
     permissions:

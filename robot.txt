@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://infofaqs.com/sitemap.xml
+Sitemap: https://infofaqs.com/sitemap_index.xml
