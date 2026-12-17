@@ -16,20 +16,20 @@ try{
   await page.goto(base+'/yci/company/');await page.waitForFunction(()=>document.getElementById('ledger-status').textContent==='Opening books');
   const snapshot=()=>page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).sort(([a],[b])=>a.localeCompare(b))));
   const read=()=>page.locator('#revenue').innerText(),initial=await read();assert.equal(await page.locator('#customer-value').innerText(),'Not started');
-  const initialStorage=await snapshot();await page.locator('#refresh').tap();assert.deepEqual(await snapshot(),initialStorage);
-  await page.getByRole('link',{name:'Customers'}).tap();await page.waitForURL('**/yci/customer/');
+  assert.equal(await page.locator('#quest-title').innerText(),'First deal');assert.equal(await page.locator('#quest-count').innerText(),'0/8 jobs complete');const initialStorage=await snapshot();await page.locator('#refresh').tap();assert.deepEqual(await snapshot(),initialStorage);
+  await page.locator('#quest-action').tap();await page.waitForURL('**/yci/customer/');
   assert.ok(await page.getByRole('link',{name:'Company HQ ›'}).isVisible());
   await page.locator('button[data-tab="pipeline"]').tap();await page.locator('button[data-action="win"][data-id="DEAL-1"]').tap();await page.getByRole('button',{name:'Send order',exact:true}).tap();
   await page.getByText('CRM-DEAL-1',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>!!localStorage.getItem('yci-console-001')),true);
-  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');assert.equal(await read(),initial);
-  await page.getByRole('link',{name:'Manage company ›'}).tap();await page.waitForURL('**/yci/console/');await page.locator('nav button[data-tab="work"]').tap();
+  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');assert.equal(await read(),initial);assert.equal(await page.locator('#quest-title').innerText(),'Deliver the promise');assert.equal(await page.locator('#quest-count').innerText(),'1/8 jobs complete');
+  await page.locator('#quest-action').tap();await page.waitForURL('**/yci/console/');await page.locator('nav button[data-tab="work"]').tap();
   await page.locator('button[data-action="approve"][data-id="CRM-DEAL-1"]').tap();await page.locator('button[data-action="execute"][data-id="CRM-DEAL-1"]').tap();
   await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');
-  const expected='$'+(Number(initial.replace(/[^0-9.]/g,''))+3.50).toFixed(2);assert.equal(await read(),expected);assert.equal(await page.locator('#ledger-status').innerText(),'Books balanced');
+  const expected='$'+(Number(initial.replace(/[^0-9.]/g,''))+3.50).toFixed(2);assert.equal(await read(),expected);assert.equal(await page.locator('#quest-title').innerText(),'Open for business');assert.equal(await page.locator('#quest-count').innerText(),'2/8 jobs complete');assert.equal(await page.locator('#ledger-status').innerText(),'Books balanced');
   const f=G.createCareer('self',7),s=Shop.advance(Shop.auto(Shop.create('self','diaz',42)));
   await page.evaluate(({s,f})=>{localStorage.setItem('your-shop-farm-to-fortune-v1',JSON.stringify(s));localStorage.setItem('your-factory-cannery-v1',JSON.stringify(f))},{s,f});
-  await page.locator('#refresh').tap();assert.match(await page.locator('#shop-sub').innerText(),/1 settled week/);assert.equal(await page.locator('#skill-value').innerText(),'0 XP');assert.equal(await read(),expected);
-  await page.locator('#skills-link').tap();assert.equal(await page.locator('#skill-rows .detailrow').count(),6);const after=await snapshot();await page.reload();assert.deepEqual(await snapshot(),after);assert.equal(await read(),expected);
+  await page.locator('#refresh').tap();assert.match(await page.locator('#shop-sub').innerText(),/1 settled week/);assert.equal(await page.locator('#skill-value').innerText(),'0/12 credentials');assert.equal(await read(),expected);
+  await page.locator('#quest-details summary').tap();assert.equal(await page.locator('#quest-rows .detailrow').count(),8);await page.locator('#quest-details summary').tap();await page.locator('#skills-link').tap();assert.equal(await page.locator('#skill-rows .detailrow').count(),6);const after=await snapshot();await page.reload();assert.deepEqual(await snapshot(),after);assert.equal(await read(),expected);
   const bounds=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const q=e.getBoundingClientRect();return q.right>document.documentElement.clientWidth+1||q.left< -1}).map(e=>({tag:e.tagName,id:e.id,cls:e.className,right:Math.round(e.getBoundingClientRect().right)})).slice(0,12)}));assert.ok(bounds.scroll<=bounds.width+1,'HQ horizontal overflow '+JSON.stringify(bounds));
   for(const el of await page.locator('main a,main button,summary').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44,'Small touch target '+await el.innerText())}
   assert.deepEqual(errors,[]);await ctx.close();console.log('PASS',engine,width+'x'+height,'real order handoff, approve, fulfill, ledger reconciliation, isolated campaigns, reload and touch targets');

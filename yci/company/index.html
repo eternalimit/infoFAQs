@@ -14,11 +14,19 @@
 details{background:white;border:1px solid var(--border);border-radius:12px;margin-top:8px;padding:0 12px}summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:750;cursor:pointer;font-size:13px}summary::after{content:'+';font-size:17px}details[open] summary::after{content:'−'}.detailbody{padding:0 0 10px}.detailrow{display:flex;justify-content:space-between;padding:6px 0;gap:9px;border-top:1px solid #e1e9e1;font-size:12px}.detailrow b{font-variant-numeric:tabular-nums;text-align:right;min-width:0;overflow-wrap:anywhere}.detailrow span{min-width:0;overflow-wrap:anywhere}.foot{font-size:11px;color:var(--muted);margin:13px 0 0}#error{overflow-wrap:anywhere;font-size:13px;background:#fbe9e1;color:#7b2d1d;padding:10px;border-radius:10px;margin-top:12px}#refresh{display:inline-flex;align-items:center;min-height:44px;background:none;border:0;color:var(--green);font-size:13px;font-weight:750;padding:0 5px}
 @media(min-width:750px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.wrap{padding-inline:20px}.company{padding:19px}.figures strong{font-size:20px}.card-data{min-height:100px}.minor{font-size:13px}}
 @media(max-width:350px){header{padding-inline:10px}.mark{width:36px;height:36px;flex:0 0 36px;font-size:20px}.head{gap:5px}.brand{gap:6px}.home{font-size:12px}.open{padding-inline:9px}.wrap{padding-inline:9px}.card-title,.card-data{padding-inline:9px}.card-title h3{font-size:12px}.tag{font-size:10px}.company{padding:12px}.figures strong{font-size:13px}}
+/* One next job, with the career path tucked away. */
+.quest{margin:14px 0 10px;background:#143c35;border:1px solid #214c40;color:white;border-radius:16px;padding:13px 14px;box-shadow:0 4px 14px #103b2920}.quest-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#c3ded0;font-weight:750}.quest-top span{min-width:0;overflow-wrap:anywhere}.quest progress{width:100%;height:8px;display:block;margin:8px 0 12px;border:0;border-radius:8px;overflow:hidden;background:#496c60;accent-color:#e3c26f}.quest progress::-webkit-progress-bar{background:#496c60}.quest progress::-webkit-progress-value{background:#e3c26f}.quest progress::-moz-progress-bar{background:#e3c26f}.quest-main{display:flex;align-items:center;gap:10px;justify-content:space-between}.quest-main>div{min-width:0;flex:1}.quest h2{font-size:19px;margin:0 0 3px;line-height:1.18;overflow-wrap:anywhere}.quest p{font-size:13px;color:#d9e8df;margin:3px 0;overflow-wrap:anywhere}.quest .open{background:#e3c26f;color:#18352e;max-width:42%}.quest .open[hidden]{display:none}.quest details{background:transparent;border:0;border-top:1px solid #496c60;border-radius:0;padding:0;margin:8px 0 0}.quest summary{color:#e3eadd}.quest .detailrow{border-color:#496c60}.quest .detailrow b{color:#e3c26f}.quest-note{color:#c3ded0;font-size:12px}
 </style>
 </head>
 <body>
 <header><div class="head"><div class="brand"><div class="mark" aria-hidden="true">Y.</div><div><h1>YOUR.COMPANY</h1><small>Company HQ</small></div></div><a class="home" href="/#your-zone">YOUR.ZONE</a></div></header>
 <main class="wrap">
+<section class="quest" aria-label="Business quests">
+<div class="quest-top"><span id="quest-rank">Business career</span><span id="quest-count">Checking jobs</span></div>
+<progress id="quest-progress" max="8" value="0" aria-label="Completed business quests"></progress>
+<div class="quest-main"><div><h2 id="quest-title">Your next job</h2><p id="quest-target">Checking records</p><span id="quest-evidence" class="quest-note"></span></div><a class="open" id="quest-action" href="/yci/customer/">Start job ›</a></div>
+<details id="quest-details"><summary>Career path</summary><div class="detailbody" id="quest-rows"></div><p>Progress follows your current saved campaigns and fulfilled orders.</p></details>
+</section>
 <div class="heading"><h2>Company books</h2><span id="ledger-status" class="tag">Checking records</span></div>
 <section class="company" aria-label="Company ledger">
 <div class="company-top"><div><span>Cash available</span><div class="cash" id="cash">—</div></div><a class="open" href="/yci/console/">Manage company ›</a></div>
@@ -39,8 +47,8 @@ details{background:white;border:1px solid var(--border);border-radius:12px;margi
 <script src="/yci/core/financial.js?v=company-001"></script>
 <script src="/yci/core/customer.js?v=company-001"></script>
 <script src="/games/your-factory/engine.js?v=career-20261217-5-shared"></script>
-<script src="/yci/core/factory-skills.js?v=company-001"></script>
-<script src="/yci/core/company.js?v=company-001"></script>
+<script src="/yci/core/factory-skills.js?v=company-002-quests"></script>
+<script src="/yci/core/company.js?v=company-002-quests"></script>
 <script>
 'use strict';
 (()=>{
@@ -51,6 +59,12 @@ function render(){
  const issues=[];let r;
  try{r=CompanyHQ.capture(k=>localStorage.getItem(k),{Y:window.YCI,C:window.Customer,G:window.FACTORY,Skills:window.FactorySkills})}
  catch(e){$('error').hidden=false;$('error').textContent='Company records could not be loaded. '+e.message;return}
+ const q=CompanyHQ.quests(r),next=q.next;
+ set('quest-rank',q.rank);set('quest-count',q.completed+'/'+q.total+' jobs complete');$('quest-progress').value=q.completed;
+ set('quest-title',next?next.title:'Business career complete!');set('quest-target',next?next.target:'You earned all eight business milestones.');
+ set('quest-evidence',next?next.progress:'All credentials and milestones earned.');
+ const action=$('quest-action');action.hidden=!next||next.blocked;if(next)action.href=next.url;
+ $('quest-rows').replaceChildren();for(const e of q.entries)row($('quest-rows'),e.title,e.done?'Earned ✓':e.progress);
  const books=r.company,crm=r.customer,shop=r.shop,factory=r.factory;
  function card(a,id,format,detail){set(id+'-value',a.status==='ok'?format(a.value):a.status==='missing'?'Not started':'Unavailable');set(id+'-sub',a.status==='ok'?detail(a.value):a.status==='missing'?'Open to begin':'Record needs review');if(a.status==='unavailable')issues.push(id+': '+a.reason)}
  const s=books.value||{};
@@ -61,7 +75,7 @@ function render(){
  card(crm,'customer',v=>dollars(v.open),v=>num(v.accounts)+' customers · '+num(v.followups)+' follow-ups');
  card(shop,'shop',v=>dollars(v.operating),v=>num(v.weeks)+' settled week'+(v.weeks===1?'':'s')+' · '+num(v.locations)+' shops');
  card(factory,'factory',v=>dollars(v.operating),v=>num(v.weeks)+' settled weeks · Level '+v.level);
- card(factory,'skill',v=>num(v.skills.total)+' XP',v=>v.skills.credentials+'/12 credentials');
+ card(factory,'skill',v=>v.skills.credentials+'/12 credentials',v=>num(v.skills.total)+' XP');
  if(factory.status==='unavailable')issues.pop();
  $('skill-rows').replaceChildren();if(factory.status==='ok')for(const v of factory.value.skills.values)row($('skill-rows'),v.name,'Lv '+v.rank+' · '+num(v.xp)+' XP');else row($('skill-rows'),'Factory campaign',factory.status==='missing'?'Start playing to earn XP':'Unavailable');
  const f=$('financial-rows');f.replaceChildren();if(books.status==='ok'){row(f,'Company assets',dollars(s.assets));row(f,'Company liabilities',dollars(s.liabilities));row(f,'Company equity',dollars(s.equity));row(f,'Journal entries',num(s.ledgerEntries))}

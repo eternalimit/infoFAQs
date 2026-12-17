@@ -70,3 +70,32 @@ test('storage denied or corrupted records are unavailable, not converted into fa
  const r=HQ.capture(()=>{throw Error('storage denied')},deps);for(const k of Object.keys(r))assert.equal(r[k].status,'unavailable');
  const isolated=read(new Map([[K.factory,'not json'],[K.shop,'{}']]));assert.equal(isolated.company.status,'ok');assert.equal(isolated.shop.status,'unavailable');assert.equal(isolated.factory.status,'unavailable');
 });
+
+test('all eight career jobs require independently played evidence; no claims, elapsed time or new currency',()=>{
+ const map=new Map(),q=()=>HQ.quests(read(map));
+ const before=q();assert.equal(before.completed,0);assert.equal(before.next.id,'customer-order');assert.equal(before.rank,'Entrepreneur');
+ let crm=C.prepareWin(C.seed('2026-12-17'),'DEAL-1',baseline);
+ map.set(K.customer,JSON.stringify(crm));assert.equal(q().completed,0,'pending order not booked');
+ const one=C.handoff(crm,'DEAL-1',Y.baseline.state,Y);crm=one.crm;
+ map.set(K.customer,JSON.stringify(crm));map.set(K.company,C.envelope(one.state,Y));assert.equal(q().completed,1);assert.equal(q().next.id,'customer-delivery');
+ const ord=one.receipt.sales.orders.find(o=>o.id==='CRM-DEAL-1');
+ const approved=Y.workflow.transition(one.state,{action:'approve-sale',id:ord.id,fingerprint:ord.fingerprint,approver:'SIMULATION-OWNER'});
+ map.set(K.company,C.envelope(approved.next,Y));assert.equal(q().completed,1,'approval is not delivery');
+ const done=Y.workflow.transition(approved.next,{action:'fulfill-sale',id:ord.id});
+ map.set(K.company,C.envelope(done.next,Y));assert.equal(q().completed,2);assert.equal(q().next.id,'shop-profit');
+ let s=Shop.enableLive(Shop.create('self','diaz',21),3);
+ map.set(K.shop,JSON.stringify(s));assert.equal(q().completed,2);
+ while(s.status==='playing'){
+  s=Shop.expand(s)||s;s=Shop.upgrade(s,'cold')||s;s=Shop.upgrade(s,'loyalty')||s;s=Shop.staffChange(s,'cashier',true)||s;s=Shop.staffChange(s,'stocker',true)||s;
+  s=Shop.amend(s,'event',0,true);s=Shop.amend(s,'marketing',0,200);
+  for(let i=0;i<Shop.PRODUCTS.length;i++){const p=Shop.PRODUCTS[i];let best=s.prices[i],score=-Infinity;for(let price=p.min;price<=p.max;price+=.5){const t=Shop.amend(s,'price',i,price),d=Shop.estimate(t,i),x=Shop.quote(t,i,Math.max(0,Math.ceil(d*1.06)-t.stock[i])),sold=Math.min(d,x.filled+t.stock[i]),v=sold*price-x.cost-(d-sold)*2;if(v>score){score=v;best=price}}s=Shop.amend(s,'price',i,best)}
+  s=Shop.startShift(Shop.auto(s));while(s.shift.tick<Shop.SHIFT_TICKS){s=Shop.stepShift(s);s=Shop.assistCheckout(s)||s} s=Shop.finishShift(s);
+ }
+ assert.equal(s.status,'won');map.set(K.shop,JSON.stringify(s));assert.equal(q().completed,5);
+ const f=Factory.createCareer('self',42);map.set(K.factory,JSON.stringify(f));assert.equal(q().completed,5);assert.equal(Skills.nextAssignment(f).xpNeeded,20);
+ let idle=Factory.start(f);while(idle.shift.tick<Factory.TICKS)idle=Factory.tick(idle);idle=Factory.close(idle);map.set(K.factory,JSON.stringify(idle));assert.equal(q().completed,5);
+ const played=playFactory().s;map.set(K.factory,JSON.stringify(played));assert.equal(Skills.nextAssignment(played),null);
+ const raw=JSON.stringify([...map]),result=q();assert.equal(result.completed,8);assert.equal(result.next,null);assert.equal(result.rank,'Director');assert.deepEqual(q(),result);assert.equal(JSON.stringify([...map]),raw);
+ map.set(K.factory,'broken');const blocked=q();assert.equal(blocked.completed,5);assert.equal(blocked.next.blocked,true);
+ console.log('Complete 8/8 career milestones with settled customer, shop and factory evidence; idle shift earns none.');
+});
