@@ -22,7 +22,7 @@ try{
   await page.locator('button[data-tab="pipeline"]').tap();await page.locator('button[data-action="win"][data-id="DEAL-1"]').tap();await page.getByRole('button',{name:'Send order',exact:true}).tap();
   await page.getByText('CRM-DEAL-1',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>!!localStorage.getItem('yci-console-001')),true);
   await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');assert.equal(await read(),initial);
-  await page.getByRole('link',{name:'Manage company ›'}).tap();await page.waitForURL('**/yci/console/');await page.locator('button[data-tab="work"]').tap();
+  await page.getByRole('link',{name:'Manage company ›'}).tap();await page.waitForURL('**/yci/console/');await page.locator('nav button[data-tab="work"]').tap();
   await page.locator('button[data-action="approve"][data-id="CRM-DEAL-1"]').tap();await page.locator('button[data-action="execute"][data-id="CRM-DEAL-1"]').tap();
   await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');
   const expected='$'+(Number(initial.replace(/[^0-9.]/g,''))+3.50).toFixed(2);assert.equal(await read(),expected);assert.equal(await page.locator('#ledger-status').innerText(),'Books balanced');
