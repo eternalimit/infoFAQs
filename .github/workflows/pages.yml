@@ -110,11 +110,11 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Verify live production sitemap and robots
+      - name: Verify live production homepage, sitemap and robots
         shell: bash
         run: |
           set -euo pipefail
-          for path in sitemap.xml robots.txt; do
+          for path in index.html sitemap.xml robots.txt; do
             url="https://infofaqs.com/$path"
             ok=0
             for attempt in $(seq 1 12); do
