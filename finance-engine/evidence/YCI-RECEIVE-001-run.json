@@ -1,0 +1,175 @@
+{
+  "result": "PASS",
+  "checks": 103,
+  "processes": 26,
+  "receipt": {
+    "workOrder": "YCI-RECEIVE-001",
+    "simulationOnly": true,
+    "approvalFingerprint": "0146c2070566cf3265655551d0be53357974d40c377e3043e4d3ed4a1dfa7d11",
+    "status": "STORED",
+    "inspection": {
+      "inspected": 3,
+      "accepted": 3,
+      "rejected": 0
+    },
+    "authorizedCost": 375,
+    "receiving": {
+      "qty": 0,
+      "cost": 0
+    },
+    "stored": {
+      "qty": 3,
+      "cost": 375
+    },
+    "statements": {
+      "cash": 9625,
+      "inventory": 375,
+      "equipment": 0,
+      "revenue": 0,
+      "cogs": 0,
+      "waste": 0,
+      "expenses": 0,
+      "interest": 0,
+      "operating": 0,
+      "net": 0,
+      "assets": 10000,
+      "liabilities": 0,
+      "equity": 10000,
+      "balanced": true
+    },
+    "journal": [
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:fund",
+          "type": "fund",
+          "amount": 10000
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 10000,
+            "credit": 0
+          },
+          {
+            "account": "capital",
+            "debit": 0,
+            "credit": 10000
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:receive",
+          "type": "buy",
+          "sku": "receiving.YCI-RECEIVE-001",
+          "qty": 3,
+          "amount": 375
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 0,
+            "credit": 375
+          },
+          {
+            "account": "inventory",
+            "debit": 375,
+            "credit": 0
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:store",
+          "type": "produce",
+          "sku": "stock.rice",
+          "qty": 3,
+          "inputs": [
+            {
+              "sku": "receiving.YCI-RECEIVE-001",
+              "qty": 3
+            }
+          ],
+          "conversionCost": 0
+        },
+        "lines": []
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "action": "initialize",
+      "status": "AWAITING_APPROVAL",
+      "cash": 10000
+    },
+    {
+      "action": "unapproved receiving",
+      "rejection": "Receiving requires an unused approved work order"
+    },
+    {
+      "action": "mismatched approval",
+      "rejection": "Approval missing or mismatched"
+    },
+    {
+      "action": "duplicate approval",
+      "rejection": "Approval missing or mismatched"
+    },
+    {
+      "action": "receive",
+      "status": "RECEIVED",
+      "quantity": 3,
+      "cost": 375,
+      "cash": 9625
+    },
+    {
+      "action": "duplicate receiving",
+      "rejection": "Receiving requires an unused approved work order"
+    },
+    {
+      "action": "premature storage",
+      "rejection": "Storage requires a passed inspection"
+    },
+    {
+      "action": "invalid QC count",
+      "rejection": "Invalid accepted quantity"
+    },
+    {
+      "action": "quality inspection",
+      "status": "QC_PASSED",
+      "inspected": 3,
+      "accepted": 3,
+      "rejected": 0
+    },
+    {
+      "action": "concurrent-writer lock",
+      "rejection": "State is locked; check active writer"
+    },
+    {
+      "action": "duplicate storage",
+      "rejection": "Storage requires a passed inspection"
+    },
+    {
+      "action": "storage and fresh-process readback",
+      "status": "STORED",
+      "stored": {
+        "qty": 3,
+        "cost": 375
+      },
+      "cash": 9625,
+      "purchasePostings": 1
+    },
+    {
+      "action": "failed QC storage",
+      "rejection": "Storage requires a passed inspection"
+    },
+    {
+      "action": "insufficient virtual cash",
+      "rejection": "Insufficient cash"
+    },
+    {
+      "action": "corrupted state checksum",
+      "rejection": "State checksum mismatch"
+    }
+  ],
+  "stateSha256": "1132674842318460322fcc81940174c6132a21063c50c491bf42990cb3a6dbb5"
+}
