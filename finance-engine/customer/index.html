@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122f35"><title>YOUR.CUSTOMER</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="app"><aside class="sidebar"><a class="brand" href="/#your-zone"><span class="logo">Y.</span><span>YOUR.CUSTOMER<small>Sales & customer relations</small></span></a>
+<nav aria-label="Customer workspace"><button data-tab="overview" class="selected"><span>Overview</span></button><button data-tab="pipeline"><span>Pipeline</span></button><button data-tab="accounts"><span>Customers</span></button><button data-tab="activities"><span>Follow-ups</span><b id="tasks-count"></b></button><button data-tab="orders"><span>Orders</span></button><button data-tab="team"><span>Sales team</span></button></nav>
+<div class="side-bottom"><a href="/yci/console/">Open YOUR.MANAGER <span>↗</span></a><a href="/#your-zone">YOUR.ZONE <span>↗</span></a></div></aside>
+<main><header><div><p class="eyebrow">YOUR.CUSTOMER</p><h1 id="title">Sales overview</h1></div><button class="primary" data-action="new-deal">+ New opportunity</button></header>
+<div id="notice" role="status" hidden></div><div id="view" aria-live="polite"></div><footer><span id="saved">Checking workspace</span><span id="company-status"></span></footer></main></div>
+<dialog id="dialog"><form id="dialog-form"><div class="modal-header"><h2 id="dialog-title"></h2><button type="button" class="ghost" data-action="close-dialog" aria-label="Close">×</button></div><div id="dialog-body"></div><div id="dialog-error" role="alert"></div><div class="modal-actions"><button type="button" class="secondary" data-action="close-dialog">Cancel</button><button type="submit" class="primary" id="dialog-submit">Save</button></div></form></dialog>
+<script src="kernel.js"></script><script src="core.js"></script><script src="ui.js"></script></body></html>

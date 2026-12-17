@@ -1,0 +1,33 @@
+name: Validate YOUR.CUSTOMER
+on:
+  push:
+    branches: [staging/yci-customer-001]
+permissions:
+  contents: read
+jobs:
+  customer-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify customer core and ledger handoff
+        run: |
+          set -euo pipefail
+          mkdir -p customer-preview/yci/customer customer-preview/yci/console
+          node finance-engine/customer/test.js | tee customer-preview/core-results.json
+          node finance-engine/customer/build.js customer-preview/yci/customer/index.html
+          node finance-engine/console/build.js /tmp/customer-console customer-preview/yci/console/index.html
+          node finance-engine/console/test-kernel.js /tmp/customer-console | tee customer-preview/console-results.json
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Test customer-to-manager integration in actual browsers
+        run: |
+          set -euo pipefail
+          node finance-engine/customer/test-browser.js customer-preview | tee customer-preview/browser-results.json
+      - name: Preserve verification and product artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: your-customer-qualification
+          path: customer-preview
