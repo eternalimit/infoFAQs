@@ -13,7 +13,7 @@ function metrics(orders){
    held:all.filter(o=>o.status==='QC_HOLD').reduce((a,o)=>add(a,o.qty),0)
  };
 }
-function execute(ledger,orders,step,source){
+function execute(ledger,orders,step,source,expenseCommitments=0){
  const stock='stock.'+source.sku;
  if(step.action==='purchase-order'){
    const x=step.order;if(!x)throw Error('Purchase order details required');
@@ -29,7 +29,7 @@ function execute(ledger,orders,step,source){
  switch(step.action){
    case 'approve-purchase':
      if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Purchase approval missing or mismatched');
-     if(o.amount>F.statements(ledger).cash-metrics(orders).committedCash)throw Error('Insufficient uncommitted virtual cash');
+     if(o.amount>F.statements(ledger).cash-metrics(orders).committedCash-expenseCommitments)throw Error('Insufficient uncommitted virtual cash');
      o.status='APPROVED';return ledger;
    case 'cancel-purchase':
      if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unreceived purchase orders can be cancelled');
@@ -63,10 +63,11 @@ function plan(receipt,policy){
  const target=positive(policy.targetStock,'target stock'),unitCost=positive(policy.unitCost,'forecast unit cost'),point=policy.reorderPoint;
  if(target<=point)throw Error('Target stock must exceed reorder point');
  const available=receipt.sales?.available??receipt.stored.qty;
- const {committedCash=0,inbound=0,held=0}=receipt.replenishment||{};
+ const {committedCash:purchaseCommitments=0,inbound=0,held=0}=receipt.replenishment||{};
+ const committedCash=add(purchaseCommitments,receipt.expenses?.committedCash||0);
  const cash=receipt.statements.cash,uncommittedCash=cash-committedCash,position=add(available,inbound);
  const qty=held||available>point?0:Math.min(Math.max(0,target-position),Math.floor(uncommittedCash/unitCost));
  const decision=held?'REVIEW_QC':available>point?'HOLD_STOCK':position>=target?'AWAIT_INBOUND':qty?'REQUEST_PURCHASE':'HOLD_CASH';
  return {simulationOnly:true,decision,available,inbound,held,cash,committedCash,uncommittedCash,reorderPoint:point,targetStock:target,unitCost,proposedQty:qty,proposedCost:qty*unitCost,requiresApproval:qty>0};
 }
-module.exports={actions,execute,report,plan};
+module.exports={actions,execute,report,plan,metrics};
