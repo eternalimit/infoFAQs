@@ -1,6 +1,6 @@
 /* YCI simulated workforce skill: inventory receiving and quality inspection. */
 'use strict';
-const F=require('./engine'), Sales=require('./employee-sales'), Replenishment=require('./employee-replenishment');
+const F=require('./engine'), Sales=require('./employee-sales'), Replenishment=require('./employee-replenishment'), Expenses=require('./employee-expenses');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const digest=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function validateOrder(x){
@@ -16,7 +16,7 @@ function replay(state){
   const o=validateOrder(state.order),fingerprint=digest(o),amount=o.qty*o.unitCost;
   const stored='stock.'+o.sku,receiving='receiving.'+o.id;
   let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null;
-  const salesOrders=new Map(),purchaseOrders=new Map();
+  const salesOrders=new Map(),purchaseOrders=new Map(),expenseOrders=new Map();
   ledger=F.apply(ledger,{id:o.id+':fund',type:'fund',amount:o.openingCash});
   for(const step of state.steps){
     switch(step.action){
@@ -45,7 +45,11 @@ function replay(state){
         }
         if(Replenishment.actions.includes(step.action)){
           if(status!=='STORED')throw Error('Replenishment requires cleared initial stock');
-          ledger=Replenishment.execute(ledger,purchaseOrders,step,o);break;
+          ledger=Replenishment.execute(ledger,purchaseOrders,step,o,Expenses.committed(expenseOrders));break;
+        }
+        if(Expenses.actions.includes(step.action)){
+          if(status!=='STORED')throw Error('Operating expenses require an established company');
+          ledger=Expenses.execute(ledger,expenseOrders,step,o,Replenishment.metrics(purchaseOrders).committedCash);break;
         }
         throw Error('Unknown skill action');
     }
@@ -55,7 +59,8 @@ function replay(state){
   return {workOrder:o.id,simulationOnly:true,approvalFingerprint:fingerprint,status,inspection,authorizedCost:amount,
     receiving:ledger.inventory[receiving]||F.pool(),stored:ledger.inventory[stored]||F.pool(),
     statements,journal:ledger.journal,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
-    ...(purchaseOrders.size?{replenishment:Replenishment.report(ledger,purchaseOrders)}:{})};
+    ...(purchaseOrders.size?{replenishment:Replenishment.report(ledger,purchaseOrders)}:{}),
+    ...(expenseOrders.size?{expenses:Expenses.report(ledger,expenseOrders,Replenishment.metrics(purchaseOrders).committedCash)}:{})};
 }
 function transition(state,step){
   // Derive from the immutable action log. Invalid or duplicate commands cannot write.
@@ -91,9 +96,10 @@ function exclusive(file,fn){
   try{return fn()}finally{fs.rmdirSync(lock)}
 }
 function cli([command,file,...args]){
-  if(!command||!file)throw Error('Usage: node employee-receiving.js <init|approve|receive|inspect|store|sales-order|approve-sale|fulfill-sale|cancel-sale|purchase-order|approve-purchase|receive-purchase|inspect-purchase|store-purchase|cancel-purchase|manager-plan|status> <state-file> [value]');
+  if(!command||!file)throw Error('Usage: node employee-receiving.js <init|approve|receive|inspect|store|sales-order|approve-sale|fulfill-sale|cancel-sale|purchase-order|approve-purchase|receive-purchase|inspect-purchase|store-purchase|cancel-purchase|expense-order|approve-expense|pay-expense|cancel-expense|manager-plan|manager-financials|status> <state-file> [value]');
   file=path.resolve(file);
   if(command==='status'){if(args.length)throw Error('Unexpected arguments');return replay(load(file))}
+  if(command==='manager-financials'){if(args.length)throw Error('Unexpected arguments');return Expenses.financials(replay(load(file)))}
   if(command==='manager-plan'){if(args.length!==1)throw Error('Manager plan requires a policy');return Replenishment.plan(replay(load(file)),JSON.parse(args[0]))}
   return exclusive(file,()=>{
     if(command==='init'){
@@ -112,6 +118,9 @@ function cli([command,file,...args]){
     else if(command==='approve-purchase'&&args.length===2)step={action:command,id:args[0],fingerprint:args[1],approver:'SIMULATION-OWNER'};
     else if(command==='inspect-purchase'&&args.length===2&&/^\d+$/.test(args[1]))step={action:command,id:args[0],accepted:Number(args[1])};
     else if(['receive-purchase','store-purchase','cancel-purchase'].includes(command)&&args.length===1)step={action:command,id:args[0]};
+    else if(command==='expense-order'&&args.length===1)step={action:command,order:JSON.parse(args[0])};
+    else if(command==='approve-expense'&&args.length===2)step={action:command,id:args[0],fingerprint:args[1],approver:'SIMULATION-OWNER'};
+    else if(['pay-expense','cancel-expense'].includes(command)&&args.length===1)step={action:command,id:args[0]};
     else throw Error('Invalid command or arguments');
     const {next,receipt}=transition(state,step);persist(file,next);return receipt;
   });
