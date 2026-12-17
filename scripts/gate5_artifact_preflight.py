@@ -5,11 +5,12 @@ import hashlib
 import json
 import re
 import sys
+import subprocess
 import xml.etree.ElementTree as ET
 from urllib.parse import urlsplit, unquote
 
 root = Path("_site")
-required = ["index.html", "site-index.html", "site-index.json", "404.html", "robots.txt", "robot.txt", "sitemap.xml",
+required = ["index.html", "site-index.html", "site-index.json", "404.html", "robots.txt", "robot.txt", "sitemap.xml", "sitemap_index.html", "sitemap_index.xml",
             "business-profile.json", "CNAME", "catbot100.html", "10-faqs.html",
             "marketplace.html", "marketplace-preview.html", "writing-assistant.html", "images/infoFAQs_logo_full.png", "top-sites.html", "data/top-sites.json", "craft-engine.mjs", "artifact-library.mjs", "mine/uni/index.html",
             "gateway/genesis/index.html", "gateway/genesis/README.md",
@@ -39,6 +40,8 @@ if (root / "index.html").is_file():
     home = (root / "index.html").read_text(encoding="utf-8")
     if 'href="marketplace.html"' not in home:
         errors.append("Homepage does not link to final marketplace")
+    if 'href="/yci/company/"' not in home:
+        errors.append("Homepage does not link to YOUR.COMPANY")
     if 'href="/games/your-shop/"' not in home:
         errors.append("Homepage does not link to YOUR.SHOP")
     if 'href="/games/your-factory/"' not in home:
@@ -164,6 +167,8 @@ for name in required:
     p = root / name
     if p.is_file() and name != ".nojekyll":
         print(f"SHA256 {hashlib.sha256(p.read_bytes()).hexdigest()} {name}")
+if subprocess.run([sys.executable, "scripts/validate-site-navigation.py", str(root)]).returncode != 0:
+    errors.append("Public navigation and sitemap index reconciliation failed")
 if errors:
     for error in errors:
         print("ERROR:", error, file=sys.stderr)

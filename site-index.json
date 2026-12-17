@@ -19,6 +19,11 @@
       "description": "CATBOT100 project page."
     },
     {
+      "title": "YOUR.COMPANY — Business Career",
+      "url": "https://infofaqs.com/yci/company/",
+      "description": "Build a business career, complete quests and review company results."
+    },
+    {
       "title": "YOUR.SHOP — Farm to Fortune",
       "url": "https://infofaqs.com/games/your-shop/",
       "description": "Original YCI retail-management game."
@@ -27,6 +32,16 @@
       "title": "YOUR.FACTORY — Tuna Cannery",
       "url": "https://infofaqs.com/games/your-factory/",
       "description": "Original YCI interactive manufacturing game."
+    },
+    {
+      "title": "YOUR.MANAGER",
+      "url": "https://infofaqs.com/yci/console/",
+      "description": "Manage company operations, inventory, orders and finances."
+    },
+    {
+      "title": "YOUR.CUSTOMER",
+      "url": "https://infofaqs.com/yci/customer/",
+      "description": "Win sales opportunities and fulfill customer orders."
     },
     {
       "title": "Receipts",
@@ -62,6 +77,11 @@
       "title": "ERS Control Test",
       "url": "https://infofaqs.com/ers-control-test.html",
       "description": "Published ERS control-test record."
+    },
+    {
+      "title": "Sitemap",
+      "url": "https://infofaqs.com/sitemap_index.html",
+      "description": "Browse the public page list and XML sitemap."
     }
   ],
   "copyright": "© 2026 Richard Stein. All Rights Reserved."

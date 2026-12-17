@@ -2,10 +2,14 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://infofaqs.com/</loc></url>
   <url><loc>https://infofaqs.com/site-index.html</loc></url>
+  <url><loc>https://infofaqs.com/sitemap_index.html</loc></url>
   <url><loc>https://infofaqs.com/infofaq/</loc></url>
   <url><loc>https://infofaqs.com/catbot100.html</loc></url>
+  <url><loc>https://infofaqs.com/yci/company/</loc></url>
   <url><loc>https://infofaqs.com/games/your-shop/</loc></url>
   <url><loc>https://infofaqs.com/games/your-factory/</loc></url>
+  <url><loc>https://infofaqs.com/yci/console/</loc></url>
+  <url><loc>https://infofaqs.com/yci/customer/</loc></url>
   <url><loc>https://infofaqs.com/receipt/</loc></url>
   <url><loc>https://infofaqs.com/10-faqs.html</loc></url>
   <url><loc>https://infofaqs.com/mine/uni/</loc></url>
