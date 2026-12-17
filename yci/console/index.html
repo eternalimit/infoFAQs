@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#132b32"><title>YCI · Management Console</title><meta name="description" content="Manage company operations using a reconciled financial ledger."><style>
+:root{color-scheme:light;--nav:#132b32;--nav2:#203c42;--ink:#18333a;--muted:#61747a;--paper:#fff;--bg:#eef3f1;--line:#d6e2de;--green:#176b54;--green-soft:#e4f2ec;--gold:#dfb554;--amber:#805707;--red:#a43a3a;--r:15px;--shadow:0 2px 8px #132b3209}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #d4a72f;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed}h1,h2,h3,p{margin:0}h1{font-size:clamp(1.65rem,3vw,2.3rem);line-height:1.1;letter-spacing:-.05em}h2{font-size:1.24rem;letter-spacing:-.025em}h3{font-size:1rem}small,.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:235px minmax(0,1fr);min-height:100vh}.rail{background:var(--nav);color:white;position:sticky;top:0;height:100vh;padding:30px 18px 20px;display:flex;flex-direction:column;gap:35px}.brand{display:flex;align-items:center;gap:10px}.mark{width:44px;height:44px;display:grid;place-items:center;flex:none;border-radius:12px;background:var(--gold);color:var(--nav);font-weight:900;font-size:1.65rem;letter-spacing:-.13em;padding-right:4px}.brand strong{display:block;font-size:14px;letter-spacing:.015em}.brand small{display:block;color:#afc5c4;font-size:12px}.rail nav{display:grid;gap:5px}.nav{border:0;color:#c0d3d3;background:transparent;display:flex;align-items:center;gap:10px;text-align:left;padding:12px 13px;border-radius:9px;font-weight:650;min-height:48px;font-size:15px}.nav:hover,.nav.active{background:var(--nav2);color:white}.nav.active{box-shadow:inset 3px 0 #e0ba5d}.nav-icon{width:22px;text-align:center;font-size:20px;font-weight:600}.nav-count{margin-left:auto;background:#dcb560;color:#17343a;font-size:12px;min-width:19px;text-align:center;border-radius:6px}.nav-count:empty{display:none}.rail-foot{margin-top:auto;display:flex;gap:8px;align-items:center;color:#bbd0ce;font-size:13px}.dot{height:8px;width:8px;border-radius:50%;background:#68d1a4}.main{width:100%;max-width:1280px;padding:34px clamp(18px,4vw,56px) 24px;margin:0 auto}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:25px}.context{font-size:12px;color:var(--muted);font-weight:800;letter-spacing:.11em;margin-bottom:6px}.top-actions{display:flex;gap:8px;flex:none}.quiet,.primary,.secondary,.danger{border-radius:9px;border:1px solid var(--line);font-weight:700;min-height:44px;padding:9px 14px;white-space:nowrap}.quiet,.secondary{background:white;color:var(--ink)}.quiet:hover,.secondary:hover{background:#f1f7f4}.primary{background:var(--green);border-color:var(--green);color:white}.primary:hover{background:#115642}.danger{background:#fff2f0;color:var(--red);border-color:#edc6c3}.more{font-weight:900;letter-spacing:2px}.notice{padding:10px 14px;border:1px solid #a0cfb7;background:var(--green-soft);border-radius:10px;margin-bottom:16px;color:#155741;overflow-wrap:anywhere}.notice.error{background:#fff1ef;border-color:#dca2a1;color:var(--red)}[hidden]{display:none!important}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.metric,.panel{background:white;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}.metric{padding:16px;min-width:0}.metric .label{font-size:14px;color:var(--muted);font-weight:650}.metric strong{display:block;font-size:clamp(1.35rem,3.1vw,2rem);letter-spacing:-.06em;font-variant-numeric:tabular-nums;line-height:1.25;margin:7px 0 3px;overflow-wrap:anywhere}.metric small{font-size:12px}.positive{color:var(--green)}.negative{color:var(--red)}.two{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:16px;align-items:start}.stack{display:grid;gap:16px}.panel{padding:20px;min-width:0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px}.panel-head h2{min-width:0}.sub{font-size:14px;color:var(--muted)}.numbers{font-variant-numeric:tabular-nums;font-weight:750}.statement{width:100%;border-collapse:collapse;font-size:15px}.statement td{padding:10px 0;border-bottom:1px solid #e5ece9}.statement td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:650;padding-left:10px}.statement tr:last-child td{border-bottom:0;font-weight:800}.total{color:var(--green)}.bar{height:14px;border-radius:5px;overflow:hidden;display:flex;background:#dce8e3;margin:14px 0 7px}.bar>span{height:100%;display:block}.bar .cost{background:#8aa09b}.bar .overhead{background:#e1b85f}.bar .profit{background:#25856a}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px; margin:8px 0 16px}.jump{background:white;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 10px;text-align:left;min-height:76px;display:flex;flex-direction:column;gap:4px}.jump:hover{border-color:var(--green)}.jump strong{font-size:15px}.jump span{font-size:13px;color:var(--muted)}.chip{border-radius:6px;padding:4px 8px;font-size:12px;display:inline-block;font-weight:750;background:#e5ece9;color:#456161;white-space:nowrap}.chip.ok{background:var(--green-soft);color:var(--green)}.chip.wait{background:#fff2ce;color:var(--amber)}.chip.fail{background:#fde7e6;color:var(--red)}.work-card{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}.work-card+.work-card{margin-top:10px}.work-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.work-top h3{font-size:15px}.work-top small{overflow-wrap:anywhere;display:block;font-size:12px}.work-body{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}.work-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.work-actions .secondary,.work-actions .primary{font-size:14px;min-height:43px;padding:8px 12px}.work-actions input{width:85px}.segments{display:flex;gap:4px;padding:4px;background:#e6eeea;border-radius:11px;margin-bottom:19px}.segments button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:700;font-size:14px;padding:9px 5px;border-radius:8px;min-height:42px}.segments button.active{background:white;box-shadow:var(--shadow);color:var(--ink)}.fields{display:grid;gap:14px}.fields label,.upload{font-weight:650;display:grid;gap:6px;font-size:14px}.fields input,.fields select,input[type=number]{border:1px solid #b7cbc4;background:#fbfdfc;border-radius:9px;padding:11px 12px;min-height:44px;min-width:0;width:100%;color:var(--ink)}.fields .primary{width:100%}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.inline-stat{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e5ece9}.inline-stat:last-child{border:0}.empty{background:#f3f7f5;border:1px dashed #c5d6d0;border-radius:10px;padding:18px;font-size:14px;color:var(--muted)}.product{display:flex;align-items:center;gap:14px;margin-bottom:14px}.product-icon{background:#e8f2eb;width:56px;height:56px;display:grid;place-items:center;border-radius:13px;color:#34674f;font-weight:800;font-size:1.2rem;flex:none}.stock-num{font-size:2.2rem;font-weight:800;letter-spacing:-.06em}.ledger-entry{border-bottom:1px solid var(--line);padding:12px 0}.ledger-entry:last-child{border:0}.ledger-entry summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:15px;font-weight:700;list-style:none}.ledger-entry summary::before{content:'+';width:16px;color:var(--green)}.ledger-entry[open] summary::before{content:'−'}.ledger-entry .event-title{flex:1;min-width:0}.ledger-entry small{display:block;font-weight:400;overflow-wrap:anywhere}.ledger-entry table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;margin-top:10px}.ledger-entry th,.ledger-entry td{text-align:right;padding:5px}.ledger-entry th:first-child,.ledger-entry td:first-child{text-align:left}.journal-type{font-weight:650}.footer{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);padding-top:18px}.dialog-header{display:flex;justify-content:space-between;align-items:center;gap:16px}dialog{border:1px solid var(--line);border-radius:16px;width:min(90vw,430px);padding:20px;box-shadow:0 10px 55px #132b3240}dialog form{display:grid;gap:16px}dialog::backdrop{background:#0b252b88}.upload input{width:100%;font-size:13px}
+@media(max-width:1000px){.layout{grid-template-columns:190px minmax(0,1fr)}.rail{padding:24px 12px}.brand strong{font-size:12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.main{padding:25px 25px 24px}}
+@media(max-width:650px){.layout{display:block}.rail{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;z-index:10;padding:5px 6px max(5px,env(safe-area-inset-bottom));display:block}.rail .brand,.rail-foot{display:none}.rail nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.nav{display:flex;flex-direction:column;gap:0;align-items:center;justify-content:center;padding:5px 2px;min-height:61px;font-size:11px;position:relative;white-space:nowrap}.nav.active{box-shadow:inset 0 3px #e0ba5d}.nav-icon{font-size:23px;line-height:1.1}.nav-count{position:absolute;top:3px;right:7px;margin:0;font-size:10px;min-width:15px}.main{padding:20px 14px calc(85px + env(safe-area-inset-bottom))}.top{margin-bottom:18px;gap:8px;align-items:flex-start}.top-actions{gap:5px}.top-actions .quiet{padding:7px 9px;min-height:40px;font-size:12px}.top-actions .more{font-size:16px;min-width:40px}.context{font-size:11px}.top h1{font-size:1.7rem}.metrics{gap:8px;margin-bottom:12px}.metric{padding:12px}.metric strong{font-size:1.7rem}.metric .label{font-size:13px}.metric small{font-size:11px}.two,.stack{gap:12px}.panel{padding:15px}.panel-head{margin-bottom:12px}.actions{gap:6px;margin:6px 0 12px}.jump{padding:12px 8px;min-height:70px}.jump strong{font-size:13px}.jump span{font-size:11px}.footer{font-size:11px;flex-wrap:wrap}.form-grid{grid-template-columns:1fr 1fr}.work-top{align-items:flex-start}.work-body{font-size:13px}.statement td{padding:9px 0;font-size:14px}.brand strong{font-size:14px}.work-actions input{width:85px}}
+
+</style></head>
+<body>
+<div class="layout">
+<aside class="rail">
+  <div class="brand"><div class="mark">Y.</div><div><strong>YOUR.COMPANY</strong><small>Management console</small></div></div>
+  <nav aria-label="Main navigation">
+    <button data-tab="overview" class="nav active"><span class="nav-icon">◈</span><span>Overview</span></button>
+    <button data-tab="operate" class="nav"><span class="nav-icon">＋</span><span>Operate</span></button>
+    <button data-tab="work" class="nav"><span class="nav-icon">☷</span><span>Work queue</span><span id="queue-count" class="nav-count"></span></button>
+    <button data-tab="inventory" class="nav"><span class="nav-icon">▦</span><span>Inventory</span></button>
+    <button data-tab="ledger" class="nav"><span class="nav-icon">≡</span><span>Ledger</span></button>
+  </nav>
+  <div class="rail-foot"><span class="dot"></span><span>Company workspace</span></div>
+</aside>
+<main class="main">
+<header class="top"><div><div class="context">YCI / OPERATIONS</div><h1 id="page-title">Company overview</h1></div><div class="top-actions"><button class="quiet" data-action="export">Export state</button><button class="quiet more" data-action="settings" aria-label="Workspace settings">•••</button></div></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<div id="workspace" aria-live="polite"></div>
+<footer class="footer"><span id="save-state">Checking local storage</span></footer>
+</main>
+</div>
+<dialog id="settings"><form method="dialog"><header class="dialog-header"><h2>Workspace settings</h2><button class="quiet" value="close" aria-label="Close">×</button></header><p>Progress is saved in this browser. Export a state file to back up or move your company records.</p><label class="upload">Import a saved state <input id="state-file" type="file" accept=".json,application/json"></label><button type="button" data-action="reset" class="danger">Reset to verified starting state</button><button value="close" class="primary">Done</button></form></dialog>
+<script>
+(function(){'use strict';const factories={"node:crypto":function(require,module,exports){
+/* Browser-only SHA-256 adapter for simulation fingerprints; not authentication. */
+'use strict';
+const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+const r=(x,n)=>(x>>>n)|(x<<(32-n));
+function sha256(text){
+ const bytes=new TextEncoder().encode(text),len=Math.ceil((bytes.length+9)/64)*64,buffer=new Uint8Array(len),view=new DataView(buffer.buffer);
+ buffer.set(bytes);buffer[bytes.length]=128;
+ const bits=BigInt(bytes.length)*8n;view.setUint32(len-8,Number(bits>>32n));view.setUint32(len-4,Number(bits&0xffffffffn));
+ const h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],w=new Uint32Array(64);
+ for(let off=0;off<len;off+=64){
+  for(let i=0;i<16;i++)w[i]=view.getUint32(off+i*4);
+  for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];w[i]=(w[i-16]+(r(a,7)^r(a,18)^(a>>>3))+w[i-7]+(r(b,17)^r(b,19)^(b>>>10)))>>>0}
+  let [a,b,c,d,e,f,g,z]=h;
+  for(let i=0;i<64;i++){const t1=(z+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&b)^(a&c)^(b&c)))>>>0;z=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0}
+  [a,b,c,d,e,f,g,z].forEach((v,i)=>h[i]=(h[i]+v)>>>0);
+ }
+ return h.map(v=>v.toString(16).padStart(8,'0')).join('');
+}
+function createHash(name){if(name!=='sha256')throw Error('Unsupported hash');let parts='';return {update(s){if(typeof s!=='string')throw Error('Text required');parts+=s;return this},digest(format){if(format!=='hex')throw Error('Hex required');return sha256(parts)}}}
+module.exports={createHash,sha256};
+
+},
+"./engine":function(require,module,exports){
+/* YCI financial kernel v0.1 — simulation only. All money is integer cents. */
+(function(root){
+'use strict';
+function integer(x,label='value',signed=false){
+  if(!Number.isSafeInteger(x)||(!signed&&x<0))throw Error('Invalid '+label);
+  return x;
+}
+const sum=xs=>xs.reduce((a,b)=>integer(a+integer(b,'amount',true),'total',true),0);
+function ratio(amount,n,d){
+  integer(amount);integer(n);integer(d);if(!d)throw Error('Zero denominator');
+  const a=BigInt(amount)*BigInt(n),b=BigInt(d);
+  return integer(Number((2n*a+b)/(2n*b)));
+}
+function pool(qty=0,cost=0){integer(qty,'quantity');integer(cost,'book cost');if(!qty&&cost)throw Error('Cost without inventory');return {qty,cost}}
+function receive(p,qty,cost){pool(p.qty,p.cost);pool(qty,cost);return pool(sum([p.qty,qty]),sum([p.cost,cost]))}
+function issue(p,qty){
+  pool(p.qty,p.cost);integer(qty,'quantity');if(qty>p.qty)throw Error('Insufficient inventory');
+  const cost=qty===p.qty?p.cost:ratio(p.cost,qty,p.qty);
+  return {pool:pool(p.qty-qty,p.cost-cost),cost};
+}
+function settleInventory({opening=pool(),purchased=pool(),sold=0,spoiled=0}){
+  const sale=issue(receive(opening,purchased.qty,purchased.cost),sold);
+  const waste=issue(sale.pool,spoiled);
+  return {closing:waste.pool,cogs:sale.cost,waste:waste.cost};
+}
+// Common weekly financial formulas. Policies belong to the caller.
+function closePeriod({openingCash,openingDebt,openingBook,revenue,cogs,waste=0,expenses=0,procurement=0,production=0,capex=0,interestBps=100,principalLimit=0,shareBps=0,shareAfterInterest=false,rateRounding="exact"}){
+  integer(openingCash,'cash',true);
+  for(const [k,v] of Object.entries({openingDebt,openingBook,revenue,cogs,waste,expenses,procurement,production,capex,interestBps,principalLimit,shareBps}))integer(v,k);
+  if(shareBps>10000||interestBps>10000||typeof shareAfterInterest!=='boolean'||!['exact','legacy-dollar'].includes(rateRounding))throw Error('Invalid rate policy');
+  const operating=sum([revenue,-cogs,-waste,-expenses]);
+  const rate=(amount,bps)=>rateRounding==='legacy-dollar'?integer(Math.round(amount/100*(bps/10000)*100)):ratio(amount,bps,10000);
+  const interest=rate(openingDebt,interestBps),principal=Math.min(openingDebt,principalLimit);
+  const share=rate(Math.max(0,operating-(shareAfterInterest?interest:0)),shareBps);
+  const closingBook=integer(sum([openingBook,procurement,production,-cogs,-waste]),'closing book');
+  const closingCash=sum([openingCash,revenue,-procurement,-production,-expenses,-capex,-interest,-principal,-share]);
+  return {operating,interest,principal,share,net:sum([operating,-interest,-share]),closingCash,closingDebt:openingDebt-principal,closingBook};
+}
+const accounts=Object.freeze({cash:'asset',inventory:'asset',equipment:'asset',debt:'liability',capital:'equity',distribution:'contra-equity',revenue:'income',cogs:'expense',waste:'expense',expense:'expense',interest:'expense'});
+function create(){return {version:1,balances:Object.fromEntries(Object.keys(accounts).map(k=>[k,0])),inventory:{},journal:[]}}
+const copy=x=>JSON.parse(JSON.stringify(x));
+function sku(x){if(typeof x!=='string'||! /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(x)||Object.hasOwn(Object.prototype,x))throw Error('Invalid SKU');return x}
+function positive(n,label){integer(n,label);if(!n)throw Error(label+' must be positive');return n}
+function apply(state,event){
+  if(state?.version!==1||!Array.isArray(state.journal))throw Error('Invalid state');
+  if(!event||typeof event.id!=='string'||!event.id.trim()||event.id.length>120)throw Error('Transaction ID required');
+  if(state.journal.some(x=>x.event.id===event.id))throw Error('Duplicate transaction ID');
+  const s=copy(state),e=copy(event),lines=[];
+  const post=(account,amount)=>{integer(amount,'posting',true);s.balances[account]=sum([s.balances[account],amount]);if(amount)lines.push({account,debit:Math.max(0,amount),credit:Math.max(0,-amount)})};
+  const money=()=>positive(e.amount,'amount');
+  const get=k=>s.inventory[sku(k)]||pool();
+  const put=(k,p)=>{s.inventory[sku(k)]=p};
+  const spend=a=>{if(s.balances.cash<a)throw Error('Insufficient cash');post('cash',-a)};
+  const remove=(k,q)=>{const r=issue(get(k),positive(q,'quantity'));put(k,r.pool);return r.cost};
+  switch(e.type){
+    case 'fund': {const a=money();post('cash',a);post('capital',-a);break}
+    case 'borrow': {const a=money();post('cash',a);post('debt',-a);break}
+    case 'buy': {const a=money();put(e.sku,receive(get(e.sku),positive(e.qty,'quantity'),a));spend(a);post('inventory',a);break}
+    case 'produce': {
+      if(!Array.isArray(e.inputs)||!e.inputs.length)throw Error('Production inputs required');
+      const q=positive(e.qty,'quantity'),extra=integer(e.conversionCost??0,'conversion cost');
+      if(e.inputs.some(x=>x.sku===e.sku))throw Error('Output SKU cannot also be an input');
+      const c=sum(e.inputs.map(x=>remove(x.sku,x.qty)));
+      spend(extra);put(e.sku,receive(get(e.sku),q,sum([c,extra])));post('inventory',extra);break
+    }
+    case 'sell': {const a=money(),c=remove(e.sku,e.qty);post('cash',a);post('revenue',-a);post('inventory',-c);post('cogs',c);break}
+    case 'writeOff': {const c=remove(e.sku,e.qty);post('inventory',-c);post('waste',c);break}
+    case 'expense': {const a=money();spend(a);post('expense',a);break}
+    case 'interest': {const a=money();spend(a);post('interest',a);break}
+    case 'capex': {const a=money();spend(a);post('equipment',a);break}
+    case 'repay': {const a=money();if(a>-s.balances.debt)throw Error('Repayment exceeds debt');spend(a);post('debt',a);break}
+    case 'distribute': {const a=money();spend(a);post('distribution',a);break}
+    default:throw Error('Unknown transaction type');
+  }
+  if(sum(Object.values(s.balances))!==0||sum(Object.values(s.inventory).map(p=>p.cost))!==s.balances.inventory)throw Error('Ledger does not reconcile');
+  if(sum(lines.map(l=>l.debit-l.credit))!==0)throw Error('Unbalanced transaction');
+  s.journal.push({event:e,lines});return s;
+}
+function replay(events){if(!Array.isArray(events))throw Error('Events required');return events.reduce(apply,create())}
+function statements(s){
+  const b=s.balances,operating=sum([-b.revenue,-b.cogs,-b.waste,-b.expense]),net=sum([operating,-b.interest]);
+  const assets=sum([b.cash,b.inventory,b.equipment]),liabilities=-b.debt,equity=sum([-b.capital,-b.distribution,net]);
+  return {cash:b.cash,inventory:b.inventory,equipment:b.equipment,revenue:-b.revenue,cogs:b.cogs,waste:b.waste,expenses:b.expense,interest:b.interest,operating,net,assets,liabilities,equity,balanced:assets===sum([liabilities,equity])};
+}
+const api=Object.freeze({version:'0.1.0',pool,receive,issue,settleInventory,closePeriod,create,apply,replay,statements});
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.YCIFinance=api;
+})(globalThis);
+
+},
+"./employee-sales":function(require,module,exports){
+/* Simulated sales and fulfillment skill. All prices are integer cents. */
+'use strict';
+const F=require('./engine'),{createHash}=require('node:crypto');
+const actions=Object.freeze(['sales-order','approve-sale','fulfill-sale','cancel-sale']);
+function validateId(id){if(typeof id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id))throw Error('Invalid sales order ID');return id}
+function positive(x,name){if(!Number.isSafeInteger(x)||x<=0)throw Error('Invalid '+name);return x}
+function reserve(orders){return [...orders.values()].filter(o=>o.status==='APPROVED').reduce((a,o)=>a+o.qty,0)}
+function execute(ledger,orders,step,source){
+  const sku='stock.'+source.sku;
+  if(step.action==='sales-order'){
+    const input=step.order;
+    if(!input)throw Error('Sales order details required');
+    const id=validateId(input.id),qty=positive(input.qty,'sales quantity'),unitPrice=positive(input.unitPrice,'sales price'),amount=positive(qty*unitPrice,'sales amount');
+    if(orders.has(id))throw Error('Duplicate sales order ID');
+    const terms={id,sourceWorkOrder:source.id,sku,qty,unitPrice};
+    const fingerprint=createHash('sha256').update(JSON.stringify(terms)).digest('hex');
+    orders.set(id,{...terms,amount,fingerprint,status:'AWAITING_APPROVAL'});return ledger;
+  }
+  const id=validateId(step.id),o=orders.get(id);
+  if(!o)throw Error('Unknown sales order');
+  if(step.action==='approve-sale'){
+    if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Sale approval missing or mismatched');
+    if(o.qty>(ledger.inventory[sku]?.qty||0)-reserve(orders))throw Error('Insufficient unreserved inventory');
+    o.status='APPROVED';return ledger;
+  }
+  if(step.action==='cancel-sale'){
+    if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unfulfilled sales orders can be cancelled');
+    o.status='CANCELLED';return ledger;
+  }
+  if(step.action==='fulfill-sale'){
+    if(o.status!=='APPROVED')throw Error('Fulfillment requires an unused approved sales order');
+    const n=F.apply(ledger,{id:'sale:'+id+':fulfill',type:'sell',sku,qty:o.qty,amount:o.amount});
+    o.status='FULFILLED';
+    o.cogs=n.journal.at(-1).lines.filter(l=>l.account==='cogs').reduce((a,l)=>a+l.debit,0);
+    return n;
+  }
+  throw Error('Unknown sales action');
+}
+function report(ledger,orders,source){
+  const qty=ledger.inventory['stock.'+source.sku]?.qty||0,reserved=reserve(orders);
+  if(reserved>qty)throw Error('Reserved inventory exceeds stock');
+  return {orders:[...orders.values()],reserved,available:qty-reserved};
+}
+module.exports={actions,execute,report};
+
+},
+"./employee-replenishment":function(require,module,exports){
+/* Simulated repeat purchasing on the existing company financial ledger. */
+'use strict';
+const F=require('./engine'),{createHash}=require('node:crypto');
+const actions=Object.freeze(['purchase-order','approve-purchase','receive-purchase','inspect-purchase','store-purchase','cancel-purchase']);
+const positive=(x,name)=>{if(!Number.isSafeInteger(x)||x<=0)throw Error('Invalid '+name);return x};
+const add=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n))throw Error('Unsafe total');return n};
+function idOf(id){if(typeof id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id))throw Error('Invalid purchase order ID');return id}
+function metrics(orders){
+ const all=[...orders.values()];
+ return {
+   committedCash:all.filter(o=>o.status==='APPROVED').reduce((a,o)=>add(a,o.amount),0),
+   inbound:all.filter(o=>['APPROVED','RECEIVED','QC_PASSED'].includes(o.status)).reduce((a,o)=>add(a,o.qty),0),
+   held:all.filter(o=>o.status==='QC_HOLD').reduce((a,o)=>add(a,o.qty),0)
+ };
+}
+function execute(ledger,orders,step,source,expenseCommitments=0){
+ const stock='stock.'+source.sku;
+ if(step.action==='purchase-order'){
+   const x=step.order;if(!x)throw Error('Purchase order details required');
+   const id=idOf(x.id),qty=positive(x.qty,'purchase quantity'),unitCost=positive(x.unitCost,'purchase unit cost');
+   if(id===source.id||orders.has(id))throw Error('Duplicate purchase order ID');
+   const amount=positive(qty*unitCost,'purchase amount'),terms={id,companyOrder:source.id,sku:stock,qty,unitCost};
+   const fingerprint=createHash('sha256').update(JSON.stringify(terms)).digest('hex');
+   orders.set(id,{...terms,amount,fingerprint,status:'AWAITING_APPROVAL'});return ledger;
+ }
+ const id=idOf(step.id),o=orders.get(id);
+ if(!o)throw Error('Unknown purchase order');
+ const receiving='replenishment.'+id;
+ switch(step.action){
+   case 'approve-purchase':
+     if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Purchase approval missing or mismatched');
+     if(o.amount>F.statements(ledger).cash-metrics(orders).committedCash-expenseCommitments)throw Error('Insufficient uncommitted virtual cash');
+     o.status='APPROVED';return ledger;
+   case 'cancel-purchase':
+     if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unreceived purchase orders can be cancelled');
+     o.status='CANCELLED';return ledger;
+   case 'receive-purchase':{
+     if(o.status!=='APPROVED')throw Error('Receiving requires an unused approved purchase order');
+     const n=F.apply(ledger,{id:'purchase:'+id+':receive',type:'buy',sku:receiving,qty:o.qty,amount:o.amount});
+     o.status='RECEIVED';return n;
+   }
+   case 'inspect-purchase':
+     if(o.status!=='RECEIVED')throw Error('Purchase inspection requires received inventory');
+     if(!Number.isSafeInteger(step.accepted)||step.accepted<0||step.accepted>o.qty)throw Error('Invalid accepted quantity');
+     o.inspection={inspected:o.qty,accepted:step.accepted,rejected:o.qty-step.accepted};
+     o.status=o.inspection.rejected?'QC_HOLD':'QC_PASSED';return ledger;
+   case 'store-purchase':{
+     if(o.status!=='QC_PASSED')throw Error('Purchase storage requires passed inspection');
+     const n=F.apply(ledger,{id:'purchase:'+id+':store',type:'produce',sku:stock,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
+     o.status='STORED';return n;
+   }
+   default:throw Error('Unknown purchase action');
+ }
+}
+function report(ledger,orders){
+ const totals=metrics(orders);
+ if(totals.committedCash>F.statements(ledger).cash)throw Error('Committed cash exceeds virtual cash');
+ return {...totals,orders:[...orders.values()].map(o=>({...o,receiving:ledger.inventory['replenishment.'+o.id]||F.pool()}))};
+}
+function plan(receipt,policy){
+ if(receipt.status!=='STORED')throw Error('Manager planning requires cleared initial inventory');
+ if(!policy||!Number.isSafeInteger(policy.reorderPoint)||policy.reorderPoint<0)throw Error('Invalid reorder point');
+ const target=positive(policy.targetStock,'target stock'),unitCost=positive(policy.unitCost,'forecast unit cost'),point=policy.reorderPoint;
+ if(target<=point)throw Error('Target stock must exceed reorder point');
+ const available=receipt.sales?.available??receipt.stored.qty;
+ const {committedCash:purchaseCommitments=0,inbound=0,held=0}=receipt.replenishment||{};
+ const committedCash=add(purchaseCommitments,receipt.expenses?.committedCash||0);
+ const cash=receipt.statements.cash,uncommittedCash=cash-committedCash,position=add(available,inbound);
+ const qty=held||available>point?0:Math.min(Math.max(0,target-position),Math.floor(uncommittedCash/unitCost));
+ const decision=held?'REVIEW_QC':available>point?'HOLD_STOCK':position>=target?'AWAIT_INBOUND':qty?'REQUEST_PURCHASE':'HOLD_CASH';
+ return {simulationOnly:true,decision,available,inbound,held,cash,committedCash,uncommittedCash,reorderPoint:point,targetStock:target,unitCost,proposedQty:qty,proposedCost:qty*unitCost,requiresApproval:qty>0};
+}
+module.exports={actions,execute,report,plan,metrics};
+
+},
+"./employee-expenses":function(require,module,exports){
+/* Simulated operating-expense approval and payment on the common ledger. */
+'use strict';
+const F=require('./engine'),{createHash}=require('node:crypto');
+const actions=Object.freeze(['expense-order','approve-expense','pay-expense','cancel-expense']);
+const categories=Object.freeze(['rent','labor','utilities','marketing','shipping','maintenance','other']);
+function identifier(x,label){if(typeof x!=='string'||! /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(x))throw Error('Invalid '+label);return x}
+function add(a,b){const n=a+b;if(!Number.isSafeInteger(n))throw Error('Unsafe expense total');return n}
+function committed(orders){return [...orders.values()].filter(o=>o.status==='APPROVED').reduce((a,o)=>add(a,o.amount),0)}
+function execute(ledger,orders,step,source,purchaseCommitments=0){
+ if(step.action==='expense-order'){
+   const x=step.order;if(!x)throw Error('Expense details required');
+   const id=identifier(x.id,'expense ID'),reference=identifier(x.reference,'expense reference'),category=x.category,amount=x.amount;
+   if(!categories.includes(category))throw Error('Invalid expense category');
+   if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Invalid expense amount');
+   if(orders.has(id)||[...orders.values()].some(o=>o.reference===reference))throw Error('Duplicate expense ID or reference');
+   const terms={id,companyOrder:source.id,reference,category,amount},fingerprint=createHash('sha256').update(JSON.stringify(terms)).digest('hex');
+   orders.set(id,{...terms,fingerprint,status:'AWAITING_APPROVAL'});return ledger;
+ }
+ const id=identifier(step.id,'expense ID'),o=orders.get(id);
+ if(!o)throw Error('Unknown expense order');
+ if(step.action==='approve-expense'){
+   if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Expense approval missing or mismatched');
+   if(o.amount>F.statements(ledger).cash-committed(orders)-purchaseCommitments)throw Error('Insufficient uncommitted virtual cash');
+   o.status='APPROVED';return ledger;
+ }
+ if(step.action==='cancel-expense'){
+   if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unpaid expense orders can be cancelled');
+   o.status='CANCELLED';return ledger;
+ }
+ if(step.action==='pay-expense'){
+   if(o.status!=='APPROVED')throw Error('Payment requires an unused approved expense order');
+   const n=F.apply(ledger,{id:'expense:'+id+':pay',type:'expense',amount:o.amount});
+   o.status='PAID';return n;
+ }
+ throw Error('Unknown expense action');
+}
+function report(ledger,orders,purchaseCommitments=0){
+ const all=[...orders.values()],paid=all.filter(o=>o.status==='PAID');
+ const byCategory=Object.fromEntries(categories.map(c=>[c,paid.filter(o=>o.category===c).reduce((a,o)=>add(a,o.amount),0)]));
+ const paidTotal=paid.reduce((a,o)=>add(a,o.amount),0),committedCash=committed(orders);
+ if(paidTotal!==F.statements(ledger).expenses)throw Error('Expense detail does not reconcile');
+ if(add(committedCash,purchaseCommitments)>F.statements(ledger).cash)throw Error('Cash commitments exceed virtual cash');
+ return {paidTotal,byCategory,committedCash,orders:all};
+}
+function financials(receipt){
+ const s=receipt.statements,committedCash=add(receipt.replenishment?.committedCash||0,receipt.expenses?.committedCash||0);
+ return {simulationOnly:true,revenue:s.revenue,cogs:s.cogs,grossProfit:s.revenue-s.cogs,waste:s.waste,operatingExpenses:s.expenses,operatingProfit:s.operating,interest:s.interest,netIncome:s.net,
+   result:s.net>0?'PROFIT':s.net===0?'BREAK_EVEN':'LOSS',cash:s.cash,committedCash,uncommittedCash:s.cash-committedCash,inventory:s.inventory,assets:s.assets,liabilities:s.liabilities,equity:s.equity,balanced:s.balanced};
+}
+module.exports={actions,execute,report,committed,financials};
+
+},
+"./employee-workflow":function(require,module,exports){
+/* Single shared simulation workflow: Node CLI and browser console. */
+'use strict';
+const F=require('./engine'), Sales=require('./employee-sales'), Replenishment=require('./employee-replenishment'), Expenses=require('./employee-expenses');
+const crypto=require('node:crypto');
+const digest=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+function validateOrder(x){
+  if(!x||typeof x.id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(x.id))throw Error('Invalid work-order ID');
+  if(typeof x.sku!=='string'||! /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(x.sku))throw Error('Invalid product SKU');
+  for(const k of ['qty','unitCost','openingCash'])if(!Number.isSafeInteger(x[k])||x[k]<=0)throw Error('Invalid '+k);
+  if(!Number.isSafeInteger(x.qty*x.unitCost))throw Error('Work-order cost exceeds safe range');
+  return {id:x.id,sku:x.sku,qty:x.qty,unitCost:x.unitCost,openingCash:x.openingCash};
+}
+function initial(order){return {schema:1,simulationOnly:true,order:validateOrder(order),steps:[]}}
+function replay(state){
+  if(state?.schema!==1||state.simulationOnly!==true||!Array.isArray(state.steps))throw Error('Invalid skill state');
+  const o=validateOrder(state.order),fingerprint=digest(o),amount=o.qty*o.unitCost;
+  const stored='stock.'+o.sku,receiving='receiving.'+o.id;
+  let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null;
+  const salesOrders=new Map(),purchaseOrders=new Map(),expenseOrders=new Map();
+  ledger=F.apply(ledger,{id:o.id+':fund',type:'fund',amount:o.openingCash});
+  for(const step of state.steps){
+    switch(step.action){
+      case 'approve':
+        if(status!=='AWAITING_APPROVAL'||step.fingerprint!==fingerprint||step.approver!=='SIMULATION-OWNER')throw Error('Approval missing or mismatched');
+        status='APPROVED';break;
+      case 'receive':
+        if(status!=='APPROVED')throw Error('Receiving requires an unused approved work order');
+        ledger=F.apply(ledger,{id:o.id+':receive',type:'buy',sku:receiving,qty:o.qty,amount});
+        status='RECEIVED';break;
+      case 'inspect':
+        if(status!=='RECEIVED')throw Error('Inspection requires received inventory');
+        if(!Number.isSafeInteger(step.accepted)||step.accepted<0||step.accepted>o.qty)throw Error('Invalid accepted quantity');
+        inspection={inspected:o.qty,accepted:step.accepted,rejected:o.qty-step.accepted};
+        status=inspection.rejected?'QC_HOLD':'QC_PASSED';break;
+      case 'store':
+        if(status!=='QC_PASSED')throw Error('Storage requires a passed inspection');
+        // Use the same cost-conserving inventory conversion as factory production:
+        // a location reclassification with equal quantity and zero conversion cost.
+        ledger=F.apply(ledger,{id:o.id+':store',type:'produce',sku:stored,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
+        status='STORED';break;
+      default:
+        if(Sales.actions.includes(step.action)){
+          if(status!=='STORED')throw Error('Sales require cleared stock in storage');
+          ledger=Sales.execute(ledger,salesOrders,step,o);break;
+        }
+        if(Replenishment.actions.includes(step.action)){
+          if(status!=='STORED')throw Error('Replenishment requires cleared initial stock');
+          ledger=Replenishment.execute(ledger,purchaseOrders,step,o,Expenses.committed(expenseOrders));break;
+        }
+        if(Expenses.actions.includes(step.action)){
+          if(status!=='STORED')throw Error('Operating expenses require an established company');
+          ledger=Expenses.execute(ledger,expenseOrders,step,o,Replenishment.metrics(purchaseOrders).committedCash);break;
+        }
+        throw Error('Unknown skill action');
+    }
+  }
+  const statements=F.statements(ledger);
+  if(!statements.balanced)throw Error('Financial statements do not balance');
+  return {workOrder:o.id,simulationOnly:true,approvalFingerprint:fingerprint,status,inspection,authorizedCost:amount,
+    receiving:ledger.inventory[receiving]||F.pool(),stored:ledger.inventory[stored]||F.pool(),
+    statements,journal:ledger.journal,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
+    ...(purchaseOrders.size?{replenishment:Replenishment.report(ledger,purchaseOrders)}:{}),
+    ...(expenseOrders.size?{expenses:Expenses.report(ledger,expenseOrders,Replenishment.metrics(purchaseOrders).committedCash)}:{})};
+}
+function transition(state,step){
+  // Derive from the immutable action log. Invalid or duplicate commands cannot write.
+  const next={...state,steps:[...state.steps,step]};
+  const receipt=replay(next);
+  return {next,receipt};
+}
+module.exports={initial,replay,transition};
+
+}},cache={};function require(name){if(!Object.hasOwn(factories,name))throw Error('Unknown module '+name);if(!cache[name]){const m={exports:{}};cache[name]=m;factories[name](require,m,m.exports)}return cache[name].exports}const workflow=require('./employee-workflow');window.YCI=Object.freeze({workflow,expenses:require('./employee-expenses'),replenishment:require('./employee-replenishment'),sha256:require('node:crypto').sha256,baseline:{"checksum":"2d78348a0a26e2de95a06d223e13ecaecc64ef50da4215befc5db2c739838043","state":{"schema":1,"simulationOnly":true,"order":{"id":"YCI-RECEIVE-001","sku":"rice","qty":3,"unitCost":125,"openingCash":10000},"steps":[{"action":"approve","fingerprint":"0146c2070566cf3265655551d0be53357974d40c377e3043e4d3ed4a1dfa7d11","approver":"SIMULATION-OWNER"},{"action":"receive"},{"action":"inspect","accepted":3},{"action":"store"},{"action":"sales-order","order":{"id":"YCI-SALE-001","qty":2,"unitPrice":200}},{"action":"approve-sale","id":"YCI-SALE-001","fingerprint":"d253f0609eca8eda6684344cd3527bcc68aa1b04c39e99b96e3a9a5ca2a57284","approver":"SIMULATION-OWNER"},{"action":"sales-order","order":{"id":"YCI-SALE-002","qty":2,"unitPrice":200}},{"action":"cancel-sale","id":"YCI-SALE-002"},{"action":"sales-order","order":{"id":"YCI-SALE-003","qty":1,"unitPrice":200}},{"action":"approve-sale","id":"YCI-SALE-003","fingerprint":"ab99d1a36b654aea5e991d68e1fdc5db409b17ccd0e5f6b4632612d884877131","approver":"SIMULATION-OWNER"},{"action":"cancel-sale","id":"YCI-SALE-003"},{"action":"fulfill-sale","id":"YCI-SALE-001"},{"action":"purchase-order","order":{"id":"YCI-REPLENISH-001","qty":4,"unitCost":150}},{"action":"approve-purchase","id":"YCI-REPLENISH-001","fingerprint":"af5e28fcaf40b288334b753fa9709fa6b763b25297d50fed3d991fb538a912bf","approver":"SIMULATION-OWNER"},{"action":"purchase-order","order":{"id":"YCI-REPLENISH-OVER","qty":100,"unitCost":100}},{"action":"cancel-purchase","id":"YCI-REPLENISH-OVER"},{"action":"purchase-order","order":{"id":"YCI-REPLENISH-CANCEL","qty":1,"unitCost":100}},{"action":"approve-purchase","id":"YCI-REPLENISH-CANCEL","fingerprint":"a7e9fe3333d464733f2ffaebd8171683a47c3b31301d3e7867f40742935430f4","approver":"SIMULATION-OWNER"},{"action":"cancel-purchase","id":"YCI-REPLENISH-CANCEL"},{"action":"receive-purchase","id":"YCI-REPLENISH-001"},{"action":"inspect-purchase","id":"YCI-REPLENISH-001","accepted":4},{"action":"store-purchase","id":"YCI-REPLENISH-001"},{"action":"sales-order","order":{"id":"YCI-SALE-006","qty":3,"unitPrice":250}},{"action":"approve-sale","id":"YCI-SALE-006","fingerprint":"100db401110e31a72a2ea74ba72775c076cc29c313a73288e0492cbd7cedf2f9","approver":"SIMULATION-OWNER"},{"action":"fulfill-sale","id":"YCI-SALE-006"},{"action":"expense-order","order":{"id":"YCI-EXP-RENT","reference":"RENT-CYCLE-1-2","category":"rent","amount":150}},{"action":"approve-expense","id":"YCI-EXP-RENT","fingerprint":"5b3f3a2b1c288312a9289a70c958a7a38ea03cd01aff75bab3e00f0395b7434e","approver":"SIMULATION-OWNER"},{"action":"expense-order","order":{"id":"YCI-EXP-CANCEL","reference":"CANCELLED","category":"marketing","amount":500}},{"action":"approve-expense","id":"YCI-EXP-CANCEL","fingerprint":"d82599f930b23b9a38b25a02653c718194172bfeebf242625679dc3d0d9b285d","approver":"SIMULATION-OWNER"},{"action":"cancel-expense","id":"YCI-EXP-CANCEL"},{"action":"pay-expense","id":"YCI-EXP-RENT"},{"action":"expense-order","order":{"id":"YCI-EXP-LABOR","reference":"LABOR-CYCLE-1-2","category":"labor","amount":100}},{"action":"approve-expense","id":"YCI-EXP-LABOR","fingerprint":"27cdd639e9eb09158388a4e835f6bac8d407146eb8ac10463325773c01bb5475","approver":"SIMULATION-OWNER"},{"action":"pay-expense","id":"YCI-EXP-LABOR"},{"action":"expense-order","order":{"id":"YCI-EXP-UTILITY","reference":"UTIL-CYCLE-1-2","category":"utilities","amount":50}},{"action":"approve-expense","id":"YCI-EXP-UTILITY","fingerprint":"cf85709f506fd7a8fb2f0122e5772c4a33c965d2451fde4c688e2779318a3e4a","approver":"SIMULATION-OWNER"},{"action":"pay-expense","id":"YCI-EXP-UTILITY"}]}}});})();
+
+</script><script>
+'use strict';
+(()=>{
+const {workflow,expenses,replenishment,sha256,baseline}=window.YCI;
+const storageKey='yci-console-001',ws=document.getElementById('workspace'),notice=document.getElementById('notice'),saveStatus=document.getElementById('save-state');
+let state,receipt,tab='overview',kind='sale',historyOpen=false,storageOK=true,blocked=false,storedValue=null,policy={reorderPoint:2,targetStock:5,unitCost:150},prefill=null;
+const esc=x=>String(x??'').replace(/[&<>"']/g,z=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[z]));
+const dollars=x=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(x===0?0:x/100);
+const count=x=>new Intl.NumberFormat('en-US').format(x);
+const money=x=>{const m=/^(\d+)(?:\.(\d{1,2}))?$/.exec(String(x).trim());if(!m)throw Error('Enter a dollar amount with at most two decimal places');const n=Number(m[1])*100+Number((m[2]||'').padEnd(2,'0'));if(!Number.isSafeInteger(n)||n<=0)throw Error('Amount must be positive');return n};
+const whole=x=>{if(!/^\d+$/.test(String(x)))throw Error('Enter a whole quantity');const n=Number(x);if(!Number.isSafeInteger(n))throw Error('Quantity is too large');return n};
+const copy=x=>JSON.parse(JSON.stringify(x));
+const envelope=s=>({checksum:sha256(JSON.stringify(s)),state:s});
+function verify(e){
+ if(!e||e.checksum!==sha256(JSON.stringify(e.state)))throw Error('State checksum mismatch');
+ const a=e.state,b=baseline.state;
+ if(JSON.stringify(a.order)!==JSON.stringify(b.order)||!Array.isArray(a.steps)||a.steps.length<b.steps.length||JSON.stringify(a.steps.slice(0,b.steps.length))!==JSON.stringify(b.steps))throw Error('State does not descend from the verified YCI starting point');
+ return workflow.replay(a);
+}
+function load(){
+ const b=copy(baseline);
+ state=b.state;receipt=verify(b);
+ try{storedValue=localStorage.getItem(storageKey);if(storedValue){const e=JSON.parse(storedValue);receipt=verify(e);state=e.state}}
+ catch(e){
+  if(storedValue){blocked=true;message('Saved state could not be read. Export it from this browser before resetting, or import a valid backup: '+e.message,true)}
+  else{storageOK=false;message('Browser storage is unavailable. Export your state to keep progress.',true)}
+ }
+}
+function message(s,error=false){notice.textContent=s;notice.hidden=false;notice.className='notice'+(error?' error':'')}
+function save(next,nextReceipt,replace=false){
+ const text=JSON.stringify(envelope(next));
+ if(storageOK){
+  let current;
+  try{current=localStorage.getItem(storageKey)}catch(e){storageOK=false}
+  if(storageOK&&!replace&&current!==storedValue)throw Error('State changed in another browser tab. Reload before continuing.');
+  if(storageOK){try{localStorage.setItem(storageKey,text);storedValue=text}catch(e){storageOK=false}}
+ }
+ state=next;receipt=nextReceipt;blocked=false;
+}
+function commit(step,label){
+ if(blocked)throw Error('Resolve the invalid saved state in settings first');
+ const result=workflow.transition(state,step);
+ save(result.next,result.receipt);
+ message(label+(storageOK?' · saved locally':' · not saved; export state'));
+ render();
+}
+function lists(){
+ const out=[];
+ for(const o of receipt.sales?.orders||[])out.push({...o,kind:'sale',label:'Sales order'});
+ for(const o of receipt.replenishment?.orders||[])out.push({...o,kind:'purchase',label:'Purchase order'});
+ for(const o of receipt.expenses?.orders||[])out.push({...o,kind:'expense',label:'Expense'});
+ return out;
+}
+const terminal=o=>['CANCELLED','FULFILLED','STORED','PAID'].includes(o.status);
+const statuses={AWAITING_APPROVAL:'Needs approval',APPROVED:'Approved',RECEIVED:'Received · inspect',QC_PASSED:'QC passed',QC_HOLD:'QC hold',STORED:'Stored',CANCELLED:'Cancelled',FULFILLED:'Fulfilled',PAID:'Paid'};
+const status=o=>'<span class="chip '+(o.status==='QC_HOLD'?'fail':o.status==='AWAITING_APPROVAL'||o.status==='RECEIVED'?'wait':terminal(o)&&o.status!=='CANCELLED'?'ok':'')+'">'+esc(statuses[o.status]||o.status)+'</span>';
+const row=(label,value,cls='')=>'<tr><td>'+esc(label)+'</td><td class="'+cls+'">'+esc(value)+'</td></tr>';
+const button=(label,action,id,kind,primary=true)=>'<button class="'+(primary?'primary':'secondary')+'" data-action="'+action+'" data-id="'+esc(id)+'" data-kind="'+kind+'">'+label+'</button>';
+const jump=(label,sub,kind)=>'<button class="jump" data-action="new" data-kind="'+kind+'"><strong>'+label+'</strong><span>'+sub+'</span></button>';
+function metric(label,value,sub,cls=''){return '<div class="metric"><div class="label">'+label+'</div><strong class="'+cls+'">'+value+'</strong><small>'+sub+'</small></div>'}
+function panel(title,body,extra=''){return '<section class="panel"><div class="panel-head"><h2>'+title+'</h2>'+extra+'</div>'+body+'</section>'}
+function plan(){return replenishment.plan(receipt,policy)}
+function actions(){return '<div class="actions">'+jump('New sale','Fulfill an order','sale')+jump('Replenish','Buy inventory','purchase')+jump('New expense','Record overhead','expense')+'</div>'}
+function overview(){
+ const f=expenses.financials(receipt),s=receipt.statements,avail=receipt.sales?.available??receipt.stored.qty,active=lists().filter(o=>!terminal(o)),p=plan();
+ const denom=Math.max(s.revenue,s.cogs+s.expenses+Math.max(0,s.net),1),seg=(n,c)=>'<span class="'+c+'" style="width:'+Math.max(0,n/denom*100)+'%"></span>';
+ const income='<table class="statement">'+row('Revenue',dollars(s.revenue))+row('Cost of goods sold','−'+dollars(s.cogs))+row('Gross profit',dollars(f.grossProfit))+row('Operating expenses','−'+dollars(s.expenses))+row('Net income',dollars(s.net),s.net>=0?'positive':'negative')+'</table><div class="bar" aria-label="Revenue breakdown">'+seg(s.cogs,'cost')+seg(s.expenses,'overhead')+seg(Math.max(0,s.net),'profit')+'</div><div class="legend"><span><i style="background:#8aa09b"></i>COGS</span><span><i style="background:#e1b85f"></i>Overhead</span><span><i style="background:#25856a"></i>Profit</span></div>';
+ const recommend=p.decision==='REQUEST_PURCHASE'?'Request '+count(p.proposedQty)+' units for '+dollars(p.proposedCost):p.decision==='AWAIT_INBOUND'?'Wait for incoming stock':p.decision==='REVIEW_QC'?'Review held inventory':p.decision==='HOLD_CASH'?'Hold cash: insufficient funds':'Hold stock: no reorder needed';
+ const manager='<div class="inline-stat"><span>Manager recommendation</span><span class="chip '+(p.requiresApproval?'wait':'ok')+'">'+(p.requiresApproval?'Review':'Monitor')+'</span></div><h3 style="margin:12px 0">'+esc(recommend)+'</h3><p class="sub">Available '+count(p.available)+' · inbound '+count(p.inbound)+' · target '+count(p.targetStock)+'</p>'+(p.requiresApproval?'<button class="primary" style="margin-top:14px" data-action="plan-purchase">Draft purchase</button>':'')+'<button class="quiet" style="margin:14px 0 0 6px" data-tab="inventory">View inventory</button>';
+ return '<div class="metrics">'+metric('Cash',dollars(s.cash),'Uncommitted '+dollars(f.uncommittedCash))+metric('Net income',dollars(s.net),s.revenue?'Net margin '+(100*s.net/s.revenue).toFixed(1)+'%':'No revenue',s.net>=0?'positive':'negative')+metric('Inventory',dollars(s.inventory),count(avail)+(avail===1?' sellable unit':' sellable units'))+metric('Equity',dollars(s.equity),'Opening capital '+dollars(state.order.openingCash))+'</div>'+actions()+'<div class="two">'+panel('Income statement',income,'<span class="chip '+(s.net>=0?'ok':'fail')+'">'+f.result+'</span>')+'<div class="stack">'+panel('Manager',manager)+panel('Work queue',active.length?'<p class="sub">'+active.length+' open assignment'+(active.length===1?'':'s')+'</p><button class="primary" style="margin-top:12px" data-tab="work">Review assignments</button>':'<p class="sub">No open assignments.</p><button class="secondary" style="margin-top:12px" data-tab="operate">Start an assignment</button>')+'</div></div>';
+}
+function operate(){
+ const avail=receipt.sales?.available??receipt.stored.qty,defaultQty=prefill?.qty??(kind==='sale'?1:3),defaultPrice=prefill?.price??(kind==='sale'?'2.50':'1.50');
+ const form=kind==='sale'?'<div class="form-grid"><label>Quantity<input name="qty" type="number" min="1" required value="'+defaultQty+'"></label><label>Unit price ($)<input name="price" inputmode="decimal" required value="'+esc(defaultPrice)+'"></label></div><p class="sub">'+count(avail)+' units available. Approved sales reserve stock.</p>':kind==='purchase'?'<div class="form-grid"><label>Quantity<input name="qty" type="number" min="1" required value="'+defaultQty+'"></label><label>Unit cost ($)<input name="price" inputmode="decimal" required value="'+esc(defaultPrice)+'"></label></div><p class="sub">Receiving and quality inspection are required before stock becomes sellable.</p>':'<label>Category<select name="category">'+['rent','labor','utilities','marketing','shipping','maintenance','other'].map(c=>'<option value="'+c+'">'+c[0].toUpperCase()+c.slice(1)+'</option>').join('')+'</select></label><label>Reference<input name="reference" required maxlength="80" placeholder="E.g. UTIL-003"></label><label>Amount ($)<input name="amount" inputmode="decimal" required value="0.50"></label>';
+ return '<div class="two">'+panel('New assignment','<div class="segments">'+['sale','purchase','expense'].map(k=>'<button type="button" class="'+(kind===k?'active':'')+'" data-kind="'+k+'" data-action="type">'+({sale:'Sale',purchase:'Purchase',expense:'Expense'}[k])+'</button>').join('')+'</div><form id="assignment" class="fields">'+form+'<button class="primary" type="submit">Create '+kind+' order</button></form>')+panel('Company controls','<div class="inline-stat"><span>Sellable stock</span><strong>'+count(avail)+'</strong></div><div class="inline-stat"><span>Uncommitted cash</span><strong>'+dollars(expenses.financials(receipt).uncommittedCash)+'</strong></div><div class="inline-stat"><span>Approval</span><span class="chip wait">Required</span></div><p class="sub" style="margin-top:14px">Creating an order does not move cash or inventory. Review and approve it in the work queue.</p>')+'</div>';
+}
+function card(o,readonly=false){
+ const id=esc(o.id),k=o.kind;
+ const detail=k==='expense'?esc(o.category)+' · '+esc(o.reference):count(o.qty)+(o.qty===1?' unit · ':' units · ')+dollars(o.unitPrice??o.unitCost)+' each';
+ let controls='';
+ if(!readonly){
+  if(o.status==='AWAITING_APPROVAL')controls=button('Approve','approve',id,k)+button('Cancel','cancel',id,k,false);
+  else if(o.status==='APPROVED')controls=button(k==='sale'?'Fulfill sale':k==='purchase'?'Receive stock':'Pay expense','execute',id,k)+button('Cancel','cancel',id,k,false);
+  else if(o.status==='RECEIVED')controls='<label>Accepted <input type="number" min="0" max="'+o.qty+'" value="'+o.qty+'" aria-label="Accepted quantity" class="qc-qty"></label>'+button('Inspect','inspect',id,k);
+  else if(o.status==='QC_PASSED')controls=button('Move to storage','store',id,k);
+  else if(o.status==='QC_HOLD')controls='<span class="chip fail">Held for manager review</span>';
+ }
+ return '<article class="work-card"><div class="work-top"><div><h3>'+o.label+'</h3><small>'+id+'</small></div>'+status(o)+'</div><div class="work-body"><span>'+detail+'</span><strong class="numbers">'+dollars(o.amount)+'</strong></div>'+(controls?'<div class="work-actions">'+controls+'</div>':'')+'</article>';
+}
+function work(){
+ const items=lists(),active=items.filter(o=>!terminal(o)),closed=items.filter(terminal).reverse();
+ return '<div class="two">'+panel('Open assignments',active.length?active.map(o=>card(o)).join(''):'<div class="empty">No pending work. Create a new assignment to continue.</div>','<span class="chip">'+active.length+' open</span>')+panel('Completed and cancelled','<button class="secondary" data-action="toggle-history">'+(historyOpen?'Hide':'Show')+' '+closed.length+' records</button>'+(historyOpen?'<div style="margin-top:12px">'+closed.map(o=>card(o,true)).join('')+'</div>':''))+'</div>';
+}
+function inventory(){
+ const p=plan(),s=receipt.stored,available=receipt.sales?.available??s.qty,reserved=receipt.sales?.reserved??0;
+ const planText={REQUEST_PURCHASE:'Request replenishment',AWAIT_INBOUND:'Wait for incoming stock',REVIEW_QC:'Review held stock',HOLD_CASH:'No uncommitted cash',HOLD_STOCK:'Stock level sufficient'}[p.decision];
+ return '<div class="two">'+panel('Stock position','<div class="product"><div class="product-icon">'+esc(state.order.sku.slice(0,2).toUpperCase())+'</div><div><h3>'+esc(state.order.sku[0].toUpperCase()+state.order.sku.slice(1))+'</h3><div class="stock-num">'+count(s.qty)+' <small style="font-size:14px">units</small></div></div></div><div class="inline-stat"><span>Available to sell</span><strong>'+count(available)+'</strong></div><div class="inline-stat"><span>Reserved</span><strong>'+count(reserved)+'</strong></div><div class="inline-stat"><span>Incoming</span><strong>'+count(p.inbound)+'</strong></div><div class="inline-stat"><span>QC hold</span><strong>'+count(p.held)+'</strong></div><div class="inline-stat"><span>Stored book value</span><strong>'+dollars(s.cost)+'</strong></div><div class="inline-stat"><span>Average cost</span><strong>'+(s.qty?dollars(s.cost/s.qty):'—')+'</strong></div>')+panel('Replenishment policy','<form class="fields" id="policy"><div class="form-grid"><label>Reorder at<input name="point" type="number" min="0" value="'+policy.reorderPoint+'" required></label><label>Target stock<input name="target" type="number" min="1" value="'+policy.targetStock+'" required></label></div><label>Assumed unit cost ($)<input name="cost" value="'+(policy.unitCost/100).toFixed(2)+'" inputmode="decimal" required></label><button class="secondary">Update policy</button></form><div style="margin-top:16px"><h3>'+planText+'</h3><p class="sub">'+count(p.proposedQty)+' proposed units · '+dollars(p.proposedCost)+' · '+dollars(p.uncommittedCash)+' uncommitted cash</p>'+(p.requiresApproval?'<button class="primary" style="margin-top:12px" data-action="plan-purchase">Draft recommended purchase</button>':'')+'</div>')+'</div>';
+}
+function ledger(){
+ const f=expenses.financials(receipt),s=receipt.statements;
+ const names={fund:'Capital contribution',buy:'Inventory purchase',produce:'Inventory transfer',sell:'Sales fulfillment',expense:'Operating expense'};
+ const entries=[...receipt.journal].reverse().map(j=>'<details class="ledger-entry"><summary><span class="event-title">'+esc(names[j.event.type]||j.event.type)+'<small>'+esc(j.event.id)+'</small></span><span>'+dollars(j.event.amount||0)+'</span></summary>'+(j.lines.length?'<table><thead><tr><th>Account</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+j.lines.map(l=>'<tr><td>'+esc(l.account)+'</td><td>'+dollars(l.debit)+'</td><td>'+dollars(l.credit)+'</td></tr>').join('')+'</tbody></table>':'<p class="sub">Internal inventory transfer — no GL amount.</p>')+'</details>').join('');
+ return '<div class="two">'+panel('Balance sheet','<table class="statement">'+row('Cash',dollars(s.cash))+row('Inventory',dollars(s.inventory))+row('Equipment',dollars(s.equipment))+row('Assets',dollars(s.assets))+row('Liabilities',dollars(s.liabilities))+row('Equity',dollars(s.equity))+'</table><div class="inline-stat"><span>Ledger reconciles</span><span class="chip ok">'+(s.balanced?'Balanced':'Unbalanced')+'</span></div><div class="inline-stat"><span>Committed cash</span><strong>'+dollars(f.committedCash)+'</strong></div>')+panel('Transaction journal',entries,'<span class="chip">'+receipt.journal.length+' entries</span>')+'</div>';
+}
+const titles={overview:'Company overview',operate:'Operate',work:'Work queue',inventory:'Inventory',ledger:'Ledger'};
+function render(){
+ document.getElementById('page-title').textContent=titles[tab];document.querySelectorAll('.nav').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ const n=lists().filter(o=>!terminal(o)).length;document.getElementById('queue-count').textContent=n||'';
+ saveStatus.textContent=blocked?'Saved state blocked':storageOK?'Browser-local state':'Not persisted · export required';
+ ws.innerHTML=blocked?'<section class="panel"><h2>Saved state needs attention</h2><p>Use workspace settings to import a valid backup or reset. No new orders will be accepted.</p><button class="primary" data-action="settings" style="margin-top:12px">Open settings</button></section>':({overview,operate,work,inventory,ledger}[tab])();
+}
+function nav(t){tab=t;render();window.scrollTo({top:0,behavior:'instant'})}
+function exportState(){
+ const value=blocked&&storedValue?storedValue:JSON.stringify(envelope(state),null,2)+'\n';
+ const url=URL.createObjectURL(new Blob([value],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='YCI-company-state.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const a=b.dataset.action,k=b.dataset.kind,id=b.dataset.id;
+ if(b.dataset.tab){nav(b.dataset.tab);return}
+ if(!a)return;
+ try{
+ if(a==='settings'){document.getElementById('settings').showModal();return}
+ if(a==='export'){exportState();return}
+ if(a==='reset'){if(confirm('Reset this browser to the verified starting company? Export first to keep your work.')){const v=verify(baseline);save(copy(baseline.state),v,true);document.getElementById('settings').close();message('Verified starting state restored');nav('overview')}return}
+ if(a==='new'||a==='type'){kind=k;prefill=null;nav('operate');return}
+ if(a==='plan-purchase'){const p=plan();if(!p.requiresApproval)throw Error('Manager has no purchase recommendation');kind='purchase';prefill={qty:p.proposedQty,price:(p.unitCost/100).toFixed(2)};nav('operate');return}
+ if(a==='toggle-history'){historyOpen=!historyOpen;render();return}
+ const o=lists().find(x=>x.kind===k&&x.id===id);if(!o)throw Error('Order not found');
+ const suffix={sale:'sale',purchase:'purchase',expense:'expense'}[k];
+ let step;
+ if(a==='approve')step={action:'approve-'+suffix,id,fingerprint:o.fingerprint,approver:'SIMULATION-OWNER'};
+ else if(a==='cancel')step={action:'cancel-'+suffix,id};
+ else if(a==='execute')step={action:{sale:'fulfill-sale',purchase:'receive-purchase',expense:'pay-expense'}[k],id};
+ else if(a==='inspect')step={action:'inspect-purchase',id,accepted:whole(b.closest('.work-card').querySelector('.qc-qty').value)};
+ else if(a==='store')step={action:'store-purchase',id};
+ else return;
+ commit(step,({approve:'Approved',cancel:'Cancelled',execute:{sale:'Sale fulfilled',purchase:'Stock received',expense:'Expense paid'}[k],inspect:'Inspection recorded',store:'Moved to stock'})[a]+' · '+id);
+ }catch(err){message(err.message,true)}
+});
+document.addEventListener('submit',e=>{
+ if(!['assignment','policy'].includes(e.target.id))return;e.preventDefault();
+ try{
+ const data=new FormData(e.target);
+ if(e.target.id==='policy'){const next={reorderPoint:whole(data.get('point')),targetStock:whole(data.get('target')),unitCost:money(data.get('cost'))};replenishment.plan(receipt,next);policy=next;message('Manager policy updated');render();return}
+ const id='CONSOLE-'+kind.toUpperCase()+'-'+String(state.steps.length+1).padStart(4,'0');
+ const order=kind==='expense'?{id,reference:String(data.get('reference')).trim(),category:data.get('category'),amount:money(data.get('amount'))}:kind==='sale'?{id,qty:whole(data.get('qty')),unitPrice:money(data.get('price'))}:{id,qty:whole(data.get('qty')),unitCost:money(data.get('price'))};
+ commit({action:kind==='sale'?'sales-order':kind==='purchase'?'purchase-order':'expense-order',order},'Assignment created · '+id);prefill=null;nav('work');
+ }catch(err){message(err.message,true)}
+});
+document.getElementById('state-file').addEventListener('change',async e=>{
+ try{const file=e.target.files[0];if(!file)return;if(file.size>2000000)throw Error('State file is too large');const parsed=JSON.parse(await file.text()),r=verify(parsed);if(!confirm('Replace current company records with this valid saved state?'))return;save(parsed.state,r,true);document.getElementById('settings').close();message('State imported and reconciled');nav('overview')}catch(err){message(err.message,true)}finally{e.target.value=''}
+});
+load();render();
+})();
+
+</script>
+</body>
+</html>
