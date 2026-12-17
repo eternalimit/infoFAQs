@@ -1,0 +1,24 @@
+{
+  "result": "PASS",
+  "checks": 26,
+  "closing": {
+    "cash": 9715,
+    "inventory": 505,
+    "equipment": 0,
+    "revenue": 1400,
+    "cogs": 830,
+    "waste": 0,
+    "expenses": 350,
+    "interest": 0,
+    "operating": 220,
+    "net": 220,
+    "assets": 10220,
+    "liabilities": 0,
+    "equity": 10220,
+    "balanced": true
+  },
+  "stored": {
+    "qty": 4,
+    "cost": 505
+  }
+}
