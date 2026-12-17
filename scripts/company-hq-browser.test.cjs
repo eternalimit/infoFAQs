@@ -1,0 +1,37 @@
+/* Rendered mobile handoff. Runs only against a loopback server and new browser context. */
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const {chromium,webkit}=require('playwright'),G=require('../games/your-factory/engine.js'),Shop=require('../games/your-shop/engine.js');
+const root=path.resolve(__dirname,'..'),engine=process.argv[2]||'chromium';
+const server=http.createServer((req,res)=>{
+ const p=new URL(req.url,'http://localhost').pathname;const file=path.resolve(root,'.'+p+(p.endsWith('/')?'index.html':''));
+ if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
+ res.writeHead(200,{'Content-Type':{'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.webp':'image/webp'}[path.extname(file)]||'application/octet-stream'});fs.createReadStream(file).pipe(res);
+});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await ({chromium,webkit}[engine]).launch({headless:true,...(engine==='chromium'&&process.env.HQ_CHROMIUM_PATH?{executablePath:process.env.HQ_CHROMIUM_PATH}: {})});
+try{
+ const base='http://127.0.0.1:'+server.address().port;
+ for(const [width,height] of [[320,568],[390,844],[430,932]]){
+  const ctx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true});const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base+'/yci/company/');await page.waitForFunction(()=>document.getElementById('ledger-status').textContent==='Opening books');
+  const snapshot=()=>page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).sort(([a],[b])=>a.localeCompare(b))));
+  const read=()=>page.locator('#revenue').innerText(),initial=await read();assert.equal(await page.locator('#customer-value').innerText(),'Not started');
+  const initialStorage=await snapshot();await page.locator('#refresh').tap();assert.deepEqual(await snapshot(),initialStorage);
+  await page.getByRole('link',{name:'Customers'}).tap();await page.waitForURL('**/yci/customer/');
+  assert.ok(await page.getByRole('link',{name:'Company HQ ›'}).isVisible());
+  await page.locator('button[data-tab="pipeline"]').tap();await page.locator('button[data-action="win"][data-id="DEAL-1"]').tap();await page.getByRole('button',{name:'Send order',exact:true}).tap();
+  await page.getByText('CRM-DEAL-1',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>!!localStorage.getItem('yci-console-001')),true);
+  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');assert.equal(await read(),initial);
+  await page.getByRole('link',{name:'Manage company ›'}).tap();await page.waitForURL('**/yci/console/');await page.locator('nav button[data-tab="work"]').tap();
+  await page.locator('button[data-action="approve"][data-id="CRM-DEAL-1"]').tap();await page.locator('button[data-action="execute"][data-id="CRM-DEAL-1"]').tap();
+  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');
+  const expected='$'+(Number(initial.replace(/[^0-9.]/g,''))+3.50).toFixed(2);assert.equal(await read(),expected);assert.equal(await page.locator('#ledger-status').innerText(),'Books balanced');
+  const f=G.createCareer('self',7),s=Shop.advance(Shop.auto(Shop.create('self','diaz',42)));
+  await page.evaluate(({s,f})=>{localStorage.setItem('your-shop-farm-to-fortune-v1',JSON.stringify(s));localStorage.setItem('your-factory-cannery-v1',JSON.stringify(f))},{s,f});
+  await page.locator('#refresh').tap();assert.match(await page.locator('#shop-sub').innerText(),/1 settled week/);assert.equal(await page.locator('#skill-value').innerText(),'0 XP');assert.equal(await read(),expected);
+  await page.locator('#skills-link').tap();assert.equal(await page.locator('#skill-rows .detailrow').count(),6);const after=await snapshot();await page.reload();assert.deepEqual(await snapshot(),after);assert.equal(await read(),expected);
+  const bounds=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const q=e.getBoundingClientRect();return q.right>document.documentElement.clientWidth+1||q.left< -1}).map(e=>({tag:e.tagName,id:e.id,cls:e.className,right:Math.round(e.getBoundingClientRect().right)})).slice(0,12)}));assert.ok(bounds.scroll<=bounds.width+1,'HQ horizontal overflow '+JSON.stringify(bounds));
+  for(const el of await page.locator('main a,main button,summary').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44,'Small touch target '+await el.innerText())}
+  assert.deepEqual(errors,[]);await ctx.close();console.log('PASS',engine,width+'x'+height,'real order handoff, approve, fulfill, ledger reconciliation, isolated campaigns, reload and touch targets');
+ }
+}finally{await b.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

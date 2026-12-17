@@ -19,6 +19,8 @@ jobs:
           node --check games/your-shop/game.js
           node scripts/your-shop.test.cjs
           node scripts/your-shop-ui.test.cjs
+      - name: Test shared company ledger, skills and reporting
+        run: node --test scripts/company-hq.test.cjs
       - name: Validate public site and crawl files
         run: |
           python3 - <<'PY'
@@ -76,3 +78,5 @@ jobs:
           npx playwright install --with-deps ${{ matrix.browser }}
       - name: Test rendered mobile touch and save restoration
         run: node scripts/your-shop-browser.test.cjs ${{ matrix.browser }}
+      - name: Test rendered company and customer workflow
+        run: node scripts/company-hq-browser.test.cjs ${{ matrix.browser }}
