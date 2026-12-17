@@ -107,7 +107,31 @@ jobs:
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
       - name: Gate 5 validate exact public artifact before deployment
-        run: python3 scripts/gate5_artifact_preflight.py
+        run: |
+          python3 scripts/gate5_artifact_preflight.py
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import re
+          from pathlib import Path
+          source = Path("_site/index.html").read_bytes()
+          origin = Path("scripts/fixtures/index.origin.html").read_bytes()
+          fixture = Path("scripts/fixtures/index.cloudflare.html").read_bytes()
+          if source != origin:
+              raise SystemExit("Source differs from the reviewed origin fixture; recapture and manual approval required")
+          pattern = rb'<!--email_off-->(<a href="mailto:[^"\r\n]*">[^<]*</a>)<!--/email_off-->'
+          expected, count = re.subn(pattern, lambda m: m.group(1), source)
+          if count != 5 or b"<!--email_off-->" in expected or b"<!--/email_off-->" in expected:
+              raise SystemExit("Unexpected Cloudflare marker layout")
+          if expected != fixture:
+              raise SystemExit("Canonical Cloudflare fixture differs from the exact authorized source transformation; recapture and review required")
+          manifest = json.loads(Path("scripts/fixtures/homepage-provenance.json").read_text(encoding="utf-8"))
+          for key, payload in (("origin", origin), ("edge", fixture)):
+              if hashlib.sha256(payload).hexdigest() != manifest[key]["sha256"]:
+                  raise SystemExit("Fixture SHA256 disagrees with reviewed manifest: " + key)
+          print("PASS: origin fixture SHA256", hashlib.sha256(origin).hexdigest())
+          print("PASS: canonical Cloudflare fixture SHA256", hashlib.sha256(fixture).hexdigest())
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -138,25 +162,61 @@ jobs:
         run: |
           set -euo pipefail
           tmp="$(mktemp)"
-          trap 'rm -f "$tmp"' EXIT
+          headers="$(mktemp)"
+          trap 'rm -f "$tmp" "$headers"' EXIT
+          mkdir -p homepage-verification-evidence
           for path in "" index.html sitemap.xml robots.txt; do
             target="_site/${path:-index.html}"
+            # Only the explicit HTML alias uses the versioned, prevalidated edge fixture.
+            if [ "$path" = "index.html" ]; then
+              target="scripts/fixtures/index.cloudflare.html"
+            fi
             url="https://infofaqs.com/$path"
             ok=0
+            received=0
+            capture=""
+            if [ -z "$path" ]; then capture="root.html"; fi
+            if [ "$path" = "index.html" ]; then capture="index.html"; fi
             for attempt in $(seq 1 12); do
-              if curl --fail --silent --show-error --location --retry 2 --retry-delay 3 --max-time 20 --header 'Cache-Control: no-cache' "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
-                ok=1
-                break
+              if curl -q --fail --silent --show-error --location --retry 2 --retry-delay 3 --max-time 20 --header 'Cookie:' --header 'Accept-Encoding: identity' --header 'Cache-Control: no-cache' --dump-header "$headers" "$url" -o "$tmp"; then
+                received=1
+                if [ -n "$capture" ]; then
+                  cp "$tmp" "homepage-verification-evidence/$capture"
+                  grep -iE '^HTTP/|^(date|cf-cache-status|x-cache|x-proxy-cache|age|last-modified|content-type|content-encoding):' "$headers" > "homepage-verification-evidence/$capture.headers.txt" || true
+                fi
+                if cmp -s "$target" "$tmp"; then
+                  ok=1
+                  break
+                fi
               fi
               sleep 10
             done
             if [ "$ok" -ne 1 ]; then
-              echo "::error::Production endpoint unavailable or mismatched: $url"
+              sha256sum "$target"
+              if [ -n "$capture" ] && [ -f "homepage-verification-evidence/$capture" ]; then
+                sha256sum "homepage-verification-evidence/$capture"
+              elif [ "$received" -eq 1 ]; then
+                sha256sum "$tmp"
+              fi
+              echo "::error::Production endpoint unavailable or mismatched: $url; manual review required; no fixture updated"
               exit 1
             fi
             sha256sum "$target" "$tmp"
-            echo "PASS: $url matches deployed artifact byte-for-byte"
+            if [ "$path" = "index.html" ]; then
+              echo "PASS: $url matches the canonical Cloudflare fixture byte-for-byte"
+            else
+              echo "PASS: $url matches deployed artifact byte-for-byte"
+            fi
           done
+
+      - name: Retain homepage verification evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: homepage-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: homepage-verification-evidence/
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Verify live YOUR.FACTORY assets
         shell: bash
