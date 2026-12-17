@@ -66,13 +66,53 @@ function stationPanel(){const a=stationInfo(station),sh=state.shift,at=state.cre
  if(station==='dispatch')body='<p>'+num(qty('finished'))+' ready · '+num(sh?G.sum(sh.remaining):G.sum(orders()))+' ordered</p><div class="actions">'+btn('dispatch','🚚 Dispatch truck','btn gold',!activeShift()||!at||!qty('finished')||!G.sum(sh?.remaining||[])||sh?.rushTick===sh?.tick)+'</div>';
  return '<section class="quick-panel"><div class="panel-title"><h2>'+a.icon+' '+a.name+'</h2><span>'+(walking?'Walking…':names[selected])+'</span></div>'+body+'</section>';
 }
+// The manager is advisory only. Rehearse feasible next-week choices using the
+// existing engine on temporary states; nothing is committed, bought or saved.
+const managerCache=new WeakMap();
+function managerBriefing(s){
+ const cached=managerCache.get(s);if(cached)return cached;
+ const speaker=s.staff>0?'Mina · Shift manager':'IFFY · Acting manager',r=s.history.at(-1),gap=r?r.operating-r.rival.operating:0;
+ const result=r?(gap>0?'We beat Dana by '+money(gap)+' last week.':gap<0?'Dana beat us by '+money(-gap)+' last week.':'We tied Dana last week.'): 'Let’s beat Dana from the first shift.';
+ const done=(plan,estimate='',projection=null)=>{const info={speaker,result,plan,estimate,projection};managerCache.set(s,info);return info};
+ if(s.status!=='playing')return done(s.status==='bankrupt'?'We ran out of cash. In the next campaign, protect the cash reserve before buying materials.':s.status==='won'?'Good work. Our factory met its goal. Review the financial records before moving on.':'We missed the goal. Prioritize profitable orders and shipping capacity in the next campaign.');
+ const m=G.market(s),sh=s.shift;
+ if(sh){
+  if(sh.tick===G.TICKS)return done('The shift is complete. Close the week and I’ll compare our results with Dana.');
+  const left=G.sum(sh.remaining);
+  return done('Dana charges '+money(m.rivalPrice)+'. '+(sh.jam?'Clear the jam now; we’re losing production time.':s.inventory.finished.qty&&left?'Move a worker to Ship; '+num(s.inventory.finished.qty)+' ready units can leave now.':s.inventory.sealed.qty?'Move a worker to QC; '+num(s.inventory.sealed.qty)+' units await inspection.':s.inventory.tuna.qty<G.rules(s).rawRatio||s.inventory.tins.qty<G.rules(s).packRatio?'Check the dock for materials if orders remain.':'Keep the line moving and dispatch when stock is ready.')+' '+num(left)+' orders remain.');
+ }
+ // These are rehearsals, not future guarantees. No automatic orders, pricing or hiring.
+ const layouts=[s.crew.slice(),s.crew.map((x,i)=>i===0?'dispatch':i===1?'fill':'inspect'),s.crew.map((x,i)=>i===0?'inspect':i===1?'dispatch':'fill'),s.crew.map((x,i)=>i===0?'fill':i===1?'dispatch':'inspect')];
+ const unique=[...new Map(layouts.map(a=>[a.join(','),a])).values()];let best=null;
+ for(const delta of [0,25,-25,50,-50])for(const layout of unique){
+  let t=G.price(s,delta)||s;
+  for(let i=0;i<layout.length;i++)if(t.crew[i]!==layout[i])t=G.assign(t,i,layout[i])||t;
+  const base=t,stock=G.plan(t);if(stock)t=stock;
+  const q=G.rules(t);
+  if(!t.career&&(t.inventory.tuna.qty<q.rawRatio||t.inventory.tins.qty<q.packRatio))continue;
+  t=G.start(t);if(!t)continue;
+  while(t.shift.tick<G.TICKS){if(t.shift.jam){const previous=t.crew[0];t=G.assign(t,0,'jam')||t;t=G.clearJam(t,0)||t;t=G.assign(t,0,previous)||t}t=G.tick(t)}
+  const final=G.close(t),week=final.history.at(-1);
+  if(final.cash<0)continue;
+  const lead=week.operating-week.rival.operating,score=week.operating>0?1:0,change=layout.filter((k,i)=>k!==s.crew[i]).length+Math.abs(base.price-s.price)/25;
+  if(!best||score>best.score||score===best.score&&(lead>best.lead||lead===best.lead&&(week.operating>best.week.operating||week.operating===best.week.operating&&change<best.change)))best={score,lead,week,layout,price:base.price,stock:!!stock,change};
+ }
+ if(!best)return done('Dana charges '+money(m.rivalPrice)+'. Cash is tight; sell ready stock, avoid hiring or expanding and only buy materials you can afford.','No tested plan closes with nonnegative cash.');
+ const price=best.price===s.price?'Hold our '+money(s.price)+' price':'Set our price to '+money(best.price)+' in Finance → Buyer orders';
+ const staff=best.layout.map((k,i)=>i===0?'You at '+STATION[k].label:names[i]+' at '+STATION[k].label).join(', ');
+ const win=best.lead>0&&best.week.operating>0;
+ const plan='Dana’s price is '+money(m.rivalPrice)+'. '+price+'; '+staff+'. '+(best.stock?'Stock recommended materials. ':'No new stock order in this rehearsal. ')+'Clear jams promptly.';
+ const estimate=win?'Rehearsal: '+num(best.week.sold)+' shipments; '+money(best.lead)+' operating profit ahead of Dana.':best.week.operating<=0?'No tested cash-safe option turns a profit. Limit spending; the scenario still risks a loss.':'Rehearsal: '+num(best.week.sold)+' shipments; '+(best.lead<0?money(-best.lead)+' behind Dana.':'ties Dana.')+' Focus on reducing the gap.';
+ return done(plan,estimate+' Estimate, not a guarantee.',{price:best.price,layout:best.layout,stock:best.stock,sold:best.week.sold,operating:best.week.operating,rival:best.week.rival.operating,lead:best.lead});
+}
+function managerBlock(){const b=managerBriefing(state),canSpeak=typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance==='function';return '<section class="manager-brief"><div class="manager-heading"><span aria-hidden="true">👷</span><div><strong>'+b.speaker+'</strong><small>'+(!active()?'Campaign review':'Beat Dana'+(state.shift?' this shift':' in week '+state.week))+'</small></div>'+(canSpeak?btn('speak-manager','🔊 Listen','btn secondary small',false,'aria-label="Listen to the manager"'):'')+'</div><p><b>'+b.result+'</b> '+b.plan+'</p>'+(b.estimate?'<p class="manager-estimate">'+b.estimate+'</p>':'')+'</section>'}
 function submenu(k,label){return btn('tab',label+' <span aria-hidden="true">›</span>','submenu',false,'data-id="'+k+'"')}
 function back(k='factory'){return btn('tab','‹ Back','btn secondary small',false,'data-id="'+k+'"')}
 function compactMenu(title,body,previous='factory'){return '<section class="menu-panel"><div class="panel-title"><h2>'+title+'</h2>'+back(previous)+'</div>'+body+'</section>'}
 function machineMenu(){return compactMenu('Machines','<div class="submenu-list">'+['fill','seal','jam'].map(k=>btn('station-menu',stationInfo(k).icon+' '+stationInfo(k).name+' <span aria-hidden="true">›</span>','submenu',false,'data-id="'+k+'"')).join('')+'</div>')}
 function financeMenu(){return compactMenu('Finance','<div class="submenu-list">'+submenu('orders','📦 Buyer orders & prices')+submenu('ledger','💰 Weekly financial records')+submenu('career','🏆 Career & results')+'</div>')}
 function careerPage(){return compactMenu('Career',state.career?G.LEVELS.map((q,i)=>row(q.icon+' '+q.name,i<state.career.level?'✓ Complete':i===state.career.level?num(state.sold)+' / '+num(q.quota):'Locked')).join(''):row('Classic goal',goalText()),'money')}
-function crewMenu(){return compactMenu('Crew',crewPicker()+'<div class="actions">'+btn('hire','Hire · $300','btn',!!state.shift||state.staff>=state.lines||state.cash<30000)+btn('release','Release','btn secondary',!!state.shift||!state.staff)+'</div><div class="submenu-list">'+submenu('team-detail','🏭 Expansion & capacity')+'</div>')}
+function crewMenu(){return compactMenu('Crew',btn('ask-manager','👷 Ask '+(state.staff>0?'Mina':'IFFY')+' · manager briefing','submenu')+crewPicker()+'<div class="actions">'+btn('hire','Hire · $300','btn',!!state.shift||state.staff>=state.lines||state.cash<30000)+btn('release','Release','btn secondary',!!state.shift||!state.staff)+'</div><div class="submenu-list">'+submenu('team-detail','🏭 Expansion & capacity')+'</div>')}
 function pane(){switch(tab){case 'factory':return stationPanel();case 'market':return dockPanel();case 'supply-detail':return compactMenu('Supply market',marketPage(),'market');case 'machines':return machineMenu();case 'team':return crewMenu();case 'team-detail':return compactMenu('Expansion',teamPage(),'team');case 'money':return financeMenu();case 'orders':return compactMenu('Buyer orders',ordersPage(),'money');case 'ledger':return compactMenu('Financial records',moneyPage(),'money');case 'career':return careerPage();default:return stationPanel()}}
 function marketPage(){const m=G.market(state);return '<section class="card"><h2>Supply market</h2><p>'+m.event.line+'</p>'+row('Total '+level().raw.toLowerCase(),num(m.grossTuna))+row('Dana’s raw allocation',num(m.rivalQty*level().rawRatio))+row('Your available materials',num(m.tuna.left))+supplies()+'</section>'}
 function ordersPage(){const d=orders(),sh=state.shift,m=G.market(state);return '<section class="card"><h2>Buyer orders</h2>'+row('Your price per unit',money(state.price))+row('Dana’s price',money(m.rivalPrice))+'<div class="actions">'+btn('price','− $0.25','btn secondary',!!sh||state.price===G.bounds(state)[0],'data-d="-25"')+btn('price','+ $0.25','btn secondary',!!sh||state.price===G.bounds(state)[1],'data-d="25"')+'</div><p>Price changes before opening affect actual demand.</p>'+G.BUYERS.map((b,i)=>'<div class="row"><span>'+b.name+'</span><b>'+num(sh?sh.byBuyer[i]:0)+' / '+num(d[i])+'</b></div><div class="progress"><i style="width:'+Math.min(100,100*(sh?sh.byBuyer[i]:0)/Math.max(1,d[i]))+'%"></i></div>').join('')+'</section><section class="card"><h3>Rival: Dana’s competing factory</h3>'+row('Your career operating profit',money(state.totalProfit))+row('Dana',money(state.rivalProfit))+'</section>'}
@@ -90,11 +130,12 @@ function renderBottom(){
 function renderModal(){
  if(!modal){$('#modal').innerHTML='';return}let content='';
  if(modal==='setup'){content='<img class="hero" src="cannery.webp" alt="Your tuna cannery production floor"><h2>Build your factory empire.</h2><p>Stock. Produce. Ship. Unlock the next industry.</p><label for="mode">Game mode</label><select id="mode"><option value="career" '+(mode==='career'?'selected':'')+'>Career · 5 factories</option><option value="classic" '+(mode==='classic'?'selected':'')+'>Classic · 16-week tuna challenge</option></select><label for="finance">Financing</label><select id="finance">'+G.FINANCE.map(f=>'<option value="'+f.id+'" '+(finance===f.id?'selected':'')+'>'+f.name+' · '+money(f.cash)+' cash</option>').join('')+'</select><p>Lease and setup paid. Start with one line and one worker.</p><div class="actions">'+btn('start-game','🏭 Start my factory','btn gold')+'</div>'+archived().map((a,i)=>'<div class="row"><span>Saved campaign · week '+Math.min(a.campaign.week,16)+'</span>'+btn('restore','Restore','btn secondary small',false,'data-i="'+i+'"')+'</div>').join('')}
+ if(modal==='manager')content='<h2>Manager briefing</h2>'+managerBlock()+'<div class="actions">'+btn('dismiss','Back to factory','btn gold')+'</div>';
  if(modal==='menu')content='<h2>YOUR.FACTORY</h2><div class="submenu-list">'+btn('help','How to play','submenu')+btn('new','New campaign','submenu')+btn('dismiss','Back to factory','submenu')+'</div><p>© 2026 Richard Nathan Stein. All rights reserved. Your Company Incorporated.</p>';
  if(modal==='help')content='<h2>Run the factory</h2><ol class="guide"><li><b>Dock:</b> stock the recommended materials.</li><li><b>Floor:</b> tap stations to move workers. Fill, seal, inspect.</li><li><b>Truck:</b> dispatch finished orders. Clear jams quickly.</li></ol><p><b>Goal:</b> '+goalText()+'. Negative cash means bankruptcy.</p><div class="actions">'+btn('dismiss','Back to factory','btn gold')+'</div>';
  if(modal==='new')content='<h2>Start a new campaign?</h2><p>Your current factory will be archived.</p><div class="actions">'+btn('new-confirm','New factory','btn gold')+btn('dismiss','Keep playing','btn secondary')+'</div>';
- if(modal==='receipt'){const r=state.history.at(-1);content='<h2>Week '+r.week+' complete</h2><p>'+num(r.sold)+' units dispatched · '+r.rep+' reputation</p>'+row('Sales',money(r.revenue))+row('Operating profit',money(r.operating))+row('Closing cash',money(r.closingCash))+row('Dana’s profit',money(r.rival.operating))+'<div class="actions">'+btn('dismiss','Plan week '+state.week,'btn gold')+'</div>'}
- if(modal==='end'){const next=G.nextLevel(state),career=state.career,won=state.status==='won';content='<h2>'+(won?(next?'🏆 Quota achieved!':career?'🏆 Factory empire champion!':'🏆 Cannery champion!'):state.status==='bankrupt'?'Factory bankrupt.':'Campaign finished.')+'</h2>'+(career?row('Shipment quota',num(state.sold)+' / '+num(level().quota)):row('Production lines',state.lines+'/3'))+row('Reputation',state.rep+'/100')+row('Your operating profit',money(state.totalProfit))+row('Dana’s profit',money(state.rivalProfit))+(next?'<p>Next: '+G.rules(next).icon+' '+G.rules(next).name+' · '+num(G.rules(next).quota)+' shipments. New financing; previous factory records are retained.</p>':'')+'<div class="actions">'+(next?btn('next-level','Open next factory','btn gold'):btn('new-confirm','New campaign','btn gold'))+btn('dismiss','Review records','btn secondary')+'</div>'}
+ if(modal==='receipt'){const r=state.history.at(-1);content='<h2>Week '+r.week+' complete</h2><p>'+num(r.sold)+' units dispatched · '+r.rep+' reputation</p>'+row('Sales',money(r.revenue))+row('Operating profit',money(r.operating))+row('Closing cash',money(r.closingCash))+row('Dana’s profit',money(r.rival.operating))+managerBlock()+'<div class="actions">'+btn('dismiss','Plan week '+state.week,'btn gold')+'</div>'}
+ if(modal==='end'){const next=G.nextLevel(state),career=state.career,won=state.status==='won';content='<h2>'+(won?(next?'🏆 Quota achieved!':career?'🏆 Factory empire champion!':'🏆 Cannery champion!'):state.status==='bankrupt'?'Factory bankrupt.':'Campaign finished.')+'</h2>'+(career?row('Shipment quota',num(state.sold)+' / '+num(level().quota)):row('Production lines',state.lines+'/3'))+row('Reputation',state.rep+'/100')+row('Your operating profit',money(state.totalProfit))+row('Dana’s profit',money(state.rivalProfit))+(next?'<p>Next: '+G.rules(next).icon+' '+G.rules(next).name+' · '+num(G.rules(next).quota)+' shipments. New financing; previous factory records are retained.</p>':'')+managerBlock()+'<div class="actions">'+(next?btn('next-level','Open next factory','btn gold'):btn('new-confirm','New campaign','btn gold'))+btn('dismiss','Review records','btn secondary')+'</div>'}
 
  $('#modal').innerHTML='<div class="modal"><section class="dialog" role="dialog" aria-modal="true" aria-label="'+modal+'"><nav><a href="/">InfoFAQs Home</a>'+(modal==='setup'?'':btn('dismiss','Close','btn secondary small'))+'</nav>'+content+'</section></div>';
 }
@@ -122,13 +163,15 @@ function cancelWalk(){walkToken++;walking=false}
 function exportRecords(){const url=URL.createObjectURL(new Blob([JSON.stringify({campaign:state,archives:archived()},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='YOUR-FACTORY-records.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 document.addEventListener('change',e=>{if(e.target.id==='finance')finance=e.target.value;if(e.target.id==='mode')mode=e.target.value});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,k=b.dataset.id,i=Number(b.dataset.i),d=Number(b.dataset.d),q=Number(b.dataset.q);
+ if(a==='ask-manager'&&state){paused=true;modal='manager';cancelWalk();render();return}
+ if(a==='speak-manager'&&state){const b=managerBriefing(state);if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{window.speechSynthesis.cancel();const u=new window.SpeechSynthesisUtterance(b.result+' '+b.plan+' '+b.estimate);u.rate=.95;window.speechSynthesis.speak(u)}catch{toast('Voice unavailable on this device.')}}return}
  if(a==='menu'){paused=true;modal='menu';cancelWalk();render();return}
  if(a==='help'){paused=true;modal='help';cancelWalk();render();return}
  if(a==='new'){paused=true;modal=state?'new':'setup';cancelWalk();render();return}
- if(a==='dismiss'){modal=state?'':'setup';if(state&&!active())tab='money';render();return}
+ if(a==='dismiss'){window.speechSynthesis?.cancel?.();modal=state?'':'setup';if(state&&!active())tab='money';render();return}
  if(a==='start-game'){state=mode==='career'?G.createCareer(finance):G.create(finance);selected=0;station='dock';tab='factory';modal='';paused=true;save();render();return}
- if(a==='next-level'){const n=state&&G.nextLevel(state);if(n){cancelWalk();selected=0;station='dock';tab='factory';modal='';paused=true;commit(n,'New factory unlocked!')}return}
- if(a==='new-confirm'){if(state&&archive()===false)return;cancelWalk();state=null;selected=0;station='dock';tab='factory';modal='setup';paused=true;save();render();return}
+ if(a==='next-level'){window.speechSynthesis?.cancel?.();const n=state&&G.nextLevel(state);if(n){cancelWalk();selected=0;station='dock';tab='factory';modal='';paused=true;commit(n,'New factory unlocked!')}return}
+ if(a==='new-confirm'){window.speechSynthesis?.cancel?.();if(state&&archive()===false)return;cancelWalk();state=null;selected=0;station='dock';tab='factory';modal='setup';paused=true;save();render();return}
  if(a==='restore'){const data=archived()[i]?.campaign;if(G.valid(data)){state=data;selected=0;station=state.crew[0];paused=true;modal=active()?'':'end';tab='factory';save();render()}return}
  if(!state||!active()&&a!=='tab'&&a!=='export'&&a!=='result')return;
  if(a==='result'){modal='end';render();return}

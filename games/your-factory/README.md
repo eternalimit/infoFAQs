@@ -61,3 +61,14 @@ for buyer prices/orders, expansion, records and career progress. Only the
 optional detail panel scrolls in portrait gameplay. Home remains available in
 the top bar; new campaigns and help are in the game menu. Economy, formulas,
 campaign data and artwork are unchanged.
+
+## Manager briefing
+The weekly result compares operating profit against Dana, then gives a short
+recommendation for the next week. The manager evaluates candidate price and crew
+placements by rehearsing temporary copies of the existing simulation, using
+recommended stock and prompt jam clearing. Projected results are estimates, not
+promises; no purchases, hires, price changes or saves are performed by the adviser.
+Mina gives the briefing when hired; otherwise IFFY acts as manager. The Crew
+menu also opens the briefing, including a live shift-specific message. The
+optional Listen control uses the device's speech synthesis when available.
+No new employee class, engine rule or save format is introduced.
