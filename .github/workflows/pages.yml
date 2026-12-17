@@ -114,25 +114,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for path in index.html sitemap.xml robots.txt; do
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for path in "" index.html sitemap.xml robots.txt; do
+            target="_site/${path:-index.html}"
             url="https://infofaqs.com/$path"
             ok=0
             for attempt in $(seq 1 12); do
-              if curl --fail --silent --show-error --location --retry 2 --retry-delay 3 --max-time 20 "$url" -o "/tmp/$path"; then
+              if curl --fail --silent --show-error --location --retry 2 --retry-delay 3 --max-time 20 "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
                 ok=1
                 break
               fi
               sleep 10
             done
             if [ "$ok" -ne 1 ]; then
-              echo "::error::Production endpoint unavailable: $url"
+              echo "::error::Production endpoint unavailable or mismatched: $url"
               exit 1
             fi
-            cmp "_site/$path" "/tmp/$path" || {
-              echo "::error::Production content differs from deployed artifact: $url"
-              exit 1
-            }
-            sha256sum "_site/$path" "/tmp/$path"
+            sha256sum "$target" "$tmp"
             echo "PASS: $url matches deployed artifact byte-for-byte"
           done
 
