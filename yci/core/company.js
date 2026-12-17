@@ -18,30 +18,32 @@ function sequential(history,week){
  history.forEach((r,i)=>assert(r&&r.week===i+1,'Duplicate or missing settled week'));
  return history;
 }
-function period(history,money,units){
- const revenue=sum(history.map(r=>nonnegative(money(r.revenue,'revenue'),'revenue')),'revenue');
- const operating=sum(history.map(r=>money(r.operating,'operating profit')),'operating profit');
- const delivered=sum(history.map(r=>units(r)),'units');
- return {weeks:history.length,revenue,operating,delivered};
+function period(history,money,units,unit,level){
+ const records=history.map(r=>Object.freeze({unit,level,week:r.week,
+  revenue:nonnegative(money(r.revenue,'revenue'),'revenue'),
+  operating:money(r.operating,'operating profit'),delivered:units(r)}));
+ return {weeks:records.length,revenue:sum(records.map(r=>r.revenue),'revenue'),
+  operating:sum(records.map(r=>r.operating),'operating profit'),
+  delivered:sum(records.map(r=>r.delivered),'units'),records:Object.freeze(records)};
 }
 function shop(s){
  assert(s&&s.version===1&&['playing','won','finished','bankrupt','lost'].includes(s.status),'Invalid shop campaign');
  const h=sequential(s.history,s.week);
- const p=period(h,cents,r=>{assert(Array.isArray(r.sales)&&r.sales.length===4,'Invalid retail sales');return sum(r.sales.map(v=>nonnegative(v,'units')),'retail units')});
+ const p=period(h,cents,r=>{assert(Array.isArray(r.sales)&&r.sales.length===4,'Invalid retail sales');return sum(r.sales.map(v=>nonnegative(v,'units')),'retail units')},'Shop',null);
  assert(p.revenue===cents(s.revenue,'campaign revenue')&&p.operating===cents(s.profit,'campaign operating profit')&&p.delivered===s.served,'Shop totals do not reconcile');
  const profitable=h.filter(r=>r.operating>0&&r.sales.some(n=>n>0));
  return {...p,profitableWeeks:profitable.length,settledLocations:Math.max(1,...h.map(r=>nonnegative(r.stores,'settled locations'))),winningWeeks:profitable.filter(r=>Array.isArray(r.rivals)&&r.rivals.length===2&&r.rivals.every(v=>typeof v.operating==='number'&&Number.isFinite(v.operating)&&r.operating>v.operating)).length,week:s.week,status:s.status,cash:cents(s.cash,'shop cash'),locations:nonnegative(s.stores,'locations'),mode:s.challenge?'Daily challenge':'Career'};
 }
 function factory(s,G,Skills){
  assert(G.valid(s),'Invalid factory campaign');
- const completed=s.career?.completed||[],levels=completed.map(l=>{
+ const completed=s.career?.completed||[],levels=completed.map((l,index)=>{
   const h=sequential(l.history,l.history.length+1);
-  const p=period(h,int,r=>nonnegative(r.sold,'shipped units'));
+  const p=period(h,int,r=>nonnegative(r.sold,'shipped units'),'Factory',index+1);
   assert(p.operating===l.profit&&p.delivered===l.sold,'Completed factory totals do not reconcile');
   return p;
  });
  const h=sequential(s.history,s.week);
- const p=period(h,int,r=>nonnegative(r.sold,'shipped units'));
+ const p=period(h,int,r=>nonnegative(r.sold,'shipped units'),'Factory',s.career?s.career.level+1:1);
  const sh=s.shift;
  assert(p.operating===s.totalProfit&&p.revenue+(sh?nonnegative(sh.revenue,'open-shift revenue'):0)===s.totalRevenue&&p.delivered+(sh?nonnegative(sh.sold,'open-shift units'):0)===s.sold,'Current factory totals do not reconcile');
  for(const r of completed.flatMap(l=>l.history).concat(h)){
@@ -54,7 +56,7 @@ function factory(s,G,Skills){
  const fulfilledProfitably=reports.filter(r=>r.orders>0&&r.sold*100>=r.orders*80&&r.operating>0&&r.closingCash>=0).length;
  levels.push(p);
  const skills=Skills.skillsProfile(s);
- return {fulfilledProfitably,weeks:sum(levels.map(x=>x.weeks),'weeks'),revenue:sum(levels.map(x=>x.revenue),'revenue'),operating:sum(levels.map(x=>x.operating),'profit'),delivered:sum(levels.map(x=>x.delivered),'units'),week:s.week,status:s.status,level:s.career?s.career.level+1:1,mode:s.career?'Factory career':'Classic challenge',cash:int(s.cash,'factory cash'),skills:{total:skills.total,credentials:skills.credentials,values:skills.values.map(v=>({id:v.id,xp:v.xp,rank:v.rank,name:Skills.skillDefinitions.find(d=>d.id===v.id).name}))}};
+ return {records:Object.freeze(levels.flatMap(l=>l.records)),fulfilledProfitably,weeks:sum(levels.map(x=>x.weeks),'weeks'),revenue:sum(levels.map(x=>x.revenue),'revenue'),operating:sum(levels.map(x=>x.operating),'profit'),delivered:sum(levels.map(x=>x.delivered),'units'),week:s.week,status:s.status,level:s.career?s.career.level+1:1,mode:s.career?'Factory career':'Classic challenge',cash:int(s.cash,'factory cash'),skills:{total:skills.total,credentials:skills.credentials,values:skills.values.map(v=>({id:v.id,xp:v.xp,rank:v.rank,name:Skills.skillDefinitions.find(d=>d.id===v.id).name}))}};
 }
 function capture(read,deps){
  const {Y,C,G,Skills}=deps;

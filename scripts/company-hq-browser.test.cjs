@@ -29,6 +29,12 @@ try{
   const f=G.createCareer('self',7),s=Shop.advance(Shop.auto(Shop.create('self','diaz',42)));
   await page.evaluate(({s,f})=>{localStorage.setItem('your-shop-farm-to-fortune-v1',JSON.stringify(s));localStorage.setItem('your-factory-cannery-v1',JSON.stringify(f))},{s,f});
   await page.locator('#refresh').tap();assert.match(await page.locator('#shop-sub').innerText(),/1 settled week/);assert.equal(await page.locator('#skill-value').innerText(),'0/12 credentials');assert.equal(await read(),expected);
+  await page.locator('#operating-details summary').tap();
+  assert.equal(await page.locator('#operating-rows .detailrow').count(),2);
+  const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);
+  assert.equal(await page.locator('#operating-rows .detailrow').first().innerText(),'Shop · Week 1\n'+money(s.history[0].revenue)+' sales / '+money(s.history[0].operating)+' profit');
+  assert.match(await page.locator('#operating-rows .detailrow').last().innerText(),/Factory\s+No closed weeks/);
+  await page.locator('#operating-details summary').tap();
   await page.locator('#quest-details summary').tap();assert.equal(await page.locator('#quest-rows .detailrow').count(),8);await page.locator('#quest-details summary').tap();await page.locator('#skills-link').tap();assert.equal(await page.locator('#skill-rows .detailrow').count(),6);const after=await snapshot();await page.reload();assert.deepEqual(await snapshot(),after);assert.equal(await read(),expected);
   const bounds=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const q=e.getBoundingClientRect();return q.right>document.documentElement.clientWidth+1||q.left< -1}).map(e=>({tag:e.tagName,id:e.id,cls:e.className,right:Math.round(e.getBoundingClientRect().right)})).slice(0,12)}));assert.ok(bounds.scroll<=bounds.width+1,'HQ horizontal overflow '+JSON.stringify(bounds));
   for(const el of await page.locator('main a,main button,summary').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44,'Small touch target '+await el.innerText())}

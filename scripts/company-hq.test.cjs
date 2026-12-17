@@ -99,3 +99,26 @@ test('all eight career jobs require independently played evidence; no claims, el
  map.set(K.factory,'broken');const blocked=q();assert.equal(blocked.completed,5);assert.equal(blocked.next.blocked,true);
  console.log('Complete 8/8 career milestones with settled customer, shop and factory evidence; idle shift earns none.');
 });
+
+test('shared closed-week records reconcile to each game without touching company books',()=>{
+ const S=Shop.advance(Shop.auto(Shop.create('self','diaz',42)));
+ const F=playFactory().s;
+ const map=new Map([[K.shop,JSON.stringify(S)],[K.factory,JSON.stringify(F)]]);
+ const before=JSON.stringify([...map]),r=read(map);
+ assert.equal(r.shop.status,'ok');assert.equal(r.factory.status,'ok');
+ assert.equal(r.shop.value.records.length,1);
+ assert.deepEqual(r.shop.value.records[0],{unit:'Shop',level:null,week:1,revenue:Math.round(S.history[0].revenue*100),operating:Math.round(S.history[0].operating*100),delivered:S.history[0].sales.reduce((a,b)=>a+b,0)});
+ const rows=r.factory.value.records;
+ assert.deepEqual([...new Set(rows.map(x=>x.level))],[1,2,3,4,5]);
+ assert.equal(new Set(rows.map(x=>x.level+':'+x.week)).size,rows.length);
+ for(const a of [r.shop.value,r.factory.value]){
+  assert.equal(a.records.length,a.weeks);
+  for(const key of ['revenue','operating','delivered'])assert.equal(a.records.reduce((sum,x)=>sum+x[key],0),a[key]);
+ }
+ const active=Factory.start(Factory.createCareer('self',42));
+ map.set(K.factory,JSON.stringify(active));
+ assert.deepEqual(read(map).factory.value.records,[]);
+ assert.deepEqual(r.company.value,read(new Map()).company.value);
+ map.set(K.factory,JSON.stringify(F));
+ assert.equal(JSON.stringify([...map]),before);
+});
