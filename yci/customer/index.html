@@ -1,0 +1,548 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122f35"><title>YOUR.CUSTOMER</title><style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17292d;background:#eff3f1;font-synthesis:none;--ink:#17292d;--muted:#607374;--line:#d5e0dc;--accent:#08796c;--gold:#dfb368;--sidebar:#122f35}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #199b8f;outline-offset:3px}a{color:inherit;text-decoration:none}.app{min-height:100vh;display:grid;grid-template-columns:242px minmax(0,1fr)}.sidebar{background:var(--sidebar);color:#d6e6e4;display:flex;flex-direction:column;padding:26px 17px;position:sticky;top:0;height:100vh}.brand{display:flex;gap:10px;align-items:center;font-size:13px;letter-spacing:.02em;font-weight:850;color:#fff;padding:0 8px 26px}.logo{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:#e2b66b;color:#163032;font-size:25px;flex-shrink:0}.brand small{display:block;font-weight:450;color:#a7c6c2;font-size:11px;margin-top:5px}.sidebar nav{display:flex;flex-direction:column;gap:5px}.sidebar nav button{color:inherit;border:0;text-align:left;background:none;border-radius:8px;padding:13px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px;min-height:44px}.sidebar nav button:hover,.sidebar nav button.selected{background:#275058;color:white}.sidebar nav button.selected{border-left:3px solid #e2b66b;padding-left:11px}.sidebar nav b{font-size:11px;color:#f6d69b;background:#24464c;padding:3px 7px;border-radius:10px}.side-bottom{margin-top:auto;border-top:1px solid #36545a;padding-top:16px;display:grid;gap:8px}.side-bottom a{font-size:13px;display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 9px;color:#d5e6e4}.side-bottom a:hover{color:#fff}main{min-width:0;padding:28px clamp(18px,4vw,46px);max-width:1540px;width:100%;margin:auto;align-self:start}header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 24px}.eyebrow{font-size:11px;letter-spacing:.13em;color:#618079;font-weight:800;margin:0 0 7px}h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.045em;margin:0}h2{font-size:18px;letter-spacing:-.02em;margin:0}h3{font-size:15px;margin:0}p{line-height:1.5}.primary,.secondary,.ghost,.danger{border:0;border-radius:8px;font-weight:700;padding:11px 15px;min-height:44px;white-space:nowrap}.primary{background:#08796c;color:#fff}.primary:hover{background:#056559}.secondary{background:#fff;border:1px solid #c6d5cf;color:#244b48}.secondary:hover{background:#edf6f2}.ghost{background:transparent;color:#406760}.danger{background:#f8e8e5;color:#a13c2d}.primary:disabled,.secondary:disabled{opacity:.45;cursor:not-allowed}.notice{background:#e1f2e8;border:1px solid #aad8bd;color:#216047;border-radius:10px;padding:12px;margin-bottom:15px}.notice.error{background:#f8e8e5;color:#9b3828;border-color:#e5b1a8}#notice:not([hidden]){display:block}#notice[hidden]{display:none}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.metric,.panel{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 12px #15332d07}.metric{padding:18px 16px}.metric small{display:block;color:var(--muted);font-weight:650;font-size:12px}.metric strong{display:block;font-size:clamp(21px,3vw,29px);margin:9px 0 4px;letter-spacing:-.04em}.sub{color:var(--muted);font-size:13px;margin:6px 0 0}.panel{padding:19px;min-width:0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}.split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:15px}.stage-row,.list-row{border-top:1px solid #e5ebe8;padding:12px 0;display:flex;gap:10px;align-items:center;justify-content:space-between}.stage-row:first-child,.list-row:first-child{border-top:0}.stage-row>div:first-child,.list-row>div:first-child{min-width:0}.stage-row small,.list-row small{color:var(--muted);display:block;font-size:12px;margin-top:5px}.bar{height:8px;border-radius:20px;background:#e6eeea;overflow:hidden;margin-top:7px}.bar>span{display:block;background:#168778;border-radius:20px;height:100%}.stage-row>div{flex:1}.stage-row>strong{font-size:14px;white-space:nowrap}.pipeline{display:grid;grid-template-columns:repeat(4,minmax(180px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px}.lane{background:#e8efec;border:1px solid var(--line);border-radius:12px;padding:11px;min-height:280px}.lane-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.lane-head b{background:#d3e2dc;border-radius:20px;padding:4px 8px;font-size:11px}.lane>p{color:#58736e;font-size:12px;margin:0 0 14px}.deal{background:white;border:1px solid #d7e1dd;border-radius:10px;padding:12px;margin-bottom:10px;box-shadow:0 2px 8px #09332108}.deal h3{font-size:14px;overflow-wrap:anywhere}.deal p{font-size:12px;color:#617573;margin:6px 0 9px}.deal .money{font-size:18px;font-weight:800;letter-spacing:-.035em;margin:8px 0}.deal .deal-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.deal .deal-actions button{font-size:12px;padding:9px 10px;min-height:40px}.deal .deal-actions .primary{flex:1}.badge{display:inline-flex;border-radius:20px;padding:5px 9px;font-size:11px;font-weight:750;background:#e3eeea;color:#2b6559;white-space:nowrap}.badge.warn{background:#fff1d9;color:#82601a}.badge.bad{background:#f7e4e0;color:#9b3c2e}.badge.good{background:#d9f2e5;color:#156447}.list{display:grid;gap:12px}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:580px;text-align:left;font-size:13px}th{color:#5f7470;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:10px;border-bottom:1px solid var(--line)}td{padding:13px 10px;border-bottom:1px solid #e5ebe8;vertical-align:middle}tr:last-child td{border-bottom:0}td strong{display:block}td small{display:block;color:var(--muted);margin-top:5px}.empty{font-size:13px;color:#607874;padding:9px 2px}.account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}.account{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px}.avatar{display:grid;place-items:center;background:#e2eee6;color:#237768;font-weight:850;width:44px;height:44px;border-radius:12px;margin-bottom:13px}.account p{font-size:13px;color:var(--muted);margin:6px 0}.account .name{font-weight:800;font-size:17px}.account .secondary{width:100%;margin-top:14px}.filter-row{display:flex;gap:10px;margin:0 0 14px;align-items:center;flex-wrap:wrap}.filter-row select{min-height:42px;padding:9px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;color:var(--ink)}.task-dot{width:10px;height:10px;border-radius:50%;background:#dfb368;flex-shrink:0}.task-dot.done{background:#83ae9c}.tasks .list-row{justify-content:flex-start}.tasks .list-row>div{flex:1}.label{display:block;font-weight:650;font-size:12px;color:#38504c;margin:0 0 7px}input,select,textarea{width:100%;border:1px solid #b8c9c3;background:#fff;border-radius:8px;color:#17292d;padding:11px;min-height:44px}textarea{min-height:88px;resize:vertical}.fields{display:grid;gap:13px}.field-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}dialog{background:white;color:var(--ink);border:1px solid #d4e1dd;border-radius:16px;padding:22px;max-width:min(94vw,500px);width:100%;box-shadow:0 20px 80px #0b252b55}dialog::backdrop{background:#0b252ba3}.modal-header,.modal-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}.modal-header{margin-bottom:15px}.modal-actions{justify-content:flex-end;flex-wrap:wrap;margin-top:19px}#dialog-error{color:#a13c2d;font-size:13px;margin-top:10px}footer{display:flex;gap:10px;justify-content:space-between;color:#6c817c;font-size:11px;margin-top:22px;flex-wrap:wrap} .close-section{margin-top:15px}
+@media(max-width:900px){.app{grid-template-columns:195px minmax(0,1fr)}.sidebar{padding:20px 10px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.pipeline{grid-template-columns:repeat(4,200px)}}
+@media(max-width:680px){.app{display:block}.sidebar{position:relative;height:auto;padding:12px 12px 7px;gap:0}.brand{padding:0 2px 11px}.logo{width:33px;height:33px;font-size:20px}.sidebar nav{flex-direction:row;overflow:auto;gap:4px;scrollbar-width:thin}.sidebar nav button{flex:0 0 auto;padding:10px 12px;font-size:12px;min-height:44px}.sidebar nav button.selected{border-left:0;border-bottom:3px solid #e2b66b;padding:10px 12px 7px}.side-bottom{display:none}main{padding:16px 12px 24px}header{margin-bottom:15px;align-items:center;gap:7px}header .primary{font-size:12px;padding:10px 9px}.eyebrow{font-size:10px}.metrics{gap:8px}.metric{padding:12px}.panel{padding:13px}.pipeline{grid-template-columns:repeat(4,210px)}.field-pair{grid-template-columns:1fr}.sidebar nav b{padding:2px 5px;margin-left:5px}footer{font-size:10px}}
+
+</style></head>
+<body>
+<div class="app"><aside class="sidebar"><a class="brand" href="/#your-zone"><span class="logo">Y.</span><span>YOUR.CUSTOMER<small>Sales & customer relations</small></span></a>
+<nav aria-label="Customer workspace"><button data-tab="overview" class="selected"><span>Overview</span></button><button data-tab="pipeline"><span>Pipeline</span></button><button data-tab="accounts"><span>Customers</span></button><button data-tab="activities"><span>Follow-ups</span><b id="tasks-count"></b></button><button data-tab="orders"><span>Orders</span></button><button data-tab="team"><span>Sales team</span></button></nav>
+<div class="side-bottom"><a href="/yci/console/">Open YOUR.MANAGER <span>↗</span></a><a href="/#your-zone">YOUR.ZONE <span>↗</span></a></div></aside>
+<main><header><div><p class="eyebrow">YOUR.CUSTOMER</p><h1 id="title">Sales overview</h1></div><button class="primary" data-action="new-deal">+ New opportunity</button></header>
+<div id="notice" role="status" hidden></div><div id="view" aria-live="polite"></div><footer><span id="saved">Checking workspace</span><span id="company-status"></span></footer></main></div>
+<dialog id="dialog"><form id="dialog-form"><div class="modal-header"><h2 id="dialog-title"></h2><button type="button" class="ghost" data-action="close-dialog" aria-label="Close">×</button></div><div id="dialog-body"></div><div id="dialog-error" role="alert"></div><div class="modal-actions"><button type="button" class="secondary" data-action="close-dialog">Cancel</button><button type="submit" class="primary" id="dialog-submit">Save</button></div></form></dialog>
+<script>
+(function(){'use strict';const factories={"node:crypto":function(require,module,exports){
+/* Browser-only SHA-256 adapter for simulation fingerprints; not authentication. */
+'use strict';
+const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+const r=(x,n)=>(x>>>n)|(x<<(32-n));
+function sha256(text){
+ const bytes=new TextEncoder().encode(text),len=Math.ceil((bytes.length+9)/64)*64,buffer=new Uint8Array(len),view=new DataView(buffer.buffer);
+ buffer.set(bytes);buffer[bytes.length]=128;
+ const bits=BigInt(bytes.length)*8n;view.setUint32(len-8,Number(bits>>32n));view.setUint32(len-4,Number(bits&0xffffffffn));
+ const h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],w=new Uint32Array(64);
+ for(let off=0;off<len;off+=64){
+  for(let i=0;i<16;i++)w[i]=view.getUint32(off+i*4);
+  for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];w[i]=(w[i-16]+(r(a,7)^r(a,18)^(a>>>3))+w[i-7]+(r(b,17)^r(b,19)^(b>>>10)))>>>0}
+  let [a,b,c,d,e,f,g,z]=h;
+  for(let i=0;i<64;i++){const t1=(z+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&b)^(a&c)^(b&c)))>>>0;z=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0}
+  [a,b,c,d,e,f,g,z].forEach((v,i)=>h[i]=(h[i]+v)>>>0);
+ }
+ return h.map(v=>v.toString(16).padStart(8,'0')).join('');
+}
+function createHash(name){if(name!=='sha256')throw Error('Unsupported hash');let parts='';return {update(s){if(typeof s!=='string')throw Error('Text required');parts+=s;return this},digest(format){if(format!=='hex')throw Error('Hex required');return sha256(parts)}}}
+module.exports={createHash,sha256};
+
+},
+"./engine":function(require,module,exports){
+/* YCI financial kernel v0.1 — simulation only. All money is integer cents. */
+(function(root){
+'use strict';
+function integer(x,label='value',signed=false){
+  if(!Number.isSafeInteger(x)||(!signed&&x<0))throw Error('Invalid '+label);
+  return x;
+}
+const sum=xs=>xs.reduce((a,b)=>integer(a+integer(b,'amount',true),'total',true),0);
+function ratio(amount,n,d){
+  integer(amount);integer(n);integer(d);if(!d)throw Error('Zero denominator');
+  const a=BigInt(amount)*BigInt(n),b=BigInt(d);
+  return integer(Number((2n*a+b)/(2n*b)));
+}
+function pool(qty=0,cost=0){integer(qty,'quantity');integer(cost,'book cost');if(!qty&&cost)throw Error('Cost without inventory');return {qty,cost}}
+function receive(p,qty,cost){pool(p.qty,p.cost);pool(qty,cost);return pool(sum([p.qty,qty]),sum([p.cost,cost]))}
+function issue(p,qty){
+  pool(p.qty,p.cost);integer(qty,'quantity');if(qty>p.qty)throw Error('Insufficient inventory');
+  const cost=qty===p.qty?p.cost:ratio(p.cost,qty,p.qty);
+  return {pool:pool(p.qty-qty,p.cost-cost),cost};
+}
+function settleInventory({opening=pool(),purchased=pool(),sold=0,spoiled=0}){
+  const sale=issue(receive(opening,purchased.qty,purchased.cost),sold);
+  const waste=issue(sale.pool,spoiled);
+  return {closing:waste.pool,cogs:sale.cost,waste:waste.cost};
+}
+// Common weekly financial formulas. Policies belong to the caller.
+function closePeriod({openingCash,openingDebt,openingBook,revenue,cogs,waste=0,expenses=0,procurement=0,production=0,capex=0,interestBps=100,principalLimit=0,shareBps=0,shareAfterInterest=false,rateRounding="exact"}){
+  integer(openingCash,'cash',true);
+  for(const [k,v] of Object.entries({openingDebt,openingBook,revenue,cogs,waste,expenses,procurement,production,capex,interestBps,principalLimit,shareBps}))integer(v,k);
+  if(shareBps>10000||interestBps>10000||typeof shareAfterInterest!=='boolean'||!['exact','legacy-dollar'].includes(rateRounding))throw Error('Invalid rate policy');
+  const operating=sum([revenue,-cogs,-waste,-expenses]);
+  const rate=(amount,bps)=>rateRounding==='legacy-dollar'?integer(Math.round(amount/100*(bps/10000)*100)):ratio(amount,bps,10000);
+  const interest=rate(openingDebt,interestBps),principal=Math.min(openingDebt,principalLimit);
+  const share=rate(Math.max(0,operating-(shareAfterInterest?interest:0)),shareBps);
+  const closingBook=integer(sum([openingBook,procurement,production,-cogs,-waste]),'closing book');
+  const closingCash=sum([openingCash,revenue,-procurement,-production,-expenses,-capex,-interest,-principal,-share]);
+  return {operating,interest,principal,share,net:sum([operating,-interest,-share]),closingCash,closingDebt:openingDebt-principal,closingBook};
+}
+const accounts=Object.freeze({cash:'asset',inventory:'asset',equipment:'asset',debt:'liability',capital:'equity',distribution:'contra-equity',revenue:'income',cogs:'expense',waste:'expense',expense:'expense',interest:'expense'});
+function create(){return {version:1,balances:Object.fromEntries(Object.keys(accounts).map(k=>[k,0])),inventory:{},journal:[]}}
+const copy=x=>JSON.parse(JSON.stringify(x));
+function sku(x){if(typeof x!=='string'||! /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(x)||Object.hasOwn(Object.prototype,x))throw Error('Invalid SKU');return x}
+function positive(n,label){integer(n,label);if(!n)throw Error(label+' must be positive');return n}
+function apply(state,event){
+  if(state?.version!==1||!Array.isArray(state.journal))throw Error('Invalid state');
+  if(!event||typeof event.id!=='string'||!event.id.trim()||event.id.length>120)throw Error('Transaction ID required');
+  if(state.journal.some(x=>x.event.id===event.id))throw Error('Duplicate transaction ID');
+  const s=copy(state),e=copy(event),lines=[];
+  const post=(account,amount)=>{integer(amount,'posting',true);s.balances[account]=sum([s.balances[account],amount]);if(amount)lines.push({account,debit:Math.max(0,amount),credit:Math.max(0,-amount)})};
+  const money=()=>positive(e.amount,'amount');
+  const get=k=>s.inventory[sku(k)]||pool();
+  const put=(k,p)=>{s.inventory[sku(k)]=p};
+  const spend=a=>{if(s.balances.cash<a)throw Error('Insufficient cash');post('cash',-a)};
+  const remove=(k,q)=>{const r=issue(get(k),positive(q,'quantity'));put(k,r.pool);return r.cost};
+  switch(e.type){
+    case 'fund': {const a=money();post('cash',a);post('capital',-a);break}
+    case 'borrow': {const a=money();post('cash',a);post('debt',-a);break}
+    case 'buy': {const a=money();put(e.sku,receive(get(e.sku),positive(e.qty,'quantity'),a));spend(a);post('inventory',a);break}
+    case 'produce': {
+      if(!Array.isArray(e.inputs)||!e.inputs.length)throw Error('Production inputs required');
+      const q=positive(e.qty,'quantity'),extra=integer(e.conversionCost??0,'conversion cost');
+      if(e.inputs.some(x=>x.sku===e.sku))throw Error('Output SKU cannot also be an input');
+      const c=sum(e.inputs.map(x=>remove(x.sku,x.qty)));
+      spend(extra);put(e.sku,receive(get(e.sku),q,sum([c,extra])));post('inventory',extra);break
+    }
+    case 'sell': {const a=money(),c=remove(e.sku,e.qty);post('cash',a);post('revenue',-a);post('inventory',-c);post('cogs',c);break}
+    case 'writeOff': {const c=remove(e.sku,e.qty);post('inventory',-c);post('waste',c);break}
+    case 'expense': {const a=money();spend(a);post('expense',a);break}
+    case 'interest': {const a=money();spend(a);post('interest',a);break}
+    case 'capex': {const a=money();spend(a);post('equipment',a);break}
+    case 'repay': {const a=money();if(a>-s.balances.debt)throw Error('Repayment exceeds debt');spend(a);post('debt',a);break}
+    case 'distribute': {const a=money();spend(a);post('distribution',a);break}
+    default:throw Error('Unknown transaction type');
+  }
+  if(sum(Object.values(s.balances))!==0||sum(Object.values(s.inventory).map(p=>p.cost))!==s.balances.inventory)throw Error('Ledger does not reconcile');
+  if(sum(lines.map(l=>l.debit-l.credit))!==0)throw Error('Unbalanced transaction');
+  s.journal.push({event:e,lines});return s;
+}
+function replay(events){if(!Array.isArray(events))throw Error('Events required');return events.reduce(apply,create())}
+function statements(s){
+  const b=s.balances,operating=sum([-b.revenue,-b.cogs,-b.waste,-b.expense]),net=sum([operating,-b.interest]);
+  const assets=sum([b.cash,b.inventory,b.equipment]),liabilities=-b.debt,equity=sum([-b.capital,-b.distribution,net]);
+  return {cash:b.cash,inventory:b.inventory,equipment:b.equipment,revenue:-b.revenue,cogs:b.cogs,waste:b.waste,expenses:b.expense,interest:b.interest,operating,net,assets,liabilities,equity,balanced:assets===sum([liabilities,equity])};
+}
+const api=Object.freeze({version:'0.1.0',pool,receive,issue,settleInventory,closePeriod,create,apply,replay,statements});
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.YCIFinance=api;
+})(globalThis);
+
+},
+"./employee-sales":function(require,module,exports){
+/* Simulated sales and fulfillment skill. All prices are integer cents. */
+'use strict';
+const F=require('./engine'),{createHash}=require('node:crypto');
+const actions=Object.freeze(['sales-order','approve-sale','fulfill-sale','cancel-sale']);
+function validateId(id){if(typeof id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id))throw Error('Invalid sales order ID');return id}
+function positive(x,name){if(!Number.isSafeInteger(x)||x<=0)throw Error('Invalid '+name);return x}
+function reserve(orders){return [...orders.values()].filter(o=>o.status==='APPROVED').reduce((a,o)=>a+o.qty,0)}
+function execute(ledger,orders,step,source){
+  const sku='stock.'+source.sku;
+  if(step.action==='sales-order'){
+    const input=step.order;
+    if(!input)throw Error('Sales order details required');
+    const id=validateId(input.id),qty=positive(input.qty,'sales quantity'),unitPrice=positive(input.unitPrice,'sales price'),amount=positive(qty*unitPrice,'sales amount');
+    if(orders.has(id))throw Error('Duplicate sales order ID');
+    const terms={id,sourceWorkOrder:source.id,sku,qty,unitPrice};
+    const fingerprint=createHash('sha256').update(JSON.stringify(terms)).digest('hex');
+    orders.set(id,{...terms,amount,fingerprint,status:'AWAITING_APPROVAL'});return ledger;
+  }
+  const id=validateId(step.id),o=orders.get(id);
+  if(!o)throw Error('Unknown sales order');
+  if(step.action==='approve-sale'){
+    if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Sale approval missing or mismatched');
+    if(o.qty>(ledger.inventory[sku]?.qty||0)-reserve(orders))throw Error('Insufficient unreserved inventory');
+    o.status='APPROVED';return ledger;
+  }
+  if(step.action==='cancel-sale'){
+    if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unfulfilled sales orders can be cancelled');
+    o.status='CANCELLED';return ledger;
+  }
+  if(step.action==='fulfill-sale'){
+    if(o.status!=='APPROVED')throw Error('Fulfillment requires an unused approved sales order');
+    const n=F.apply(ledger,{id:'sale:'+id+':fulfill',type:'sell',sku,qty:o.qty,amount:o.amount});
+    o.status='FULFILLED';
+    o.cogs=n.journal.at(-1).lines.filter(l=>l.account==='cogs').reduce((a,l)=>a+l.debit,0);
+    return n;
+  }
+  throw Error('Unknown sales action');
+}
+function report(ledger,orders,source){
+  const qty=ledger.inventory['stock.'+source.sku]?.qty||0,reserved=reserve(orders);
+  if(reserved>qty)throw Error('Reserved inventory exceeds stock');
+  return {orders:[...orders.values()],reserved,available:qty-reserved};
+}
+module.exports={actions,execute,report};
+
+},
+"./employee-replenishment":function(require,module,exports){
+/* Simulated repeat purchasing on the existing company financial ledger. */
+'use strict';
+const F=require('./engine'),{createHash}=require('node:crypto');
+const actions=Object.freeze(['purchase-order','approve-purchase','receive-purchase','inspect-purchase','store-purchase','cancel-purchase']);
+const positive=(x,name)=>{if(!Number.isSafeInteger(x)||x<=0)throw Error('Invalid '+name);return x};
+const add=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n))throw Error('Unsafe total');return n};
+function idOf(id){if(typeof id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id))throw Error('Invalid purchase order ID');return id}
+function metrics(orders){
+ const all=[...orders.values()];
+ return {
+   committedCash:all.filter(o=>o.status==='APPROVED').reduce((a,o)=>add(a,o.amount),0),
+   inbound:all.filter(o=>['APPROVED','RECEIVED','QC_PASSED'].includes(o.status)).reduce((a,o)=>add(a,o.qty),0),
+   held:all.filter(o=>o.status==='QC_HOLD').reduce((a,o)=>add(a,o.qty),0)
+ };
+}
+function execute(ledger,orders,step,source,expenseCommitments=0){
+ const stock='stock.'+source.sku;
+ if(step.action==='purchase-order'){
+   const x=step.order;if(!x)throw Error('Purchase order details required');
+   const id=idOf(x.id),qty=positive(x.qty,'purchase quantity'),unitCost=positive(x.unitCost,'purchase unit cost');
+   if(id===source.id||orders.has(id))throw Error('Duplicate purchase order ID');
+   const amount=positive(qty*unitCost,'purchase amount'),terms={id,companyOrder:source.id,sku:stock,qty,unitCost};
+   const fingerprint=createHash('sha256').update(JSON.stringify(terms)).digest('hex');
+   orders.set(id,{...terms,amount,fingerprint,status:'AWAITING_APPROVAL'});return ledger;
+ }
+ const id=idOf(step.id),o=orders.get(id);
+ if(!o)throw Error('Unknown purchase order');
+ const receiving='replenishment.'+id;
+ switch(step.action){
+   case 'approve-purchase':
+     if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Purchase approval missing or mismatched');
+     if(o.amount>F.statements(ledger).cash-metrics(orders).committedCash-expenseCommitments)throw Error('Insufficient uncommitted virtual cash');
+     o.status='APPROVED';return ledger;
+   case 'cancel-purchase':
+     if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unreceived purchase orders can be cancelled');
+     o.status='CANCELLED';return ledger;
+   case 'receive-purchase':{
+     if(o.status!=='APPROVED')throw Error('Receiving requires an unused approved purchase order');
+     const n=F.apply(ledger,{id:'purchase:'+id+':receive',type:'buy',sku:receiving,qty:o.qty,amount:o.amount});
+     o.status='RECEIVED';return n;
+   }
+   case 'inspect-purchase':
+     if(o.status!=='RECEIVED')throw Error('Purchase inspection requires received inventory');
+     if(!Number.isSafeInteger(step.accepted)||step.accepted<0||step.accepted>o.qty)throw Error('Invalid accepted quantity');
+     o.inspection={inspected:o.qty,accepted:step.accepted,rejected:o.qty-step.accepted};
+     o.status=o.inspection.rejected?'QC_HOLD':'QC_PASSED';return ledger;
+   case 'store-purchase':{
+     if(o.status!=='QC_PASSED')throw Error('Purchase storage requires passed inspection');
+     const n=F.apply(ledger,{id:'purchase:'+id+':store',type:'produce',sku:stock,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
+     o.status='STORED';return n;
+   }
+   default:throw Error('Unknown purchase action');
+ }
+}
+function report(ledger,orders){
+ const totals=metrics(orders);
+ if(totals.committedCash>F.statements(ledger).cash)throw Error('Committed cash exceeds virtual cash');
+ return {...totals,orders:[...orders.values()].map(o=>({...o,receiving:ledger.inventory['replenishment.'+o.id]||F.pool()}))};
+}
+function plan(receipt,policy){
+ if(receipt.status!=='STORED')throw Error('Manager planning requires cleared initial inventory');
+ if(!policy||!Number.isSafeInteger(policy.reorderPoint)||policy.reorderPoint<0)throw Error('Invalid reorder point');
+ const target=positive(policy.targetStock,'target stock'),unitCost=positive(policy.unitCost,'forecast unit cost'),point=policy.reorderPoint;
+ if(target<=point)throw Error('Target stock must exceed reorder point');
+ const available=receipt.sales?.available??receipt.stored.qty;
+ const {committedCash:purchaseCommitments=0,inbound=0,held=0}=receipt.replenishment||{};
+ const committedCash=add(purchaseCommitments,receipt.expenses?.committedCash||0);
+ const cash=receipt.statements.cash,uncommittedCash=cash-committedCash,position=add(available,inbound);
+ const qty=held||available>point?0:Math.min(Math.max(0,target-position),Math.floor(uncommittedCash/unitCost));
+ const decision=held?'REVIEW_QC':available>point?'HOLD_STOCK':position>=target?'AWAIT_INBOUND':qty?'REQUEST_PURCHASE':'HOLD_CASH';
+ return {simulationOnly:true,decision,available,inbound,held,cash,committedCash,uncommittedCash,reorderPoint:point,targetStock:target,unitCost,proposedQty:qty,proposedCost:qty*unitCost,requiresApproval:qty>0};
+}
+module.exports={actions,execute,report,plan,metrics};
+
+},
+"./employee-expenses":function(require,module,exports){
+/* Simulated operating-expense approval and payment on the common ledger. */
+'use strict';
+const F=require('./engine'),{createHash}=require('node:crypto');
+const actions=Object.freeze(['expense-order','approve-expense','pay-expense','cancel-expense']);
+const categories=Object.freeze(['rent','labor','utilities','marketing','shipping','maintenance','other']);
+function identifier(x,label){if(typeof x!=='string'||! /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(x))throw Error('Invalid '+label);return x}
+function add(a,b){const n=a+b;if(!Number.isSafeInteger(n))throw Error('Unsafe expense total');return n}
+function committed(orders){return [...orders.values()].filter(o=>o.status==='APPROVED').reduce((a,o)=>add(a,o.amount),0)}
+function execute(ledger,orders,step,source,purchaseCommitments=0){
+ if(step.action==='expense-order'){
+   const x=step.order;if(!x)throw Error('Expense details required');
+   const id=identifier(x.id,'expense ID'),reference=identifier(x.reference,'expense reference'),category=x.category,amount=x.amount;
+   if(!categories.includes(category))throw Error('Invalid expense category');
+   if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Invalid expense amount');
+   if(orders.has(id)||[...orders.values()].some(o=>o.reference===reference))throw Error('Duplicate expense ID or reference');
+   const terms={id,companyOrder:source.id,reference,category,amount},fingerprint=createHash('sha256').update(JSON.stringify(terms)).digest('hex');
+   orders.set(id,{...terms,fingerprint,status:'AWAITING_APPROVAL'});return ledger;
+ }
+ const id=identifier(step.id,'expense ID'),o=orders.get(id);
+ if(!o)throw Error('Unknown expense order');
+ if(step.action==='approve-expense'){
+   if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Expense approval missing or mismatched');
+   if(o.amount>F.statements(ledger).cash-committed(orders)-purchaseCommitments)throw Error('Insufficient uncommitted virtual cash');
+   o.status='APPROVED';return ledger;
+ }
+ if(step.action==='cancel-expense'){
+   if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unpaid expense orders can be cancelled');
+   o.status='CANCELLED';return ledger;
+ }
+ if(step.action==='pay-expense'){
+   if(o.status!=='APPROVED')throw Error('Payment requires an unused approved expense order');
+   const n=F.apply(ledger,{id:'expense:'+id+':pay',type:'expense',amount:o.amount});
+   o.status='PAID';return n;
+ }
+ throw Error('Unknown expense action');
+}
+function report(ledger,orders,purchaseCommitments=0){
+ const all=[...orders.values()],paid=all.filter(o=>o.status==='PAID');
+ const byCategory=Object.fromEntries(categories.map(c=>[c,paid.filter(o=>o.category===c).reduce((a,o)=>add(a,o.amount),0)]));
+ const paidTotal=paid.reduce((a,o)=>add(a,o.amount),0),committedCash=committed(orders);
+ if(paidTotal!==F.statements(ledger).expenses)throw Error('Expense detail does not reconcile');
+ if(add(committedCash,purchaseCommitments)>F.statements(ledger).cash)throw Error('Cash commitments exceed virtual cash');
+ return {paidTotal,byCategory,committedCash,orders:all};
+}
+function financials(receipt){
+ const s=receipt.statements,committedCash=add(receipt.replenishment?.committedCash||0,receipt.expenses?.committedCash||0);
+ return {simulationOnly:true,revenue:s.revenue,cogs:s.cogs,grossProfit:s.revenue-s.cogs,waste:s.waste,operatingExpenses:s.expenses,operatingProfit:s.operating,interest:s.interest,netIncome:s.net,
+   result:s.net>0?'PROFIT':s.net===0?'BREAK_EVEN':'LOSS',cash:s.cash,committedCash,uncommittedCash:s.cash-committedCash,inventory:s.inventory,assets:s.assets,liabilities:s.liabilities,equity:s.equity,balanced:s.balanced};
+}
+module.exports={actions,execute,report,committed,financials};
+
+},
+"./employee-workflow":function(require,module,exports){
+/* Single shared simulation workflow: Node CLI and browser console. */
+'use strict';
+const F=require('./engine'), Sales=require('./employee-sales'), Replenishment=require('./employee-replenishment'), Expenses=require('./employee-expenses');
+const crypto=require('node:crypto');
+const digest=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+function validateOrder(x){
+  if(!x||typeof x.id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(x.id))throw Error('Invalid work-order ID');
+  if(typeof x.sku!=='string'||! /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(x.sku))throw Error('Invalid product SKU');
+  for(const k of ['qty','unitCost','openingCash'])if(!Number.isSafeInteger(x[k])||x[k]<=0)throw Error('Invalid '+k);
+  if(!Number.isSafeInteger(x.qty*x.unitCost))throw Error('Work-order cost exceeds safe range');
+  return {id:x.id,sku:x.sku,qty:x.qty,unitCost:x.unitCost,openingCash:x.openingCash};
+}
+function initial(order){return {schema:1,simulationOnly:true,order:validateOrder(order),steps:[]}}
+function replay(state){
+  if(state?.schema!==1||state.simulationOnly!==true||!Array.isArray(state.steps))throw Error('Invalid skill state');
+  const o=validateOrder(state.order),fingerprint=digest(o),amount=o.qty*o.unitCost;
+  const stored='stock.'+o.sku,receiving='receiving.'+o.id;
+  let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null;
+  const salesOrders=new Map(),purchaseOrders=new Map(),expenseOrders=new Map();
+  ledger=F.apply(ledger,{id:o.id+':fund',type:'fund',amount:o.openingCash});
+  for(const step of state.steps){
+    switch(step.action){
+      case 'approve':
+        if(status!=='AWAITING_APPROVAL'||step.fingerprint!==fingerprint||step.approver!=='SIMULATION-OWNER')throw Error('Approval missing or mismatched');
+        status='APPROVED';break;
+      case 'receive':
+        if(status!=='APPROVED')throw Error('Receiving requires an unused approved work order');
+        ledger=F.apply(ledger,{id:o.id+':receive',type:'buy',sku:receiving,qty:o.qty,amount});
+        status='RECEIVED';break;
+      case 'inspect':
+        if(status!=='RECEIVED')throw Error('Inspection requires received inventory');
+        if(!Number.isSafeInteger(step.accepted)||step.accepted<0||step.accepted>o.qty)throw Error('Invalid accepted quantity');
+        inspection={inspected:o.qty,accepted:step.accepted,rejected:o.qty-step.accepted};
+        status=inspection.rejected?'QC_HOLD':'QC_PASSED';break;
+      case 'store':
+        if(status!=='QC_PASSED')throw Error('Storage requires a passed inspection');
+        // Use the same cost-conserving inventory conversion as factory production:
+        // a location reclassification with equal quantity and zero conversion cost.
+        ledger=F.apply(ledger,{id:o.id+':store',type:'produce',sku:stored,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
+        status='STORED';break;
+      default:
+        if(Sales.actions.includes(step.action)){
+          if(status!=='STORED')throw Error('Sales require cleared stock in storage');
+          ledger=Sales.execute(ledger,salesOrders,step,o);break;
+        }
+        if(Replenishment.actions.includes(step.action)){
+          if(status!=='STORED')throw Error('Replenishment requires cleared initial stock');
+          ledger=Replenishment.execute(ledger,purchaseOrders,step,o,Expenses.committed(expenseOrders));break;
+        }
+        if(Expenses.actions.includes(step.action)){
+          if(status!=='STORED')throw Error('Operating expenses require an established company');
+          ledger=Expenses.execute(ledger,expenseOrders,step,o,Replenishment.metrics(purchaseOrders).committedCash);break;
+        }
+        throw Error('Unknown skill action');
+    }
+  }
+  const statements=F.statements(ledger);
+  if(!statements.balanced)throw Error('Financial statements do not balance');
+  return {workOrder:o.id,simulationOnly:true,approvalFingerprint:fingerprint,status,inspection,authorizedCost:amount,
+    receiving:ledger.inventory[receiving]||F.pool(),stored:ledger.inventory[stored]||F.pool(),
+    statements,journal:ledger.journal,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
+    ...(purchaseOrders.size?{replenishment:Replenishment.report(ledger,purchaseOrders)}:{}),
+    ...(expenseOrders.size?{expenses:Expenses.report(ledger,expenseOrders,Replenishment.metrics(purchaseOrders).committedCash)}:{})};
+}
+function transition(state,step){
+  // Derive from the immutable action log. Invalid or duplicate commands cannot write.
+  const next={...state,steps:[...state.steps,step]};
+  const receipt=replay(next);
+  return {next,receipt};
+}
+module.exports={initial,replay,transition};
+
+}},cache={};function require(name){if(!Object.hasOwn(factories,name))throw Error('Unknown module '+name);if(!cache[name]){const m={exports:{}};cache[name]=m;factories[name](require,m,m.exports)}return cache[name].exports}const workflow=require('./employee-workflow');window.YCI=Object.freeze({workflow,expenses:require('./employee-expenses'),replenishment:require('./employee-replenishment'),sha256:require('node:crypto').sha256,baseline:{"checksum":"2d78348a0a26e2de95a06d223e13ecaecc64ef50da4215befc5db2c739838043","state":{"schema":1,"simulationOnly":true,"order":{"id":"YCI-RECEIVE-001","sku":"rice","qty":3,"unitCost":125,"openingCash":10000},"steps":[{"action":"approve","fingerprint":"0146c2070566cf3265655551d0be53357974d40c377e3043e4d3ed4a1dfa7d11","approver":"SIMULATION-OWNER"},{"action":"receive"},{"action":"inspect","accepted":3},{"action":"store"},{"action":"sales-order","order":{"id":"YCI-SALE-001","qty":2,"unitPrice":200}},{"action":"approve-sale","id":"YCI-SALE-001","fingerprint":"d253f0609eca8eda6684344cd3527bcc68aa1b04c39e99b96e3a9a5ca2a57284","approver":"SIMULATION-OWNER"},{"action":"sales-order","order":{"id":"YCI-SALE-002","qty":2,"unitPrice":200}},{"action":"cancel-sale","id":"YCI-SALE-002"},{"action":"sales-order","order":{"id":"YCI-SALE-003","qty":1,"unitPrice":200}},{"action":"approve-sale","id":"YCI-SALE-003","fingerprint":"ab99d1a36b654aea5e991d68e1fdc5db409b17ccd0e5f6b4632612d884877131","approver":"SIMULATION-OWNER"},{"action":"cancel-sale","id":"YCI-SALE-003"},{"action":"fulfill-sale","id":"YCI-SALE-001"},{"action":"purchase-order","order":{"id":"YCI-REPLENISH-001","qty":4,"unitCost":150}},{"action":"approve-purchase","id":"YCI-REPLENISH-001","fingerprint":"af5e28fcaf40b288334b753fa9709fa6b763b25297d50fed3d991fb538a912bf","approver":"SIMULATION-OWNER"},{"action":"purchase-order","order":{"id":"YCI-REPLENISH-OVER","qty":100,"unitCost":100}},{"action":"cancel-purchase","id":"YCI-REPLENISH-OVER"},{"action":"purchase-order","order":{"id":"YCI-REPLENISH-CANCEL","qty":1,"unitCost":100}},{"action":"approve-purchase","id":"YCI-REPLENISH-CANCEL","fingerprint":"a7e9fe3333d464733f2ffaebd8171683a47c3b31301d3e7867f40742935430f4","approver":"SIMULATION-OWNER"},{"action":"cancel-purchase","id":"YCI-REPLENISH-CANCEL"},{"action":"receive-purchase","id":"YCI-REPLENISH-001"},{"action":"inspect-purchase","id":"YCI-REPLENISH-001","accepted":4},{"action":"store-purchase","id":"YCI-REPLENISH-001"},{"action":"sales-order","order":{"id":"YCI-SALE-006","qty":3,"unitPrice":250}},{"action":"approve-sale","id":"YCI-SALE-006","fingerprint":"100db401110e31a72a2ea74ba72775c076cc29c313a73288e0492cbd7cedf2f9","approver":"SIMULATION-OWNER"},{"action":"fulfill-sale","id":"YCI-SALE-006"},{"action":"expense-order","order":{"id":"YCI-EXP-RENT","reference":"RENT-CYCLE-1-2","category":"rent","amount":150}},{"action":"approve-expense","id":"YCI-EXP-RENT","fingerprint":"5b3f3a2b1c288312a9289a70c958a7a38ea03cd01aff75bab3e00f0395b7434e","approver":"SIMULATION-OWNER"},{"action":"expense-order","order":{"id":"YCI-EXP-CANCEL","reference":"CANCELLED","category":"marketing","amount":500}},{"action":"approve-expense","id":"YCI-EXP-CANCEL","fingerprint":"d82599f930b23b9a38b25a02653c718194172bfeebf242625679dc3d0d9b285d","approver":"SIMULATION-OWNER"},{"action":"cancel-expense","id":"YCI-EXP-CANCEL"},{"action":"pay-expense","id":"YCI-EXP-RENT"},{"action":"expense-order","order":{"id":"YCI-EXP-LABOR","reference":"LABOR-CYCLE-1-2","category":"labor","amount":100}},{"action":"approve-expense","id":"YCI-EXP-LABOR","fingerprint":"27cdd639e9eb09158388a4e835f6bac8d407146eb8ac10463325773c01bb5475","approver":"SIMULATION-OWNER"},{"action":"pay-expense","id":"YCI-EXP-LABOR"},{"action":"expense-order","order":{"id":"YCI-EXP-UTILITY","reference":"UTIL-CYCLE-1-2","category":"utilities","amount":50}},{"action":"approve-expense","id":"YCI-EXP-UTILITY","fingerprint":"cf85709f506fd7a8fb2f0122e5772c4a33c965d2451fde4c688e2779318a3e4a","approver":"SIMULATION-OWNER"},{"action":"pay-expense","id":"YCI-EXP-UTILITY"}]}}});})();
+
+</script><script>
+'use strict';
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.Customer=factory()})(typeof window!=='undefined'?window:this,function(){
+ const STAGES=['Lead','Qualified','Proposal','Negotiation'], WEIGHTS=[10,30,60,85], REPS=['Alex Morgan','Jordan Lee','Taylor Chen'];
+ const COMPANY_KEY='yci-console-001', CUSTOMER_KEY='yci-customer-001';
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ const idOk=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(x);
+ function assert(ok,msg){if(!ok)throw Error(msg)}
+ function positive(n){return Number.isSafeInteger(n)&&n>0}
+ function str(s,n=120){return typeof s==='string'&&s.trim().length>0&&s.length<=n}
+ function cents(s){const m=/^(\d+)(?:\.(\d{1,2}))?$/.exec(String(s).trim());assert(m,'Enter a price with at most two decimal places');const n=Number(m[1])*100+Number((m[2]||'').padEnd(2,'0'));assert(positive(n),'Price must be positive');return n}
+ function qty(s){const n=Number(s);assert(positive(n)&&/^\d+$/.test(String(s)),'Enter a positive whole number');return n}
+ function addDays(d,days){let x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+days);return x.toISOString().slice(0,10)}
+ function dateOk(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s}
+ function seed(today){assert(dateOk(today),'Invalid date');return {schema:1,next:7,accounts:[
+  {id:'AC-1',name:'Cedar & Grain Market',contact:'Jamie Park',email:'',owner:REPS[0]},
+  {id:'AC-2',name:'Riverbend Pantry',contact:'Morgan Ellis',email:'',owner:REPS[1]},
+  {id:'AC-3',name:'Juniper Grocery',contact:'Casey Lane',email:'',owner:REPS[2]}],
+  deals:[
+   {id:'DEAL-1',accountId:'AC-1',title:'First retail trial',qty:1,unitPrice:350,stage:'Negotiation',owner:REPS[0],close:addDays(today,1),notes:'Confirm the trial order with the buyer.',submission:null},
+   {id:'DEAL-2',accountId:'AC-2',title:'Pantry launch',qty:2,unitPrice:325,stage:'Qualified',owner:REPS[1],close:addDays(today,5),notes:'Confirm delivery and quantity.',submission:null},
+   {id:'DEAL-3',accountId:'AC-3',title:'New supplier inquiry',qty:3,unitPrice:300,stage:'Lead',owner:REPS[2],close:addDays(today,9),notes:'Introduce the company and establish demand.',submission:null}],
+  tasks:[
+    {id:'TASK-4',dealId:'DEAL-1',subject:'Confirm purchase agreement',due:today,done:false},
+    {id:'TASK-5',dealId:'DEAL-2',subject:'Send pricing proposal',due:addDays(today,1),done:false},
+    {id:'TASK-6',dealId:'DEAL-3',subject:'Contact the buyer',due:addDays(today,2),done:false}],
+  quotas:{[REPS[0]]:1500,[REPS[1]]:1500,[REPS[2]]:1500}}}
+ function validate(s){
+  assert(s&&s.schema===1&&positive(s.next)&&Array.isArray(s.accounts)&&Array.isArray(s.deals)&&Array.isArray(s.tasks)&&s.quotas,'Invalid customer workspace');
+  const ids=new Set();function unique(id){assert(idOk(id)&&!ids.has(id),'Duplicate or invalid record ID');ids.add(id)}
+  for(const a of s.accounts){unique(a.id);assert(str(a.name)&&str(a.contact)&&typeof a.email==='string'&&a.email.length<=160&&REPS.includes(a.owner),'Invalid customer record')}
+  for(const d of s.deals){unique(d.id);assert(s.accounts.some(a=>a.id===d.accountId)&&str(d.title)&&positive(d.qty)&&positive(d.unitPrice)&&positive(d.qty*d.unitPrice)&&[...STAGES,'Lost'].includes(d.stage)&&REPS.includes(d.owner)&&dateOk(d.close)&&typeof d.notes==='string'&&d.notes.length<=1000,'Invalid opportunity');
+   if(d.submission){assert(d.stage==='Negotiation'&&d.submission.orderId===orderId(d)&&['pending','confirmed'].includes(d.submission.status)&&d.submission.qty===d.qty&&d.submission.unitPrice===d.unitPrice,'Invalid order handoff')}
+  }
+  for(const t of s.tasks){unique(t.id);assert(s.deals.some(d=>d.id===t.dealId)&&str(t.subject)&&dateOk(t.due)&&typeof t.done==='boolean','Invalid follow-up')}
+  for(const rep of REPS)assert(positive(s.quotas[rep]),'Invalid quota');
+  return s;
+ }
+ function orderId(d){return 'CRM-'+d.id}
+ function findOrder(d,receipt){return receipt?.sales?.orders.find(o=>o.id===orderId(d))}
+ function status(d,receipt){const o=findOrder(d,receipt);if(o){assert(d.submission&&o.qty===d.qty&&o.unitPrice===d.unitPrice,'Company order conflicts with customer opportunity');switch(o.status){case 'CANCELLED': return 'Cancelled';case 'FULFILLED':return 'Fulfilled';case 'APPROVED':return 'Approved';default:return 'Won'}}if(d.submission)return d.submission.status==='confirmed'?'Order missing':'Handoff pending';return d.stage}
+ function createAccount(s,input){s=clone(validate(s));const id='AC-'+s.next++;s.accounts.push({id,name:input.name.trim(),contact:input.contact.trim(),email:input.email.trim(),owner:input.owner});return validate(s)}
+ function createDeal(s,input){s=clone(validate(s));const id='DEAL-'+s.next++;s.deals.push({id,accountId:input.accountId,title:input.title.trim(),qty:qty(input.qty),unitPrice:cents(input.price),stage:'Lead',owner:input.owner,close:input.close,notes:input.notes.trim(),submission:null});return validate(s)}
+ function createTask(s,input){s=clone(validate(s));s.tasks.push({id:'TASK-'+s.next++,dealId:input.dealId,subject:input.subject.trim(),due:input.due,done:false});return validate(s)}
+ function dealById(s,id){const d=s.deals.find(x=>x.id===id);assert(d,'Opportunity not found');return d}
+ function changeStage(s,id,stage,receipt){s=clone(validate(s));const d=dealById(s,id);assert(!d.submission&&!findOrder(d,receipt),'An ordered opportunity cannot change stages');assert(d.stage!=='Lost','Lost opportunity is closed');const i=STAGES.indexOf(d.stage);assert(stage==='Lost'||i<STAGES.length-1&&stage===STAGES[i+1],'Advance through the sales stages in order');d.stage=stage;return validate(s)}
+ function completeTask(s,id){s=clone(validate(s));const t=s.tasks.find(t=>t.id===id);assert(t&&!t.done,'Follow-up already completed or missing');t.done=true;return validate(s)}
+ function setQuota(s,rep,amount){s=clone(validate(s));assert(REPS.includes(rep),'Unknown sales representative');s.quotas[rep]=cents(amount);return validate(s)}
+ function verifyCompany(raw,Y){
+  const e=raw===null?clone(Y.baseline):JSON.parse(raw),b=Y.baseline.state;
+  assert(e&&Y.sha256(JSON.stringify(e.state))===e.checksum,'Company state checksum mismatch');
+  const a=e.state;
+  assert(JSON.stringify(a.order)===JSON.stringify(b.order)&&Array.isArray(a.steps)&&a.steps.length>=b.steps.length&&JSON.stringify(a.steps.slice(0,b.steps.length))===JSON.stringify(b.steps),'Company state does not descend from the verified starting point');
+  return {state:a,receipt:Y.workflow.replay(a)}
+ }
+ function envelope(s,Y){return JSON.stringify({checksum:Y.sha256(JSON.stringify(s)),state:s})}
+ function prepareWin(s,id,receipt){s=clone(validate(s));const d=dealById(s,id);assert(d.stage==='Negotiation','Opportunity must reach negotiation before closing');const order=findOrder(d,receipt);if(order){assert(d.submission&&order.qty===d.qty&&order.unitPrice===d.unitPrice,'Conflicting order already exists');d.submission.status='confirmed';return validate(s)}assert(!d.submission||d.submission.status==='pending','Confirmed order missing; restore the company records before proceeding');d.submission={orderId:orderId(d),qty:d.qty,unitPrice:d.unitPrice,status:'pending'};return validate(s)}
+ function handoff(s,id,state,Y){s=clone(validate(s));const d=dealById(s,id);assert(d.submission,'Prepare the customer order first');const receipt=Y.workflow.replay(state),existing=findOrder(d,receipt);
+  if(existing){assert(existing.qty===d.qty&&existing.unitPrice===d.unitPrice,'Sales order terms conflict');d.submission.status='confirmed';return {crm:validate(s),state,receipt,created:false}}
+  assert(d.submission.status==='pending','Confirmed order missing; restore the company records before proceeding');
+  const x=Y.workflow.transition(state,{action:'sales-order',order:{id:orderId(d),qty:d.qty,unitPrice:d.unitPrice}});d.submission.status='confirmed';return {crm:validate(s),state:x.next,receipt:x.receipt,created:true}
+ }
+ function stats(s,receipt){validate(s);let open=0,weighted=0,booked=0,realized=0,lost=0,won=0;const reps=REPS.map(name=>({name,quota:s.quotas[name],booked:0,realized:0,commission:0}));
+  for(const d of s.deals){const val=d.qty*d.unitPrice,st=status(d,receipt),r=reps.find(x=>x.name===d.owner);
+   if(STAGES.includes(st)){open+=val;weighted+=Math.round(val*WEIGHTS[STAGES.indexOf(st)]/100)}
+   else if(['Won','Approved','Fulfilled'].includes(st)){booked+=val;r.booked+=val;won++;if(st==='Fulfilled'){realized+=val;r.realized+=val}}
+   else if(['Lost','Cancelled'].includes(st))lost++;
+  }
+  for(const r of reps)r.commission=Math.floor(r.realized*5/100);
+  return {open,weighted,booked,realized,lost,won,rate:won+lost?won/(won+lost):null,reps};
+ }
+ return {STAGES,WEIGHTS,REPS,COMPANY_KEY,CUSTOMER_KEY,seed,validate,cents,qty,orderId,status,findOrder,createAccount,createDeal,createTask,changeStage,completeTask,setQuota,verifyCompany,envelope,prepareWin,handoff,stats};
+});
+
+</script><script>
+'use strict';
+(()=>{
+const C=window.Customer,Y=window.YCI,view=document.getElementById('view'),notice=document.getElementById('notice'),dialog=document.getElementById('dialog'),form=document.getElementById('dialog-form');
+const today=new Date().toLocaleDateString('en-CA'),day=/^\d{4}-\d{2}-\d{2}$/.test(today)?today:new Date().toISOString().slice(0,10);
+const esc=x=>String(x??'').replace(/[&<>"']/g,z=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[z]));
+const money=x=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(x/100);
+const shortDate=x=>new Date(x+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+let crm,crmRaw=null,company=null,companyRaw=null,storageOK=true,blocked=false,companyError='',tab='overview',filter='All',modalType='',modalId=null;
+const title={overview:'Sales overview',pipeline:'Sales pipeline',accounts:'Customers',activities:'Follow-ups',orders:'Customer orders',team:'Sales team'};
+const badge=(s)=>'<span class="badge '+(['Fulfilled','Approved','Won'].includes(s)?'good':['Lost','Cancelled','Order missing'].includes(s)?'bad':['Negotiation','Handoff pending'].includes(s)?'warn':'')+'">'+esc(s)+'</span>';
+const btn=(label,a,id='',cls='secondary')=>'<button class="'+cls+'" data-action="'+a+'"'+(id?' data-id="'+esc(id)+'"':'')+'>'+esc(label)+'</button>';
+const panel=(label,body,action='')=>'<section class="panel"><div class="panel-head"><h2>'+esc(label)+'</h2>'+action+'</div>'+body+'</section>';
+const acc=id=>crm.accounts.find(a=>a.id===id);
+const deal=id=>crm.deals.find(d=>d.id===id);
+const receipt=()=>company?.receipt;
+const status=d=>company?C.status(d,receipt()):d.submission?'Order unavailable':d.stage;
+function msg(text,error=false){notice.textContent=text;notice.className='notice'+(error?' error':'');notice.hidden=false}
+function readCompany(){try{companyRaw=localStorage.getItem(C.COMPANY_KEY);company=C.verifyCompany(companyRaw,Y);companyError=''}catch(e){company=null;companyError=e.message}}
+function load(){try{
+ crmRaw=localStorage.getItem(C.CUSTOMER_KEY);
+ crm=crmRaw===null?C.seed(day):C.validate(JSON.parse(crmRaw));
+ if(crmRaw===null){const raw=JSON.stringify(crm);localStorage.setItem(C.CUSTOMER_KEY,raw);crmRaw=raw}
+ }catch(e){blocked=true;storageOK=false;crm=C.seed(day);msg('Customer records could not be loaded. Changes are disabled: '+e.message,true)}
+ readCompany();if(companyError)msg('Company records could not be reconciled. Order handoff is disabled: '+companyError,true)}
+function save(next){if(blocked||!storageOK)throw Error('Customer workspace is not writable');C.validate(next);if(localStorage.getItem(C.CUSTOMER_KEY)!==crmRaw)throw Error('Customer records changed in another tab. Refresh before continuing.');const s=JSON.stringify(next);localStorage.setItem(C.CUSTOMER_KEY,s);crm=next;crmRaw=s}
+function refresh(){try{if(blocked)return;const raw=localStorage.getItem(C.CUSTOMER_KEY);if(raw!==crmRaw){if(raw===null)throw Error('Customer records were removed. Reload to start again.');crm=C.validate(JSON.parse(raw));crmRaw=raw}readCompany();render()}catch(e){blocked=true;msg(e.message,true);render()}}
+function win(id){if(!company)throw Error('Company records are unavailable');if(blocked)throw Error('Customer workspace is not writable');
+ const currentRaw=localStorage.getItem(C.COMPANY_KEY),current=C.verifyCompany(currentRaw,Y);
+ save(C.prepareWin(crm,id,current.receipt));
+ const result=C.handoff(crm,id,current.state,Y);
+ if(result.created){if(localStorage.getItem(C.COMPANY_KEY)!==currentRaw)throw Error('Company records changed. Refresh and retry the pending handoff.');localStorage.setItem(C.COMPANY_KEY,C.envelope(result.state,Y))}
+ readCompany();
+ save(result.crm);msg(result.created?'Customer order '+C.orderId(deal(id))+' sent to YOUR.MANAGER for approval.':'Customer order already exists; handoff reconciled.');render()
+}
+const stats=()=>company?C.stats(crm,receipt()):null;
+function metric(label,n,sub){return '<div class="metric"><small>'+esc(label)+'</small><strong>'+esc(n)+'</strong><div class="sub">'+esc(sub)+'</div></div>'}
+function openDeals(){return crm.deals.filter(d=>C.STAGES.includes(status(d)))}
+function taskRows(tasks){return tasks.length?'<div class="tasks">'+tasks.map(t=>{const d=deal(t.dealId);return '<div class="list-row"><span class="task-dot '+(t.done?'done':'')+'"></span><div><strong>'+esc(t.subject)+'</strong><small>'+esc(acc(d.accountId).name)+' · '+shortDate(t.due)+(t.due<day&&!t.done?' · Overdue':'')+'</small></div>'+(t.done?badge('Completed'):btn('Complete','complete-task',t.id))+'</div>'}).join('')+'</div>':'<p class="empty">No follow-ups due.</p>'}
+function overview(){const s=stats(),open=openDeals(),due=crm.tasks.filter(x=>!x.done).sort((a,b)=>a.due.localeCompare(b.due));
+ const m=s?metric('Open pipeline',money(s.open),open.length+' open opportunities')+metric('Weighted forecast',money(s.weighted),'Based on current sales stages')+metric('Booked orders',money(s.booked),s.won+' accepted opportunities')+metric('Fulfilled revenue',money(s.realized),'Recognized on fulfillment'):metric('Company records','Unavailable','Resolve company records to see sales totals');
+ const max=Math.max(s?.open||0,1);const stages=C.STAGES.map((st,i)=>{const ds=open.filter(d=>d.stage===st),v=ds.reduce((a,d)=>a+d.qty*d.unitPrice,0);return '<div class="stage-row"><div><strong>'+st+'</strong><small>'+ds.length+' opportunities · '+C.WEIGHTS[i]+'% forecast probability</small><div class="bar"><span style="width:'+Math.max(0,v/max*100)+'%"></span></div></div><strong>'+money(v)+'</strong></div>'}).join('');
+ return '<div class="metrics">'+m+'</div><div class="split">'+panel('Pipeline by stage',stages,btn('View pipeline','go-pipeline'))+panel('Upcoming follow-ups',taskRows(due.slice(0,4)),btn('All follow-ups','go-activities'))+'</div><div class="close-section">'+panel('Company order status',orderTable(),'<a class="secondary" href="/yci/console/">YOUR.MANAGER ↗</a>')+'</div>'
+}
+function repOptions(selected){return C.REPS.map(r=>'<option'+(r===selected?' selected':'')+'>'+esc(r)+'</option>').join('')}
+function accountOptions(selected){return crm.accounts.map(a=>'<option value="'+esc(a.id)+'"'+(a.id===selected?' selected':'')+'>'+esc(a.name)+'</option>').join('')}
+function dealOptions(){return crm.deals.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.title)+'</option>').join('')}
+function filters(){return '<div class="filter-row"><label for="rep-filter">Sales representative</label><select id="rep-filter" style="max-width:230px"><option'+(filter==='All'?' selected':'')+'>All</option>'+repOptions(filter)+'</select></div>'}
+function card(d){const i=C.STAGES.indexOf(d.stage),closed=d.submission;return '<article class="deal"><h3>'+esc(d.title)+'</h3><p>'+esc(acc(d.accountId).name)+'</p><div class="money">'+money(d.qty*d.unitPrice)+'</div><p>'+esc(d.owner)+' · '+shortDate(d.close)+'<br>'+d.qty+' units of '+esc(Y.baseline.state.order.sku)+' at '+money(d.unitPrice)+'</p><div class="deal-actions">'+btn('Details','detail',d.id)+(closed?btn('Retry handoff','win',d.id,'primary'):i===3?btn('Win order','win',d.id,'primary'):btn('Advance','advance',d.id,'primary'))+(closed?'':btn('Lost','lose',d.id,'danger'))+'</div></article>'}
+function pipeline(){const all=crm.deals.filter(d=>filter==='All'||filter===d.owner),lanes=C.STAGES.map((st,i)=>{const ds=all.filter(d=>d.stage===st&&([st,'Handoff pending'].includes(status(d)))),value=ds.reduce((a,d)=>a+d.qty*d.unitPrice,0);return '<section class="lane"><div class="lane-head"><h3>'+st+'</h3><b>'+ds.length+'</b></div><p>'+money(value)+' · '+C.WEIGHTS[i]+'% forecast</p>'+(ds.length?ds.map(card).join(''):'<p class="empty">No open opportunities</p>')+'</section>'}).join('');
+ const closed=all.filter(d=>!C.STAGES.includes(status(d))&&status(d)!=='Handoff pending');
+ return filters()+'<div class="pipeline">'+lanes+'</div><div class="close-section">'+panel('Closed opportunities',closed.length?'<div class="table-wrap"><table><thead><tr><th>Opportunity</th><th>Customer</th><th>Value</th><th>Status</th></tr></thead><tbody>'+closed.map(d=>'<tr><td>'+esc(d.title)+'</td><td>'+esc(acc(d.accountId).name)+'</td><td>'+money(d.qty*d.unitPrice)+'</td><td>'+badge(status(d))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">Close your first opportunity to begin building a sales history.</p>')+'</div>'
+}
+function accounts(){return '<div class="panel-head"><h2>'+crm.accounts.length+' customers</h2>'+btn('+ Add customer','new-account','', 'primary')+'</div><div class="account-grid">'+crm.accounts.map(a=>{const deals=crm.deals.filter(d=>d.accountId===a.id);const amount=deals.filter(d=>['Won','Approved','Fulfilled'].includes(status(d))).reduce((s,d)=>s+d.qty*d.unitPrice,0);return '<article class="account"><div class="avatar">'+esc(a.name.split(' ').slice(0,2).map(x=>x[0]).join('').toUpperCase())+'</div><div class="name">'+esc(a.name)+'</div><p>'+esc(a.contact)+(a.email?' · '+esc(a.email):'')+'</p><p>Account owner: '+esc(a.owner)+'</p><div class="stage-row"><div><small>Opportunities</small><strong>'+deals.length+'</strong></div><div><small>Booked value</small><strong>'+money(amount)+'</strong></div></div>'+btn('New opportunity','account-deal',a.id)+'</article>'}).join('')+'</div>'}
+function activities(){const pending=crm.tasks.filter(t=>!t.done).sort((a,b)=>a.due.localeCompare(b.due)),done=crm.tasks.filter(t=>t.done);return '<div class="split">'+panel('Open follow-ups ('+pending.length+')',taskRows(pending),btn('+ New follow-up','new-task','', 'primary'))+panel('Completed follow-ups',taskRows(done))+'</div>'}
+function orderTable(){if(!company)return '<p class="empty">Company records unavailable. Order handoff is disabled.</p>';const ds=crm.deals.filter(d=>d.submission);return ds.length?'<div class="table-wrap"><table><thead><tr><th>Order / customer</th><th>Quantity</th><th>Value</th><th>Status</th><th>Next action</th></tr></thead><tbody>'+ds.map(d=>{const st=status(d);return '<tr><td><strong>'+esc(C.orderId(d))+'</strong><small>'+esc(acc(d.accountId).name)+'</small></td><td>'+d.qty+'</td><td>'+money(d.qty*d.unitPrice)+'</td><td>'+badge(st)+'</td><td>'+(st==='Handoff pending'?btn('Retry','win',d.id):['Won','Approved'].includes(st)?'<a class="secondary" href="/yci/console/">Manage order ↗</a>':st==='Order missing'?'Restore company records':'—')+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="empty">Won opportunities create sales orders here and in YOUR.MANAGER.</p>'}
+function orders(){return panel('Orders',orderTable(),'<a class="secondary" href="/yci/console/">Open YOUR.MANAGER ↗</a>')}
+function team(){const s=stats();if(!s)return panel('Sales team','<p class="empty">Company records unavailable.</p>');return '<div class="account-grid">'+s.reps.map(r=>'<article class="account"><div class="avatar">'+esc(r.name.split(' ').map(x=>x[0]).join(''))+'</div><h2>'+esc(r.name)+'</h2><p>Sales representative</p><div class="stage-row"><div><small>Booked orders</small><strong>'+money(r.booked)+'</strong></div><div><small>Quota</small><strong>'+money(r.quota)+'</strong></div></div><div class="bar"><span style="width:'+Math.min(100,r.booked/r.quota*100)+'%"></span></div><p>'+Math.round(r.booked/r.quota*100)+'% of sales quota</p><div class="stage-row"><div><small>Fulfilled revenue</small><strong>'+money(r.realized)+'</strong></div><div><small>Calculated commission · 5%</small><strong>'+money(r.commission)+'</strong></div></div>'+btn('Set quota','set-quota',r.name)+'</article>').join('')+'</div>'}
+function render(){document.getElementById('title').textContent=title[tab];document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('selected',b.dataset.tab===tab);if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});const n=crm.tasks.filter(x=>!x.done).length;document.getElementById('tasks-count').textContent=n||'';document.getElementById('saved').textContent=blocked?'Customer workspace read-only':'Saved in this browser';document.getElementById('company-status').textContent=company?'Company ledger connected':'Company ledger unavailable';
+ try{view.innerHTML=blocked?panel('Customer records need attention','<p>Reload the workspace after resolving the saved record issue.</p>'):({overview,pipeline,accounts,activities,orders,team}[tab])()}catch(e){view.innerHTML=panel('Records need attention','<p>'+esc(e.message)+'</p>');msg(e.message,true)}
+}
+function nav(t){tab=t;render();window.scrollTo({top:0,behavior:'instant'})}
+const field=(label,name,attrs='')=>'<label><span class="label">'+label+'</span><input name="'+name+'" '+attrs+'></label>';
+const select=(label,name,options)=>'<div><label class="label" for="field-'+name+'">'+label+'</label><select id="field-'+name+'" name="'+name+'" required>'+options+'</select></div>';
+function modal(type,id){modalType=type;modalId=id;const content=document.getElementById('dialog-body'),submit=document.getElementById('dialog-submit');document.getElementById('dialog-error').textContent='';submit.hidden=false;
+ let heading='',body='';
+ if(type==='new-account'){heading='Add a customer';body=field('Company name','name','required maxlength="120"')+field('Contact name','contact','required maxlength="120"')+field('Email (optional)','email','type="email" maxlength="160"')+select('Account owner','owner',repOptions(C.REPS[0]));submit.textContent='Add customer'}
+ if(type==='new-deal'){heading='New opportunity';body=select('Customer','accountId',accountOptions(id))+field('Opportunity name','title','required maxlength="120"')+'<div class="field-pair">'+field('Quantity','qty','type="number" min="1" required value="1"')+field('Unit price ($)','price','inputmode="decimal" required value="3.50"')+'</div>'+select('Sales representative','owner',repOptions(id?acc(id).owner:C.REPS[0]))+field('Expected close date','close','type="date" required value="'+day+'"')+'<label><span class="label">Notes</span><textarea name="notes" maxlength="1000"></textarea></label>';submit.textContent='Create opportunity'}
+ if(type==='new-task'){heading='Schedule follow-up';body=select('Opportunity','dealId',dealOptions())+field('Subject','subject','required maxlength="120"')+field('Due date','due','type="date" required value="'+day+'"');submit.textContent='Schedule'}
+ if(type==='set-quota'){heading='Set sales quota';body='<p>'+esc(id)+'</p>'+field('Quota ($)','amount','inputmode="decimal" required value="'+(crm.quotas[id]/100).toFixed(2)+'"');submit.textContent='Save quota'}
+ if(type==='detail'){const d=deal(id);heading=d.title;body='<p>'+esc(acc(d.accountId).name)+' · '+esc(d.owner)+'</p>'+badge(status(d))+'<p><strong>'+money(d.qty*d.unitPrice)+'</strong> · '+d.qty+' units · '+shortDate(d.close)+'</p><p>'+esc(d.notes||'No notes')+'</p>';submit.hidden=true}
+ if(type==='lose'){heading='Mark opportunity lost?';body='<p>'+esc(deal(id).title)+' will close without sending an order.</p>';submit.textContent='Mark lost'}
+ if(type==='win'){const d=deal(id);heading='Send order to YOUR.MANAGER?';body='<p>Confirm '+esc(acc(d.accountId).name)+' for <strong>'+money(d.qty*d.unitPrice)+'</strong> ('+d.qty+' units).</p><p>The order will require manager approval and stock fulfillment before revenue is recognized.</p>';submit.textContent='Send order'}
+ document.getElementById('dialog-title').textContent=heading;content.innerHTML='<div class="fields">'+body+'</div>';dialog.showModal()
+}
+form.addEventListener('submit',e=>{e.preventDefault();const input=Object.fromEntries(new FormData(form));try{
+ if(modalType==='new-account'){save(C.createAccount(crm,input));msg('Customer added');tab='accounts'}
+ else if(modalType==='new-deal'){save(C.createDeal(crm,input));msg('Opportunity created');tab='pipeline'}
+ else if(modalType==='new-task'){save(C.createTask(crm,input));msg('Follow-up scheduled');tab='activities'}
+ else if(modalType==='set-quota'){save(C.setQuota(crm,modalId,input.amount));msg('Sales quota updated')}
+ else if(modalType==='lose'){save(C.changeStage(crm,modalId,'Lost',receipt()));msg('Opportunity closed as lost')}
+ else if(modalType==='win'){win(modalId);tab='orders'}
+ dialog.close();render()
+ }catch(err){document.getElementById('dialog-error').textContent=err.message;render()}
+});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){nav(b.dataset.tab);return}const a=b.dataset.action,id=b.dataset.id;if(!a)return;
+ try{if(a==='close-dialog')dialog.close();else if(a==='go-pipeline')nav('pipeline');else if(a==='go-activities')nav('activities');else if(['new-account','new-deal','new-task','set-quota','detail','lose','win'].includes(a))modal(a,id);
+ else if(a==='account-deal')modal('new-deal',id);else if(a==='advance'){const d=deal(id);save(C.changeStage(crm,id,C.STAGES[C.STAGES.indexOf(d.stage)+1],receipt()));msg('Opportunity advanced to '+deal(id).stage);render()}else if(a==='complete-task'){save(C.completeTask(crm,id));msg('Follow-up completed');render()}
+ }catch(err){msg(err.message,true)}
+});
+document.addEventListener('change',e=>{if(e.target.id==='rep-filter'){filter=e.target.value;render()}});
+window.addEventListener('storage',e=>{if([C.COMPANY_KEY,C.CUSTOMER_KEY].includes(e.key))refresh()});window.addEventListener('pageshow',()=>refresh());
+load();render();
+})();
+
+</script></body></html>

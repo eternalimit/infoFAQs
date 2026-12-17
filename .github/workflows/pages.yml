@@ -96,9 +96,13 @@ jobs:
           test -f yci/console/index.html
           test ! -L yci/console/index.html
           cp yci/console/index.html _site/yci/console/index.html
+          mkdir -p _site/yci/customer
+          test -f yci/customer/index.html
+          test ! -L yci/customer/index.html
+          cp yci/customer/index.html _site/yci/customer/index.html
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 39
+          test "$(find _site -type f | wc -l)" -eq 40
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
@@ -110,6 +114,25 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify live YOUR.CUSTOMER
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="_site/yci/customer/index.html"
+          url="https://infofaqs.com/yci/customer/"
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --location --max-time 20 --header 'Cache-Control: no-cache' "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
+              sha256sum "$target" "$tmp"
+              echo "PASS: $url matches deployed artifact byte-for-byte"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Published YOUR.CUSTOMER unavailable or mismatched: $url"
+          exit 1
+
       - name: Verify live production homepage, sitemap and robots
         shell: bash
         run: |
@@ -121,7 +144,7 @@ jobs:
             url="https://infofaqs.com/$path"
             ok=0
             for attempt in $(seq 1 12); do
-              if curl --fail --silent --show-error --location --retry 2 --retry-delay 3 --max-time 20 "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
+              if curl --fail --silent --show-error --location --retry 2 --retry-delay 3 --max-time 20 --header 'Cache-Control: no-cache' "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
                 ok=1
                 break
               fi
