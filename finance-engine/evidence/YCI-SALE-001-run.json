@@ -1,0 +1,215 @@
+{
+  "result": "PASS",
+  "checks": 120,
+  "processes": 29,
+  "baselineStateSha256": "1132674842318460322fcc81940174c6132a21063c50c491bf42990cb3a6dbb5",
+  "closingStateSha256": "9bf8fe824a81575a58097203eb7243ee43b02842cab46ff773d1c8ec9a046022",
+  "receipt": {
+    "workOrder": "YCI-RECEIVE-001",
+    "simulationOnly": true,
+    "approvalFingerprint": "0146c2070566cf3265655551d0be53357974d40c377e3043e4d3ed4a1dfa7d11",
+    "status": "STORED",
+    "inspection": {
+      "inspected": 3,
+      "accepted": 3,
+      "rejected": 0
+    },
+    "authorizedCost": 375,
+    "receiving": {
+      "qty": 0,
+      "cost": 0
+    },
+    "stored": {
+      "qty": 1,
+      "cost": 125
+    },
+    "statements": {
+      "cash": 10025,
+      "inventory": 125,
+      "equipment": 0,
+      "revenue": 400,
+      "cogs": 250,
+      "waste": 0,
+      "expenses": 0,
+      "interest": 0,
+      "operating": 150,
+      "net": 150,
+      "assets": 10150,
+      "liabilities": 0,
+      "equity": 10150,
+      "balanced": true
+    },
+    "journal": [
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:fund",
+          "type": "fund",
+          "amount": 10000
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 10000,
+            "credit": 0
+          },
+          {
+            "account": "capital",
+            "debit": 0,
+            "credit": 10000
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:receive",
+          "type": "buy",
+          "sku": "receiving.YCI-RECEIVE-001",
+          "qty": 3,
+          "amount": 375
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 0,
+            "credit": 375
+          },
+          {
+            "account": "inventory",
+            "debit": 375,
+            "credit": 0
+          }
+        ]
+      },
+      {
+        "event": {
+          "id": "YCI-RECEIVE-001:store",
+          "type": "produce",
+          "sku": "stock.rice",
+          "qty": 3,
+          "inputs": [
+            {
+              "sku": "receiving.YCI-RECEIVE-001",
+              "qty": 3
+            }
+          ],
+          "conversionCost": 0
+        },
+        "lines": []
+      },
+      {
+        "event": {
+          "id": "sale:YCI-SALE-001:fulfill",
+          "type": "sell",
+          "sku": "stock.rice",
+          "qty": 2,
+          "amount": 400
+        },
+        "lines": [
+          {
+            "account": "cash",
+            "debit": 400,
+            "credit": 0
+          },
+          {
+            "account": "revenue",
+            "debit": 0,
+            "credit": 400
+          },
+          {
+            "account": "inventory",
+            "debit": 0,
+            "credit": 250
+          },
+          {
+            "account": "cogs",
+            "debit": 250,
+            "credit": 0
+          }
+        ]
+      }
+    ],
+    "sales": {
+      "orders": [
+        {
+          "id": "YCI-SALE-001",
+          "sourceWorkOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 2,
+          "unitPrice": 200,
+          "amount": 400,
+          "fingerprint": "d253f0609eca8eda6684344cd3527bcc68aa1b04c39e99b96e3a9a5ca2a57284",
+          "status": "FULFILLED",
+          "cogs": 250
+        },
+        {
+          "id": "YCI-SALE-002",
+          "sourceWorkOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 2,
+          "unitPrice": 200,
+          "amount": 400,
+          "fingerprint": "c93ddebb13b77befb652fc1426e4b121058e9f584873154f755b842c37b30557",
+          "status": "CANCELLED"
+        },
+        {
+          "id": "YCI-SALE-003",
+          "sourceWorkOrder": "YCI-RECEIVE-001",
+          "sku": "stock.rice",
+          "qty": 1,
+          "unitPrice": 200,
+          "amount": 200,
+          "fingerprint": "ab99d1a36b654aea5e991d68e1fdc5db409b17ccd0e5f6b4632612d884877131",
+          "status": "CANCELLED"
+        }
+      ],
+      "reserved": 0,
+      "available": 1
+    }
+  },
+  "rejectedActions": [
+    {
+      "action": "sales-order",
+      "rejection": "Invalid sales amount"
+    },
+    {
+      "action": "sales-order",
+      "rejection": "Duplicate sales order ID"
+    },
+    {
+      "action": "fulfill-sale",
+      "rejection": "Fulfillment requires an unused approved sales order"
+    },
+    {
+      "action": "approve-sale",
+      "rejection": "Sale approval missing or mismatched"
+    },
+    {
+      "action": "approve-sale",
+      "rejection": "Sale approval missing or mismatched"
+    },
+    {
+      "action": "approve-sale",
+      "rejection": "Insufficient unreserved inventory"
+    },
+    {
+      "action": "fulfill-sale",
+      "rejection": "Fulfillment requires an unused approved sales order"
+    },
+    {
+      "action": "fulfill-sale",
+      "rejection": "Fulfillment requires an unused approved sales order"
+    },
+    {
+      "action": "cancel-sale",
+      "rejection": "Only unfulfilled sales orders can be cancelled"
+    },
+    {
+      "action": "approve-sale",
+      "rejection": "Insufficient unreserved inventory"
+    },
+    {
+      "action": "sales-order",
+      "rejection": "Sales require cleared stock in storage"
+    }
+  ]
+}
