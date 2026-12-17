@@ -1,0 +1,154 @@
+{
+  "checksum": "5062f8c506357dcf060d569f22b4e39ca492924f9b92688b001f70374112dccf",
+  "state": {
+    "schema": 1,
+    "simulationOnly": true,
+    "order": {
+      "id": "YCI-RECEIVE-001",
+      "sku": "rice",
+      "qty": 3,
+      "unitCost": 125,
+      "openingCash": 10000
+    },
+    "steps": [
+      {
+        "action": "approve",
+        "fingerprint": "0146c2070566cf3265655551d0be53357974d40c377e3043e4d3ed4a1dfa7d11",
+        "approver": "SIMULATION-OWNER"
+      },
+      {
+        "action": "receive"
+      },
+      {
+        "action": "inspect",
+        "accepted": 3
+      },
+      {
+        "action": "store"
+      },
+      {
+        "action": "sales-order",
+        "order": {
+          "id": "YCI-SALE-001",
+          "qty": 2,
+          "unitPrice": 200
+        }
+      },
+      {
+        "action": "approve-sale",
+        "id": "YCI-SALE-001",
+        "fingerprint": "d253f0609eca8eda6684344cd3527bcc68aa1b04c39e99b96e3a9a5ca2a57284",
+        "approver": "SIMULATION-OWNER"
+      },
+      {
+        "action": "sales-order",
+        "order": {
+          "id": "YCI-SALE-002",
+          "qty": 2,
+          "unitPrice": 200
+        }
+      },
+      {
+        "action": "cancel-sale",
+        "id": "YCI-SALE-002"
+      },
+      {
+        "action": "sales-order",
+        "order": {
+          "id": "YCI-SALE-003",
+          "qty": 1,
+          "unitPrice": 200
+        }
+      },
+      {
+        "action": "approve-sale",
+        "id": "YCI-SALE-003",
+        "fingerprint": "ab99d1a36b654aea5e991d68e1fdc5db409b17ccd0e5f6b4632612d884877131",
+        "approver": "SIMULATION-OWNER"
+      },
+      {
+        "action": "cancel-sale",
+        "id": "YCI-SALE-003"
+      },
+      {
+        "action": "fulfill-sale",
+        "id": "YCI-SALE-001"
+      },
+      {
+        "action": "purchase-order",
+        "order": {
+          "id": "YCI-REPLENISH-001",
+          "qty": 4,
+          "unitCost": 150
+        }
+      },
+      {
+        "action": "approve-purchase",
+        "id": "YCI-REPLENISH-001",
+        "fingerprint": "af5e28fcaf40b288334b753fa9709fa6b763b25297d50fed3d991fb538a912bf",
+        "approver": "SIMULATION-OWNER"
+      },
+      {
+        "action": "purchase-order",
+        "order": {
+          "id": "YCI-REPLENISH-OVER",
+          "qty": 100,
+          "unitCost": 100
+        }
+      },
+      {
+        "action": "cancel-purchase",
+        "id": "YCI-REPLENISH-OVER"
+      },
+      {
+        "action": "purchase-order",
+        "order": {
+          "id": "YCI-REPLENISH-CANCEL",
+          "qty": 1,
+          "unitCost": 100
+        }
+      },
+      {
+        "action": "approve-purchase",
+        "id": "YCI-REPLENISH-CANCEL",
+        "fingerprint": "a7e9fe3333d464733f2ffaebd8171683a47c3b31301d3e7867f40742935430f4",
+        "approver": "SIMULATION-OWNER"
+      },
+      {
+        "action": "cancel-purchase",
+        "id": "YCI-REPLENISH-CANCEL"
+      },
+      {
+        "action": "receive-purchase",
+        "id": "YCI-REPLENISH-001"
+      },
+      {
+        "action": "inspect-purchase",
+        "id": "YCI-REPLENISH-001",
+        "accepted": 4
+      },
+      {
+        "action": "store-purchase",
+        "id": "YCI-REPLENISH-001"
+      },
+      {
+        "action": "sales-order",
+        "order": {
+          "id": "YCI-SALE-006",
+          "qty": 3,
+          "unitPrice": 250
+        }
+      },
+      {
+        "action": "approve-sale",
+        "id": "YCI-SALE-006",
+        "fingerprint": "100db401110e31a72a2ea74ba72775c076cc29c313a73288e0492cbd7cedf2f9",
+        "approver": "SIMULATION-OWNER"
+      },
+      {
+        "action": "fulfill-sale",
+        "id": "YCI-SALE-006"
+      }
+    ]
+  }
+}
