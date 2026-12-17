@@ -1,6 +1,6 @@
 /* YCI simulated workforce skill: inventory receiving and quality inspection. */
 'use strict';
-const F=require('./engine');
+const F=require('./engine'), Sales=require('./employee-sales');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const digest=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function validateOrder(x){
@@ -16,6 +16,7 @@ function replay(state){
   const o=validateOrder(state.order),fingerprint=digest(o),amount=o.qty*o.unitCost;
   const stored='stock.'+o.sku,receiving='receiving.'+o.id;
   let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null;
+  const salesOrders=new Map();
   ledger=F.apply(ledger,{id:o.id+':fund',type:'fund',amount:o.openingCash});
   for(const step of state.steps){
     switch(step.action){
@@ -37,14 +38,17 @@ function replay(state){
         // a location reclassification with equal quantity and zero conversion cost.
         ledger=F.apply(ledger,{id:o.id+':store',type:'produce',sku:stored,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
         status='STORED';break;
-      default:throw Error('Unknown skill action');
+      default:
+        if(!Sales.actions.includes(step.action))throw Error('Unknown skill action');
+        if(status!=='STORED')throw Error('Sales require cleared stock in storage');
+        ledger=Sales.execute(ledger,salesOrders,step,o);break;
     }
   }
   const statements=F.statements(ledger);
   if(!statements.balanced)throw Error('Financial statements do not balance');
   return {workOrder:o.id,simulationOnly:true,approvalFingerprint:fingerprint,status,inspection,authorizedCost:amount,
     receiving:ledger.inventory[receiving]||F.pool(),stored:ledger.inventory[stored]||F.pool(),
-    statements,journal:ledger.journal};
+    statements,journal:ledger.journal,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{})};
 }
 function transition(state,step){
   // Derive from the immutable action log. Invalid or duplicate commands cannot write.
@@ -80,7 +84,7 @@ function exclusive(file,fn){
   try{return fn()}finally{fs.rmdirSync(lock)}
 }
 function cli([command,file,...args]){
-  if(!command||!file)throw Error('Usage: node employee-receiving.js <init|approve|receive|inspect|store|status> <state-file> [value]');
+  if(!command||!file)throw Error('Usage: node employee-receiving.js <init|approve|receive|inspect|store|sales-order|approve-sale|fulfill-sale|cancel-sale|status> <state-file> [value]');
   file=path.resolve(file);
   if(command==='status'){if(args.length)throw Error('Unexpected arguments');return replay(load(file))}
   return exclusive(file,()=>{
@@ -93,6 +97,9 @@ function cli([command,file,...args]){
     if(command==='approve'&&args.length===1)step={action:'approve',fingerprint:args[0],approver:'SIMULATION-OWNER'};
     else if(command==='inspect'&&args.length===1&&/^\d+$/.test(args[0]))step={action:'inspect',accepted:Number(args[0])};
     else if(['receive','store'].includes(command)&&!args.length)step={action:command};
+    else if(command==='sales-order'&&args.length===1)step={action:command,order:JSON.parse(args[0])};
+    else if(command==='approve-sale'&&args.length===2)step={action:command,id:args[0],fingerprint:args[1],approver:'SIMULATION-OWNER'};
+    else if(['fulfill-sale','cancel-sale'].includes(command)&&args.length===1)step={action:command,id:args[0]};
     else throw Error('Invalid command or arguments');
     const {next,receipt}=transition(state,step);persist(file,next);return receipt;
   });
