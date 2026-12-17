@@ -18,3 +18,8 @@ YOUR.ZONE is a browser-local business platform with playable business campaigns.
 
 ## Gate
 Run the existing Node and browser suites plus newly added adverse regressions. Local rendered browser availability is not established. Do not merge or deploy unless exact candidate checks and independent functional acceptance pass.
+
+## Living town release
+The existing YOUR.COMPANY entry becomes a playable town; the detailed company view remains at /yci/company/?office=1. The town's five locations use the existing shop/factory engines and canonical CRM/manager ledger. The player explicitly opens and closes shifts, serves shoppers, produces and ships goods, advances buyer relationships, approves assignments and completes fulfillment. The field does not invent stock or currency; a shortage creates a real purchase order with receiving, inspection and storage steps. Browser Web Locks guard writes, and pending capital transfers block changes. The original app screens remain available for detailed actions, recovery and settings. Campaign budgets remain separate; Town Hall shows actual milestones and can initiate an audited earned capital contribution.
+
+Original artwork: yci/art/world-map.webp (ImageGen, original miniature town illustration; no copied game assets), embedded as optimized WebP in the existing allowlisted page to avoid changing the frozen production asset allowlist. The artwork is a map, not a continuous 3D simulation.
