@@ -17,7 +17,7 @@ c.click('plan');assert.ok(c.state().inventory.tuna.qty>0);c.click('station',{id:
 c.click('start-shift');c.tick();c.tick();assert.ok(c.state().inventory.sealed.qty>0);
 const before=G.book(c.state());c.click('station',{id:'inspect'});assert.equal(c.state().crew[0],'inspect');assert.ok(c.state().inventory.finished.qty>0);assert.equal(G.book(c.state()),before);
 const cash=c.state().cash;c.click('station',{id:'dispatch'});assert.equal(c.state().crew[0],'dispatch');assert.ok(c.state().cash>cash);
-c.click('pause');const snapshot=c.state();c.tick();assert.deepEqual(c.state(),snapshot);c=c.reload();assert.deepEqual(c.state(),snapshot);c.click('pause');while(c.state().shift.tick<G.TICKS)c.tick();c.click('close-week');assert.equal(c.state().week,2);assert.match(c.all(),/Week 1 complete/);assert.match(c.all(),/IFFY · Acting manager/);assert.match(c.all(),/Beat Dana in week 2/);assert.match(c.all(),/Estimate, not a guarantee|No tested plan/);c.click('dismiss');c.click('tab',{id:'team'});c.click('hire');assert.equal(c.state().crew.length,2);c.click('worker',{i:1});c.click('station',{id:'inspect'});assert.equal(c.state().crew[1],'inspect');
+c.click('pause');const snapshot=c.state();c.tick();assert.deepEqual(c.state(),snapshot);c=c.reload();assert.deepEqual(c.state(),snapshot);c.click('pause');while(c.state().shift.tick<G.TICKS)c.tick();c.click('close-week');assert.equal(c.state().week,2);assert.match(c.all(),/Week 1 complete/);assert.match(c.all(),/IFFY · Acting manager/);assert.match(c.all(),/Beat Dana in week 2/);assert.match(c.all(),/Business skills/);assert.match(c.all(),/XP/);assert.match(c.all(),/Estimate, not a guarantee|No tested plan/);c.click('dismiss');c.click('tab',{id:'team'});c.click('hire');assert.equal(c.state().crew.length,2);c.click('worker',{i:1});c.click('station',{id:'inspect'});assert.equal(c.state().crew[1],'inspect');
 c.click('tab',{id:'money'});assert.match(c.all(),/Weekly financial records/);assert.equal((c.all().match(/data-act="station"/g)||[]).length,7);c.click('tab',{id:'ledger'});assert.match(c.all(),/Factory ledger/);const latest=c.state();c.click('menu');c.click('new');c.click('new-confirm');assert.equal(c.state(),null);c.click('restore',{i:0});assert.deepEqual(c.state(),latest);assert.equal(store.get(SHOP),'{"shop":"original"}');assert.equal(store.get(OUTLET),'{"outlet":"original"}');
 console.log('PASS actual board controls: seven stations, stock, worker travel, fill/seal, manual QC, truck dispatch, pause/reload, week close, hire, move worker, records, archive/restore and independent saves.');
 // Exercise every unlock using the real UI controls and a saved, genuinely played previous level.
@@ -48,3 +48,35 @@ manager.click('dismiss');manager.click('hire');let hired=manager.state();manager
 let low=G.createCareer('self',42);low.cash=0;low.weekOpenCash=0;let lowClient=client(new Map([[SAVE,JSON.stringify(low)]]));lowClient.click('tab',{id:'team'});lowClient.click('ask-manager');assert.match(lowClient.all(),/Cash is tight/);assert.deepEqual(lowClient.state(),low);
 let live=G.start(G.plan(G.createCareer('self',42)));let liveUI=client(new Map([[SAVE,JSON.stringify(live)]]));liveUI.click('tab',{id:'team'});liveUI.click('ask-manager');assert.match(liveUI.all(),/Beat Dana this shift/);assert.match(liveUI.all(),/orders remain/);assert.deepEqual(liveUI.state(),live);assert.equal(liveUI.view('managerBriefing(state).projection'),null);
 console.log('PASS manager briefing, actual competition forecast, independent replay, hired manager voice attribution, cash warning, shift-specific guidance and untouched saves');
+
+// Skills derive only from actual completed production/financial records.
+const skillClient=s=>client(new Map([[SAVE,JSON.stringify(s)]]));
+const profile=s=>JSON.parse(JSON.stringify(skillClient(s).view('skillsProfile(state)')));
+let zero=G.createCareer('self',42);assert.equal(profile(zero).total,0);
+let inProgress=G.start(G.plan(zero));inProgress=G.tick(G.tick(inProgress));assert.equal(profile(inProgress).total,0);
+let idleSkill=G.start(zero);while(idleSkill.shift.tick<G.TICKS)idleSkill=G.tick(idleSkill);idleSkill=G.close(idleSkill);assert.equal(profile(idleSkill).total,0);
+let skillCampaign=G.createCareer('self',42),finalProfile=null;
+for(let factory=0;factory<G.LEVELS.length;factory++){
+ while(skillCampaign.status==='playing'){
+  const before=profile(skillCampaign);
+  skillCampaign=G.expand(skillCampaign)||skillCampaign;skillCampaign=G.hire(skillCampaign)||skillCampaign;
+  skillCampaign=G.assign(skillCampaign,0,'dispatch');
+  for(let i=1;i<skillCampaign.crew.length;i++)skillCampaign=G.assign(skillCampaign,i,i===1?'fill':'inspect');
+  skillCampaign=G.plan(skillCampaign)||skillCampaign;skillCampaign=G.start(skillCampaign);
+  while(skillCampaign.shift.tick<G.TICKS){if(skillCampaign.shift.jam){skillCampaign=G.assign(skillCampaign,0,'jam');skillCampaign=G.clearJam(skillCampaign)||skillCampaign;skillCampaign=G.assign(skillCampaign,0,'dispatch')}skillCampaign=G.tick(skillCampaign)}
+  skillCampaign=G.close(skillCampaign);
+  const after=profile(skillCampaign);assert.equal(after.total,before.total+after.values.reduce((n,v)=>n+v.lastXP,0));
+  assert.equal(after.weeks,before.weeks+1);
+  for(let i=0;i<after.values.length;i++){
+   const a=after.values[i],b=before.values[i];assert.ok(a.xp>=b.xp&&a.rank>=b.rank);assert.ok(a.lastXP>=0&&a.lastXP<=15);
+   for(let j=0;j<2;j++){if(a.completed[j]&&!b.completed[j])assert.ok(b.rank>=[2,4][j],'credential awarded before unlock');if(b.completed[j])assert.ok(a.completed[j],'credential lost')}
+  }
+  assert.deepEqual(profile(JSON.parse(JSON.stringify(skillCampaign))),after);
+ }
+ assert.equal(skillCampaign.status,'won');finalProfile=profile(skillCampaign);
+ if(factory<4){skillCampaign=G.nextLevel(skillCampaign);assert.deepEqual(profile(skillCampaign),finalProfile)}
+}
+assert.ok(finalProfile.total>0);assert.ok(finalProfile.credentials>=6);assert.ok(finalProfile.values.every(v=>v.rank>=4));console.log('Full career skills',finalProfile.total,'XP,',finalProfile.credentials,'credentials',finalProfile.values.map(v=>v.id+':'+v.rank).join(', '));
+let skillsUI=skillClient(skillCampaign),snapshotSkills=skillsUI.state();skillsUI.click('open-skills');assert.match(skillsUI.all(),/Business skills/);skillsUI.click('tab',{id:'skill-finance'});assert.match(skillsUI.all(),/Market leader/);assert.match(skillsUI.all(),/Business assignments/);assert.equal((skillsUI.all().match(/data-act="station"/g)||[]).length,7);assert.deepEqual(skillsUI.state(),snapshotSkills);
+let starter=skillClient(zero);starter.click('tab',{id:'team'});starter.click('tab',{id:'skills'});starter.click('tab',{id:'skill-sales'});assert.match(starter.all(),/Unlocks Lv 2/);assert.match(starter.all(),/Unlocks Lv 4/);assert.deepEqual(starter.state(),zero);
+console.log('PASS six skills, earned-only XP, chronological assignment unlocks, no duplicate XP after reload, career portability, no economy/save changes');
