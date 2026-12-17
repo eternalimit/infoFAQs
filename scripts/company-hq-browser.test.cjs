@@ -30,7 +30,7 @@ try{
   await page.evaluate(({s,f})=>{localStorage.setItem('your-shop-farm-to-fortune-v1',JSON.stringify(s));localStorage.setItem('your-factory-cannery-v1',JSON.stringify(f))},{s,f});
   await page.locator('#refresh').tap();assert.match(await page.locator('#shop-sub').innerText(),/1 settled week/);assert.equal(await page.locator('#skill-value').innerText(),'0 XP');assert.equal(await read(),expected);
   await page.locator('#skills-link').tap();assert.equal(await page.locator('#skill-rows .detailrow').count(),6);const after=await snapshot();await page.reload();assert.deepEqual(await snapshot(),after);assert.equal(await read(),expected);
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'HQ horizontal overflow');
+  const bounds=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const q=e.getBoundingClientRect();return q.right>document.documentElement.clientWidth+1||q.left< -1}).map(e=>({tag:e.tagName,id:e.id,cls:e.className,right:Math.round(e.getBoundingClientRect().right)})).slice(0,12)}));assert.ok(bounds.scroll<=bounds.width+1,'HQ horizontal overflow '+JSON.stringify(bounds));
   for(const el of await page.locator('main a,main button,summary').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44,'Small touch target '+await el.innerText())}
   assert.deepEqual(errors,[]);await ctx.close();console.log('PASS',engine,width+'x'+height,'real order handoff, approve, fulfill, ledger reconciliation, isolated campaigns, reload and touch targets');
  }
