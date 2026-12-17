@@ -68,7 +68,7 @@ try{
   await page.locator('button[data-action="win"][data-id="DEAL-2"]').tap();await page.getByRole('button',{name:'Send order',exact:true}).tap();
   await manager.locator('button[data-action="approve"][data-id="CRM-DEAL-2"]').waitFor();assert.match(await manager.locator('#order-CRM-DEAL-2').innerText(),/Riverbend Pantry/);
   await page.locator('a[href="/yci/console/?order=CRM-DEAL-2"]').tap();await page.waitForURL('**/yci/console/?order=CRM-DEAL-2');assert.equal(await page.locator('.work-card').count(),1);
-  await manager.locator('nav button[data-tab="inventory"]').tap();await manager.locator('input[name="target"]').fill('6');await manager.getByRole('button',{name:'Update policy'}).tap();await manager.reload();await manager.locator('nav button[data-tab="inventory"]').tap();assert.equal(await manager.locator('input[name="target"]').inputValue(),'6');await manager.close();
+  await manager.locator('nav button[data-tab="inventory"]').tap();await manager.locator('input[name="target"]').fill('6');await manager.getByRole('button',{name:'Update policy'}).tap();await manager.getByText('Manager policy updated',{exact:false}).waitFor();await manager.reload();await manager.locator('nav button[data-tab="inventory"]').tap();assert.equal(await manager.locator('input[name="target"]').inputValue(),'6');await manager.close();
   // Complete a real retail career, transfer via rendered controls, and verify actual ledgers.
   let finished=six;while(finished.status==='playing')finished=Shop.advance(Shop.auto(finished));
   await page.goto(base+'/yci/company/');
@@ -87,6 +87,27 @@ try{
    await page.locator('#capital-transfer').tap();await page.getByText('Campaign already transferred capital').waitFor();
   }else await page.getByText('This browser does not support safe concurrent transfers').waitFor();
   page.off('dialog',accept);
+  // M14: register another SKU and manager identity through actual controls, then purchase and sell it.
+  await page.goto(base+'/yci/console/');await page.locator('nav button[data-tab="inventory"]').tap();
+  await page.locator('#new-product input[name="sku"]').fill('beans');await page.locator('#new-product input[name="name"]').fill('Beans');
+  await page.getByRole('button',{name:'Add product',exact:true}).tap();await page.getByText('Product added',{exact:false}).waitFor();
+  await page.locator('#stock-product').selectOption('beans');await page.locator('#manager-identity input[name="name"]').fill('Audit Manager');
+  await page.getByRole('button',{name:'Save approver',exact:true}).tap();await page.getByText('Approver saved',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Draft recommended purchase'}).tap();
+  assert.equal(await page.locator('#assignment select[name="sku"]').inputValue(),'beans');
+  await page.locator('#assignment input[name="qty"]').fill('4');await page.getByRole('button',{name:'Create purchase order',exact:true}).tap();
+  const po=page.locator('.work-card').filter({hasText:/beans.*each/});await po.getByRole('button',{name:'Approve',exact:true}).tap();await po.getByRole('button',{name:'Receive stock',exact:true}).tap();await po.getByRole('button',{name:'Inspect',exact:true}).tap();await po.getByRole('button',{name:'Move to storage',exact:true}).tap();
+  await page.getByText('Moved to stock',{exact:false}).waitFor();
+  await page.goto(base+'/yci/customer/');await page.locator('button[data-tab="pipeline"]').tap();
+  await page.locator('button[data-action="detail"][data-id="DEAL-3"]').tap();await page.locator('dialog select[name="sku"]').selectOption('beans');await page.locator('dialog input[name="qty"]').fill('2');await page.locator('#dialog-submit').tap();
+  for(let i=0;i<3;i++)await page.locator('button[data-action="advance"][data-id="DEAL-3"]').tap();
+  await page.locator('button[data-action="win"][data-id="DEAL-3"]').tap();await page.getByRole('button',{name:'Send order',exact:true}).tap();
+  await page.locator('a[href="/yci/console/?order=CRM-DEAL-3"]').tap();
+  const sale=page.locator('#order-CRM-DEAL-3');await sale.getByRole('button',{name:'Approve',exact:true}).tap();await sale.getByRole('button',{name:'Fulfill sale',exact:true}).tap();await page.getByText('Sale fulfilled',{exact:false}).waitFor();
+  assert.match(await sale.innerText(),/Audit Manager/);
+  const end=await page.evaluate(()=>Customer.verifyCompany(localStorage.getItem('yci-console-001'),YCI).receipt);
+  assert.equal(end.catalog.find(p=>p.sku==='beans').qty,2);assert.equal(end.sales.orders.find(o=>o.id==='CRM-DEAL-3').sku,'stock.beans');assert.equal(end.statements.balanced,true);
+
   assert.deepEqual(errors,[]);await ctx.close();console.log('PASS',engine,width+'x'+height,'real order handoff, approve, fulfill, ledger reconciliation, isolated campaigns, reload and touch targets');
  }
 }finally{await b.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

@@ -6,9 +6,9 @@ const sandbox={window:{},TextEncoder,structuredClone};vm.createContext(sandbox);
 const deps={Y,C,G:Factory,Skills},K=HQ.KEYS,read=map=>HQ.capture(k=>map.get(k)??null,deps);
 const baseline=Y.workflow.replay(Y.baseline.state);
 test('shared financial core is pinned to QC and policy revision',()=>{
- assert.equal(crypto.createHash('sha256').update(financial).digest('hex'),'2f36eb6ddc244ae31fa19f98e6bda13f2951811df382491a508234643894b603');
+ assert.equal(crypto.createHash('sha256').update(financial).digest('hex'),'f0a3d099a5d42b3ae81724dd63c4a3cd3f4e4bfa16fff0447bd04995890d6ad5');
  for(const path of ['../yci/console/index.html','../yci/customer/index.html','../yci/company/index.html']){
-  const html=fs.readFileSync(require.resolve(path),'utf8');assert.equal((html.match(/src="\/yci\/core\/financial\.js\?v=company-005-capital"/g)||[]).length,1);assert.doesNotMatch(html,/const factories=\{/);
+  const html=fs.readFileSync(require.resolve(path),'utf8');assert.equal((html.match(/src="\/yci\/core\/financial\.js\?v=company-006-catalog"/g)||[]).length,1);assert.doesNotMatch(html,/const factories=\{/);
  }
  assert.equal(baseline.statements.balanced,true);
  const result=read(new Map());assert.equal(result.company.status,'ok');assert.equal(result.company.saved,false);assert.equal(result.company.value.cash,baseline.statements.cash);assert.equal(result.customer.status,'missing');assert.equal(result.shop.status,'missing');assert.equal(result.factory.status,'missing');
@@ -186,4 +186,34 @@ test('M12: interruption between debit and credit is recoverable without duplicat
  fail=false;const t=HQ.recoverTransfer(storage,deps);
  assert.equal(t.amount,250);assert.equal(read(map).company.value.cash,baseline.statements.cash+250);assert.equal(JSON.parse(map.get(K.shop)).cash,s.cash-2.5);assert.equal(map.has(HQ.PENDING),false);
  assert.throws(()=>HQ.recoverTransfer(storage,deps),/No pending/);
+});
+test('M14: a registered second SKU makes a complete purchase-to-customer sale with configured local approval identity',()=>{
+ let state=Y.baseline.state,receipt=Y.workflow.replay(state);
+ const apply=step=>{const result=Y.workflow.transition(state,step);state=result.next;receipt=result.receipt;return receipt};
+ const rejects=(step,pattern)=>assert.throws(()=>Y.workflow.transition(state,step),pattern);
+ const rice=receipt.catalog.find(x=>x.sku==='rice'),before=receipt.statements;
+ apply({action:'register-product',product:{sku:'beans',name:'Beans'}});
+ rejects({action:'register-product',product:{sku:'beans',name:'Duplicate'}},/duplicate/);
+ rejects({action:'sales-order',order:{id:'BAD-SKU',sku:'not-registered',qty:1,unitPrice:150}},/Unknown product/);
+ apply({action:'set-approver',name:'Named Manager'});
+ apply({action:'update-policy',sku:'beans',policy:{reorderPoint:3,targetStock:8,unitCost:125}});
+ assert.equal(receipt.policy.targetStock,5);
+ assert.equal(Y.replenishment.plan(receipt,receipt.catalog.find(x=>x.sku==='beans').policy,'beans').targetStock,8);
+ apply({action:'purchase-order',order:{id:'BEANS-PO',sku:'beans',qty:4,unitCost:125}});
+ const po=receipt.replenishment.orders.find(o=>o.id==='BEANS-PO');
+ rejects({action:'approve-purchase',id:po.id,approver:'SIMULATION-OWNER',fingerprint:po.fingerprint},/approval/);
+ apply({action:'approve-purchase',id:po.id,approver:'Named Manager',fingerprint:po.fingerprint});
+ apply({action:'receive-purchase',id:po.id});apply({action:'inspect-purchase',id:po.id,accepted:4});apply({action:'store-purchase',id:po.id});
+ let crm=C.seed('2026-12-17');
+ const d=crm.deals[0];crm=C.updateDeal(crm,d.id,{title:d.title,sku:'beans',qty:'2',price:'3.50',owner:d.owner,close:d.close,notes:d.notes},receipt);
+ crm=C.prepareWin(crm,d.id,receipt);const h=C.handoff(crm,d.id,state,Y);state=h.state;receipt=h.receipt;crm=h.crm;
+ const sale=receipt.sales.orders.find(o=>o.id==='CRM-DEAL-1');assert.equal(sale.sku,'stock.beans');
+ apply({action:'approve-sale',id:sale.id,approver:'Named Manager',fingerprint:sale.fingerprint});
+ assert.equal(receipt.catalog.find(x=>x.sku==='beans').reserved,2);assert.equal(receipt.catalog.find(x=>x.sku==='rice').reserved,rice.reserved);
+ apply({action:'fulfill-sale',id:sale.id});assert.equal(C.status(crm.deals[0],receipt),'Fulfilled');
+ assert.equal(receipt.catalog.find(x=>x.sku==='beans').qty,2);assert.equal(receipt.catalog.find(x=>x.sku==='rice').qty,rice.qty);
+ assert.equal(receipt.statements.cash,before.cash+200);assert.equal(receipt.statements.revenue,before.revenue+700);assert.equal(receipt.statements.inventory,before.inventory+250);assert.equal(receipt.statements.balanced,true);
+ assert.equal(receipt.sales.orders.find(o=>o.id===sale.id).approvedBy,'Named Manager');
+ assert.equal(C.verifyCompany(C.envelope(state,Y),Y).receipt.approver,'Named Manager');
+ const wrong=JSON.parse(JSON.stringify(crm));wrong.deals[0].sku='rice';wrong.deals[0].submission.sku='rice';assert.throws(()=>C.status(wrong.deals[0],receipt),/conflicts/);
 });
