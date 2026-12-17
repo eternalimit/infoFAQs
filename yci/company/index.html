@@ -11,11 +11,12 @@
 .heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 10px}.heading h2{font-size:18px;margin:0}.tag{font-size:11px;background:#deeddf;color:#244f3b;border-radius:999px;padding:4px 8px;font-weight:700;white-space:nowrap}.tag.bad{background:#f5dcd5;color:#8f3424}
 .company{background:var(--paper);border:1px solid var(--border);border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px #103b2910}.company-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.company-top>div{min-width:0}.company-top span{font-size:12px;color:var(--muted);display:block}.cash{overflow-wrap:anywhere;font-size:clamp(25px,6vw,37px);font-weight:850;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.open{display:inline-flex;min-height:44px;align-items:center;justify-content:center;text-decoration:none;background:var(--green);color:white;border-radius:10px;padding:0 13px;font-size:13px;font-weight:800;white-space:normal;text-align:center;flex-shrink:0;max-width:54%}.figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;border-top:1px solid var(--border);padding-top:10px;margin-top:10px}.figures strong{display:block;font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.figures span{display:block;font-size:11px;color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{background:white;border:1px solid var(--border);border-radius:13px;display:flex;flex-direction:column;min-width:0;overflow:hidden}.card-title{padding:11px 12px 6px;display:flex;align-items:center;gap:8px}.glyph{height:30px;min-width:30px;font-size:13px;display:grid;place-items:center;background:#e0eee4;color:#245443;font-weight:850;border-radius:8px}.card-title h3{font-size:14px;margin:0;overflow-wrap:anywhere}.card-data{padding:2px 12px 10px;min-height:73px;flex:1}.major{font-weight:850;font-size:clamp(16px,4vw,22px);letter-spacing:-.03em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.minor{font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}.card>a{display:flex;justify-content:space-between;padding:0 12px;align-items:center;min-height:44px;background:#e6efe7;text-decoration:none;font-size:13px;font-weight:800;border-top:1px solid var(--border)}.negative{color:#a04430}
-details{background:white;border:1px solid var(--border);border-radius:12px;margin-top:8px;padding:0 12px}summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:750;cursor:pointer;font-size:13px}summary::after{content:'+';font-size:17px}details[open] summary::after{content:'−'}.detailbody{padding:0 0 10px}.detailrow{display:flex;justify-content:space-between;padding:6px 0;gap:9px;border-top:1px solid #e1e9e1;font-size:12px}.detailrow b{font-variant-numeric:tabular-nums;text-align:right;min-width:0;overflow-wrap:anywhere}.detailrow span{min-width:0;overflow-wrap:anywhere}.foot{font-size:11px;color:var(--muted);margin:13px 0 0}#error{overflow-wrap:anywhere;font-size:13px;background:#fbe9e1;color:#7b2d1d;padding:10px;border-radius:10px;margin-top:12px}#refresh{display:inline-flex;align-items:center;min-height:44px;background:none;border:0;color:var(--green);font-size:13px;font-weight:750;padding:0 5px}
+details{background:white;border:1px solid var(--border);border-radius:12px;margin-top:8px;padding:0 12px}summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:750;cursor:pointer;font-size:13px}summary::after{content:'+';font-size:17px}details[open]>summary::after{content:'−'}.detailbody{padding:0 0 10px}.detailrow{display:flex;justify-content:space-between;padding:6px 0;gap:9px;border-top:1px solid #e1e9e1;font-size:12px}.detailrow b{font-variant-numeric:tabular-nums;text-align:right;min-width:0;overflow-wrap:anywhere}.detailrow span{min-width:0;overflow-wrap:anywhere}.foot{font-size:11px;color:var(--muted);margin:13px 0 0}#error{overflow-wrap:anywhere;font-size:13px;background:#fbe9e1;color:#7b2d1d;padding:10px;border-radius:10px;margin-top:12px}#refresh{display:inline-flex;align-items:center;min-height:44px;background:none;border:0;color:var(--green);font-size:13px;font-weight:750;padding:0 5px}
 @media(min-width:750px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.wrap{padding-inline:20px}.company{padding:19px}.figures strong{font-size:20px}.card-data{min-height:100px}.minor{font-size:13px}}
 @media(max-width:350px){header{padding-inline:10px}.mark{width:36px;height:36px;flex:0 0 36px;font-size:20px}.head{gap:5px}.brand{gap:6px}.home{font-size:12px}.open{padding-inline:9px}.wrap{padding-inline:9px}.card-title,.card-data{padding-inline:9px}.card-title h3{font-size:12px}.tag{font-size:10px}.company{padding:12px}.figures strong{font-size:13px}}
 /* One next job, with the career path tucked away. */
 .quest{margin:14px 0 10px;background:#143c35;border:1px solid #214c40;color:white;border-radius:16px;padding:13px 14px;box-shadow:0 4px 14px #103b2920}.quest-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#c3ded0;font-weight:750}.quest-top span{min-width:0;overflow-wrap:anywhere}.quest progress{width:100%;height:8px;display:block;margin:8px 0 12px;border:0;border-radius:8px;overflow:hidden;background:#496c60;accent-color:#e3c26f}.quest progress::-webkit-progress-bar{background:#496c60}.quest progress::-webkit-progress-value{background:#e3c26f}.quest progress::-moz-progress-bar{background:#e3c26f}.quest-main{display:flex;align-items:center;gap:10px;justify-content:space-between}.quest-main>div{min-width:0;flex:1}.quest h2{font-size:19px;margin:0 0 3px;line-height:1.18;overflow-wrap:anywhere}.quest p{font-size:13px;color:#d9e8df;margin:3px 0;overflow-wrap:anywhere}.quest .open{background:#e3c26f;color:#18352e;max-width:42%}.quest .open[hidden]{display:none}.quest details{background:transparent;border:0;border-top:1px solid #496c60;border-radius:0;padding:0;margin:8px 0 0}.quest summary{color:#e3eadd}.quest .detailrow{border-color:#496c60}.quest .detailrow b{color:#e3c26f}.quest-note{color:#c3ded0;font-size:12px}
+#operating-details .foot{margin:0 0 10px}#operating-history{margin-top:4px;border:0;border-top:1px solid var(--border);border-radius:0;padding:0}#operating-history[hidden]{display:none}#operating-rows .detailrow{gap:10px}
 </style>
 </head>
 <body>
@@ -41,7 +42,8 @@ details{background:white;border:1px solid var(--border);border-radius:12px;margi
 </section>
 <details id="operating-details"><summary>Closed weeks by business</summary><div class="detailbody">
 <p class="foot">Sales and operating profit from finished weeks. These aren’t company cash or ledger entries.</p>
-<div id="operating-rows"></div></div></details>
+<div id="operating-rows" aria-label="Latest closed weeks"></div>
+<details id="operating-history" hidden><summary id="operating-history-label">Earlier weeks</summary><div id="operating-history-rows"></div></details></div></details>
 <details id="skill-details"><summary>Skills and credentials</summary><div class="detailbody" id="skill-rows"></div></details>
 <details><summary>Financial records</summary><div class="detailbody" id="financial-rows"></div></details>
 <div id="error" role="status" hidden></div>
@@ -80,15 +82,20 @@ function render(){
  card(factory,'factory',v=>dollars(v.operating),v=>num(v.weeks)+' settled weeks · Level '+v.level);
  card(factory,'skill',v=>v.skills.credentials+'/12 credentials',v=>num(v.skills.total)+' XP');
  if(factory.status==='unavailable')issues.pop();
- const periods=$('operating-rows');periods.replaceChildren();
+ const periods=$('operating-rows'),history=$('operating-history-rows');
+ periods.replaceChildren();history.replaceChildren();
  for(const [label,source] of [['Shop',shop],['Factory',factory]]){
   const records=source.value?.records;
   if(!records?.length){row(periods,label,source.status==='unavailable'?'Records unavailable':'No closed weeks');continue}
-  for(const record of [...records].reverse()){
+  function periodRow(target,record){
    const name=label+(record.level===null?'':' L'+record.level)+' · Week '+record.week;
-   row(periods,name,dollars(record.revenue)+' sales / '+dollars(record.operating)+' profit');
+   row(target,name,dollars(record.revenue)+' sales / '+dollars(record.operating)+' profit');
   }
+  periodRow(periods,records.at(-1));
+  for(let i=records.length-2;i>=0;i--)periodRow(history,records[i]);
  }
+ $('operating-history').hidden=!history.children.length;
+ set('operating-history-label','Earlier weeks ('+history.children.length+')');
  $('skill-rows').replaceChildren();if(factory.status==='ok')for(const v of factory.value.skills.values)row($('skill-rows'),v.name,'Lv '+v.rank+' · '+num(v.xp)+' XP');else row($('skill-rows'),'Factory campaign',factory.status==='missing'?'Start playing to earn XP':'Unavailable');
  const f=$('financial-rows');f.replaceChildren();if(books.status==='ok'){row(f,'Company assets',dollars(s.assets));row(f,'Company liabilities',dollars(s.liabilities));row(f,'Company equity',dollars(s.equity));row(f,'Journal entries',num(s.ledgerEntries))}
  if(crm.status==='ok'){row(f,'CRM open pipeline',dollars(crm.value.open));row(f,'CRM fulfilled order value',dollars(crm.value.realized))}
