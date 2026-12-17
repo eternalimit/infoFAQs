@@ -29,7 +29,8 @@ function shop(s){
  const h=sequential(s.history,s.week);
  const p=period(h,cents,r=>{assert(Array.isArray(r.sales)&&r.sales.length===4,'Invalid retail sales');return sum(r.sales.map(v=>nonnegative(v,'units')),'retail units')});
  assert(p.revenue===cents(s.revenue,'campaign revenue')&&p.operating===cents(s.profit,'campaign operating profit')&&p.delivered===s.served,'Shop totals do not reconcile');
- return {...p,week:s.week,status:s.status,cash:cents(s.cash,'shop cash'),locations:nonnegative(s.stores,'locations'),mode:s.challenge?'Daily challenge':'Career'};
+ const profitable=h.filter(r=>r.operating>0&&r.sales.some(n=>n>0));
+ return {...p,profitableWeeks:profitable.length,settledLocations:Math.max(1,...h.map(r=>nonnegative(r.stores,'settled locations'))),winningWeeks:profitable.filter(r=>Array.isArray(r.rivals)&&r.rivals.length===2&&r.rivals.every(v=>typeof v.operating==='number'&&Number.isFinite(v.operating)&&r.operating>v.operating)).length,week:s.week,status:s.status,cash:cents(s.cash,'shop cash'),locations:nonnegative(s.stores,'locations'),mode:s.challenge?'Daily challenge':'Career'};
 }
 function factory(s,G,Skills){
  assert(G.valid(s),'Invalid factory campaign');
@@ -49,9 +50,11 @@ function factory(s,G,Skills){
   assert(r.rival&&Number.isSafeInteger(r.rival.operating),'Invalid rival record');
   assert(r.operating===r.revenue-r.cogs-r.waste-r.bills-r.hiring-r.maintenance,'Factory operating profit does not reconcile');
  }
+ const reports=completed.flatMap(l=>l.history).concat(h);
+ const fulfilledProfitably=reports.filter(r=>r.orders>0&&r.sold*100>=r.orders*80&&r.operating>0&&r.closingCash>=0).length;
  levels.push(p);
  const skills=Skills.skillsProfile(s);
- return {weeks:sum(levels.map(x=>x.weeks),'weeks'),revenue:sum(levels.map(x=>x.revenue),'revenue'),operating:sum(levels.map(x=>x.operating),'profit'),delivered:sum(levels.map(x=>x.delivered),'units'),week:s.week,status:s.status,level:s.career?s.career.level+1:1,mode:s.career?'Factory career':'Classic challenge',cash:int(s.cash,'factory cash'),skills:{total:skills.total,credentials:skills.credentials,values:skills.values.map(v=>({id:v.id,xp:v.xp,rank:v.rank,name:Skills.skillDefinitions.find(d=>d.id===v.id).name}))}};
+ return {fulfilledProfitably,weeks:sum(levels.map(x=>x.weeks),'weeks'),revenue:sum(levels.map(x=>x.revenue),'revenue'),operating:sum(levels.map(x=>x.operating),'profit'),delivered:sum(levels.map(x=>x.delivered),'units'),week:s.week,status:s.status,level:s.career?s.career.level+1:1,mode:s.career?'Factory career':'Classic challenge',cash:int(s.cash,'factory cash'),skills:{total:skills.total,credentials:skills.credentials,values:skills.values.map(v=>({id:v.id,xp:v.xp,rank:v.rank,name:Skills.skillDefinitions.find(d=>d.id===v.id).name}))}};
 }
 function capture(read,deps){
  const {Y,C,G,Skills}=deps;
@@ -72,5 +75,25 @@ function capture(read,deps){
  },true);
  return {company,customer,shop:get(KEYS.shop,raw=>shop(JSON.parse(raw)),true),factory:get(KEYS.factory,raw=>factory(JSON.parse(raw),G,Skills),true)};
 }
-return Object.freeze({KEYS,shop,factory,capture});
+// Career quests are derived from actual records, never stored or claimed by a click.
+const tasks=[
+ ['customer-order','First deal','Win a customer order.','customer','/yci/customer/',v=>v.booked>0,v=>v.booked>0?'Order booked':'Find a buyer'],
+ ['customer-delivery','Deliver the promise','Approve and fulfill a booked order.','customer','/yci/console/',v=>v.realized>0,v=>v.realized>0?'Order delivered':'Ship the order'],
+ ['shop-profit','Open for business','Close a profitable shop week.','shop','/games/your-shop/',v=>v.profitableWeeks>0,v=>v.profitableWeeks+' profitable weeks'],
+ ['factory-delivery','Run the line','Ship 80% of orders in a profitable factory week.','factory','/games/your-factory/',v=>v.fulfilledProfitably>0,v=>v.fulfilledProfitably+' qualifying weeks'],
+ ['shop-growth','Build a chain','Close a week with 2 shops and a profitable campaign.','shop','/games/your-shop/',v=>v.settledLocations>=2&&v.operating>0,v=>v.settledLocations+'/2 shops · '+(v.operating>0?'profitable':'profit needed')],
+ ['factory-credentials','Lead the crew','Earn 6 factory business credentials.','factory','/games/your-factory/',v=>v.skills.credentials>=6,v=>v.skills.credentials+'/6 credentials'],
+ ['shop-rivals','Beat the competition','Out-earn both rival shops in a profitable week.','shop','/games/your-shop/',v=>v.winningWeeks>0,v=>v.winningWeeks+' winning weeks'],
+ ['factory-master','Master the business','Earn all 12 factory business credentials.','factory','/games/your-factory/',v=>v.skills.credentials===12,v=>v.skills.credentials+'/12 credentials']
+];
+function quests(r){
+ const entries=tasks.map(([id,title,target,source,url,done,progress])=>{
+  const a=r[source],available=a?.status==='ok',blocked=a?.status==='unavailable';
+  return {id,title,target,url,done:available&&done(a.value),blocked,progress:available?progress(a.value):blocked?'Records unavailable':'Not started'};
+ });
+ const completed=entries.filter(x=>x.done).length;
+ const ranks=['Entrepreneur','Associate','Operator','Supervisor','Director'];
+ return {entries,completed,total:entries.length,rank:ranks[Math.floor(completed/2)],next:entries.find(x=>!x.done)||null};
+}
+return Object.freeze({KEYS,shop,factory,capture,quests});
 });

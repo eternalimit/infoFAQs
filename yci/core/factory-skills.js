@@ -45,5 +45,12 @@ function skillsProfile(s){
  const result={values,total:values.reduce((n,v)=>n+v.xp,0),credentials:values.reduce((n,v)=>n+v.completed.filter(Boolean).length,0),weeks:weeks.length};
  skillCache.set(s,result);return result;
 }
-return Object.freeze({RANK_XP,RANK_NAME,skillDefinitions,skillRank,skillsProfile});
+function nextAssignment(s){
+ const p=skillsProfile(s),pending=[];
+ p.values.forEach((v,i)=>skillDefinitions[i].jobs.forEach(([title,target],j)=>{
+  if(!v.completed[j])pending.push({id:v.id,title,target,unlocked:v.rank>=[2,4][j],xpNeeded:Math.max(0,RANK_XP[[2,4][j]-1]-v.xp),tier:j});
+ }));
+ return pending.sort((a,b)=>Number(b.unlocked)-Number(a.unlocked)||a.tier-b.tier||a.xpNeeded-b.xpNeeded)[0]||null;
+}
+return Object.freeze({RANK_XP,RANK_NAME,skillDefinitions,skillRank,skillsProfile,nextAssignment});
 });
