@@ -6,7 +6,7 @@ function client(store=new Map()){
  const all=()=>html+Object.values(roots).map(r=>r.innerHTML).join('');
  const attr=(tag,key)=>new RegExp('(?:^|\\s)'+key+'="([^"]*)"').exec(tag)?.[1];
  const query=sel=>{if(roots[sel.slice(1)])return roots[sel.slice(1)];if(sel.startsWith('#')&&all().includes('id="'+sel.slice(1)+'"'))return nodes[sel]??=( {style:{}} );return null};
- const box={window:{FACTORY:G,FactorySkills:require('../yci/core/factory-skills.js'),matchMedia:()=>({matches:true})},document:{querySelector:query,hidden:false,addEventListener:(n,f)=>handlers[n]=f},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},Date:class extends Date{static now(){return now}},setTimeout:()=>1,clearTimeout:noop,setInterval:f=>loop=f,URL:{createObjectURL:()=>'',revokeObjectURL:noop},Blob,console};
+ const box={window:{CompanyHQ:require("../yci/core/company.js"),FACTORY:G,FactorySkills:require('../yci/core/factory-skills.js'),matchMedia:()=>({matches:true})},document:{querySelector:query,hidden:false,addEventListener:(n,f)=>handlers[n]=f},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},Date:class extends Date{static now(){return now}},setTimeout:()=>1,clearTimeout:noop,setInterval:f=>loop=f,URL:{createObjectURL:()=>'',revokeObjectURL:noop},Blob,console,confirm:()=>true};
  vm.createContext(box);vm.runInContext(source,box);
  const click=(act,attrs={})=>{const b=[...all().matchAll(/<button\b[^>]*>/g)].map(x=>x[0]).find(t=>attr(t,'data-act')===act&&Object.entries(attrs).every(([k,v])=>attr(t,'data-'+k)===String(v)));assert.ok(b,'missing '+act+JSON.stringify(attrs));assert.doesNotMatch(b,/\sdisabled(?:\s|>)/,'disabled '+act);const dataset=Object.fromEntries([...b.matchAll(/data-([\w-]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));handlers.click({target:{closest:()=>({dataset,disabled:false})}})};
  return {all,click,state:()=>JSON.parse(store.get(SAVE)||'null'),tick:()=>{now+=1600;loop()},view:x=>vm.runInContext(x,box),reload:()=>client(store),store};
@@ -80,3 +80,15 @@ assert.ok(finalProfile.total>0);assert.ok(finalProfile.credentials>=6);assert.ok
 let skillsUI=skillClient(skillCampaign),snapshotSkills=skillsUI.state();skillsUI.click('open-skills');assert.match(skillsUI.all(),/Business skills/);skillsUI.click('tab',{id:'skill-finance'});assert.match(skillsUI.all(),/Market leader/);assert.match(skillsUI.all(),/Business assignments/);assert.equal((skillsUI.all().match(/data-act="station"/g)||[]).length,7);assert.deepEqual(skillsUI.state(),snapshotSkills);
 let starter=skillClient(zero);starter.click('tab',{id:'team'});starter.click('tab',{id:'skills'});starter.click('tab',{id:'skill-sales'});assert.match(starter.all(),/Unlocks Lv 2/);assert.match(starter.all(),/Unlocks Lv 4/);assert.deepEqual(starter.state(),zero);
 console.log('PASS six skills, earned-only XP, chronological assignment unlocks, no duplicate XP after reload, career portability, no economy/save changes');
+// M02/M04: stale writer cannot erase stock; corrupted bytes must be quarantined.
+{
+ const a=client();a.click('start-game');const b=a.reload();a.click('plan');const updated=a.state();assert.ok(updated.inventory.tuna.qty>0);
+ b.click('station',{id:'fill'});assert.deepEqual(a.state(),updated);
+ const raw=new Map([[SAVE,'{broken']]);const bad=client(raw);assert.match(bad.all(),/Saved campaign cannot be read/);bad.click('start-game');assert.equal(raw.get(SAVE),'{broken');bad.click('recover-quarantine');assert.equal(raw.has(SAVE),false);assert.ok([...raw.entries()].some(([key,value])=>key.startsWith(SAVE+'-recovery-')&&value==='{broken'));bad.click('start-game');assert.ok(G.valid(bad.state()));
+ console.log('PASS M02/M04: stale tab and corrupt-save quarantine');
+}
+(async()=>{const a=client();a.click('start-game');const first=a.state(),next=G.createCareer('self',99);
+ await a.view('importCampaign({size:100,text:async()=>'+JSON.stringify(JSON.stringify({campaign:next,archives:[{savedAt:1,campaign:first}]}))+'})');
+ assert.equal(a.state().seed,99);assert.ok(a.store.get(SAVE+'-archive'));const raw=a.store.get(SAVE);
+ await a.view('importCampaign({size:100,text:async()=>"{broken"})');assert.equal(a.store.get(SAVE),raw);console.log('PASS M10 Factory external backup restore and malformed rejection');
+})().catch(e=>{console.error(e);process.exitCode=1});

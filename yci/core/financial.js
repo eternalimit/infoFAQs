@@ -89,6 +89,7 @@ function apply(state,event){
       spend(extra);put(e.sku,receive(get(e.sku),q,sum([c,extra])));post('inventory',extra);break
     }
     case 'sell': {const a=money(),c=remove(e.sku,e.qty);post('cash',a);post('revenue',-a);post('inventory',-c);post('cogs',c);break}
+    case 'returnPurchase': {const c=remove(e.sku,e.qty);post('inventory',-c);post('cash',c);break}
     case 'writeOff': {const c=remove(e.sku,e.qty);post('inventory',-c);post('waste',c);break}
     case 'expense': {const a=money();spend(a);post('expense',a);break}
     case 'interest': {const a=money();spend(a);post('interest',a);break}
@@ -119,24 +120,24 @@ const F=require('./engine'),{createHash}=require('node:crypto');
 const actions=Object.freeze(['sales-order','approve-sale','fulfill-sale','cancel-sale']);
 function validateId(id){if(typeof id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id))throw Error('Invalid sales order ID');return id}
 function positive(x,name){if(!Number.isSafeInteger(x)||x<=0)throw Error('Invalid '+name);return x}
-function reserve(orders){return [...orders.values()].filter(o=>o.status==='APPROVED').reduce((a,o)=>a+o.qty,0)}
+function reserve(orders,sku){return [...orders.values()].filter(o=>o.status==='APPROVED'&&(!sku||o.sku===sku)).reduce((a,o)=>a+o.qty,0)}
 function execute(ledger,orders,step,source){
-  const sku='stock.'+source.sku;
   if(step.action==='sales-order'){
     const input=step.order;
     if(!input)throw Error('Sales order details required');
     const id=validateId(input.id),qty=positive(input.qty,'sales quantity'),unitPrice=positive(input.unitPrice,'sales price'),amount=positive(qty*unitPrice,'sales amount');
     if(orders.has(id))throw Error('Duplicate sales order ID');
-    const terms={id,sourceWorkOrder:source.id,sku,qty,unitPrice};
+    const sku='stock.'+(input.sku||source.sku),terms={id,sourceWorkOrder:source.id,sku,qty,unitPrice};
     const fingerprint=createHash('sha256').update(JSON.stringify(terms)).digest('hex');
     orders.set(id,{...terms,amount,fingerprint,status:'AWAITING_APPROVAL'});return ledger;
   }
   const id=validateId(step.id),o=orders.get(id);
   if(!o)throw Error('Unknown sales order');
+  const sku=o.sku;
   if(step.action==='approve-sale'){
-    if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Sale approval missing or mismatched');
-    if(o.qty>(ledger.inventory[sku]?.qty||0)-reserve(orders))throw Error('Insufficient unreserved inventory');
-    o.status='APPROVED';return ledger;
+    if(o.status!=='AWAITING_APPROVAL'||step.approver!==source.approver||step.fingerprint!==o.fingerprint)throw Error('Sale approval missing or mismatched');
+    if(o.qty>(ledger.inventory[sku]?.qty||0)-reserve(orders,sku))throw Error('Insufficient unreserved inventory');
+    o.status='APPROVED';o.approvedBy=step.approver;return ledger;
   }
   if(step.action==='cancel-sale'){
     if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unfulfilled sales orders can be cancelled');
@@ -152,7 +153,7 @@ function execute(ledger,orders,step,source){
   throw Error('Unknown sales action');
 }
 function report(ledger,orders,source){
-  const qty=ledger.inventory['stock.'+source.sku]?.qty||0,reserved=reserve(orders);
+  const qty=ledger.inventory['stock.'+source.sku]?.qty||0,reserved=reserve(orders,'stock.'+source.sku);
   if(reserved>qty)throw Error('Reserved inventory exceeds stock');
   return {orders:[...orders.values()],reserved,available:qty-reserved};
 }
@@ -163,7 +164,7 @@ module.exports={actions,execute,report};
 /* Simulated repeat purchasing on the existing company financial ledger. */
 'use strict';
 const F=require('./engine'),{createHash}=require('node:crypto');
-const actions=Object.freeze(['purchase-order','approve-purchase','receive-purchase','inspect-purchase','store-purchase','cancel-purchase']);
+const actions=Object.freeze(['purchase-order','approve-purchase','receive-purchase','inspect-purchase','store-purchase','cancel-purchase','reinspect-purchase','resolve-purchase-qc']);
 const positive=(x,name)=>{if(!Number.isSafeInteger(x)||x<=0)throw Error('Invalid '+name);return x};
 const add=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n))throw Error('Unsafe total');return n};
 function idOf(id){if(typeof id!=='string'||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id))throw Error('Invalid purchase order ID');return id}
@@ -176,23 +177,22 @@ function metrics(orders){
  };
 }
 function execute(ledger,orders,step,source,expenseCommitments=0){
- const stock='stock.'+source.sku;
  if(step.action==='purchase-order'){
    const x=step.order;if(!x)throw Error('Purchase order details required');
    const id=idOf(x.id),qty=positive(x.qty,'purchase quantity'),unitCost=positive(x.unitCost,'purchase unit cost');
    if(id===source.id||orders.has(id))throw Error('Duplicate purchase order ID');
-   const amount=positive(qty*unitCost,'purchase amount'),terms={id,companyOrder:source.id,sku:stock,qty,unitCost};
+   const amount=positive(qty*unitCost,'purchase amount'),terms={id,companyOrder:source.id,sku:'stock.'+(x.sku||source.sku),qty,unitCost};
    const fingerprint=createHash('sha256').update(JSON.stringify(terms)).digest('hex');
    orders.set(id,{...terms,amount,fingerprint,status:'AWAITING_APPROVAL'});return ledger;
  }
  const id=idOf(step.id),o=orders.get(id);
  if(!o)throw Error('Unknown purchase order');
- const receiving='replenishment.'+id;
+ const receiving='replenishment.'+id,stock=o.sku;
  switch(step.action){
    case 'approve-purchase':
-     if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Purchase approval missing or mismatched');
+     if(o.status!=='AWAITING_APPROVAL'||step.approver!==source.approver||step.fingerprint!==o.fingerprint)throw Error('Purchase approval missing or mismatched');
      if(o.amount>F.statements(ledger).cash-metrics(orders).committedCash-expenseCommitments)throw Error('Insufficient uncommitted virtual cash');
-     o.status='APPROVED';return ledger;
+     o.status='APPROVED';o.approvedBy=step.approver;return ledger;
    case 'cancel-purchase':
      if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unreceived purchase orders can be cancelled');
      o.status='CANCELLED';return ledger;
@@ -206,6 +206,20 @@ function execute(ledger,orders,step,source,expenseCommitments=0){
      if(!Number.isSafeInteger(step.accepted)||step.accepted<0||step.accepted>o.qty)throw Error('Invalid accepted quantity');
      o.inspection={inspected:o.qty,accepted:step.accepted,rejected:o.qty-step.accepted};
      o.status=o.inspection.rejected?'QC_HOLD':'QC_PASSED';return ledger;
+   case 'reinspect-purchase':
+     if(o.status!=='QC_HOLD'||step.approver!==source.approver)throw Error('Manager authorization and QC hold required');
+     if(!Number.isSafeInteger(step.accepted)||step.accepted<0||step.accepted>o.qty)throw Error('Invalid accepted quantity');
+     o.inspectionHistory=[...(o.inspectionHistory||[]),o.inspection];
+     o.inspection={inspected:o.qty,accepted:step.accepted,rejected:o.qty-step.accepted};
+     o.status=o.inspection.rejected?'QC_HOLD':'QC_PASSED';return ledger;
+   case 'resolve-purchase-qc':{
+     if(o.status!=='QC_HOLD'||step.approver!==source.approver||!['return','scrap'].includes(step.disposition))throw Error('Authorized QC disposition required');
+     const {accepted,rejected}=o.inspection;
+     let n=ledger;
+     if(accepted)n=F.apply(n,{id:'purchase:'+id+':accepted',type:'produce',sku:stock,qty:accepted,inputs:[{sku:receiving,qty:accepted}],conversionCost:0});
+     if(rejected)n=F.apply(n,{id:'purchase:'+id+':'+step.disposition,type:step.disposition==='return'?'returnPurchase':'writeOff',sku:receiving,qty:rejected});
+     o.disposition={accepted,rejected,method:step.disposition,approver:step.approver};o.status='QC_RESOLVED';return n;
+   }
    case 'store-purchase':{
      if(o.status!=='QC_PASSED')throw Error('Purchase storage requires passed inspection');
      const n=F.apply(ledger,{id:'purchase:'+id+':store',type:'produce',sku:stock,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
@@ -219,13 +233,14 @@ function report(ledger,orders){
  if(totals.committedCash>F.statements(ledger).cash)throw Error('Committed cash exceeds virtual cash');
  return {...totals,orders:[...orders.values()].map(o=>({...o,receiving:ledger.inventory['replenishment.'+o.id]||F.pool()}))};
 }
-function plan(receipt,policy){
+function plan(receipt,policy,sku=receipt.defaultSku){
  if(receipt.status!=='STORED')throw Error('Manager planning requires cleared initial inventory');
  if(!policy||!Number.isSafeInteger(policy.reorderPoint)||policy.reorderPoint<0)throw Error('Invalid reorder point');
  const target=positive(policy.targetStock,'target stock'),unitCost=positive(policy.unitCost,'forecast unit cost'),point=policy.reorderPoint;
  if(target<=point)throw Error('Target stock must exceed reorder point');
- const available=receipt.sales?.available??receipt.stored.qty;
- const {committedCash:purchaseCommitments=0,inbound=0,held=0}=receipt.replenishment||{};
+ const product=receipt.catalog?.find(p=>p.sku===sku);if(!product)throw Error('Unknown product');
+ const {available,inbound,held}=product;
+ const purchaseCommitments=receipt.replenishment?.committedCash||0;
  const committedCash=add(purchaseCommitments,receipt.expenses?.committedCash||0);
  const cash=receipt.statements.cash,uncommittedCash=cash-committedCash,position=add(available,inbound);
  const qty=held||available>point?0:Math.min(Math.max(0,target-position),Math.floor(uncommittedCash/unitCost));
@@ -257,9 +272,9 @@ function execute(ledger,orders,step,source,purchaseCommitments=0){
  const id=identifier(step.id,'expense ID'),o=orders.get(id);
  if(!o)throw Error('Unknown expense order');
  if(step.action==='approve-expense'){
-   if(o.status!=='AWAITING_APPROVAL'||step.approver!=='SIMULATION-OWNER'||step.fingerprint!==o.fingerprint)throw Error('Expense approval missing or mismatched');
+   if(o.status!=='AWAITING_APPROVAL'||step.approver!==source.approver||step.fingerprint!==o.fingerprint)throw Error('Expense approval missing or mismatched');
    if(o.amount>F.statements(ledger).cash-committed(orders)-purchaseCommitments)throw Error('Insufficient uncommitted virtual cash');
-   o.status='APPROVED';return ledger;
+   o.status='APPROVED';o.approvedBy=step.approver;return ledger;
  }
  if(step.action==='cancel-expense'){
    if(!['AWAITING_APPROVAL','APPROVED'].includes(o.status))throw Error('Only unpaid expense orders can be cancelled');
@@ -306,13 +321,13 @@ function replay(state){
   if(state?.schema!==1||state.simulationOnly!==true||!Array.isArray(state.steps))throw Error('Invalid skill state');
   const o=validateOrder(state.order),fingerprint=digest(o),amount=o.qty*o.unitCost;
   const stored='stock.'+o.sku,receiving='receiving.'+o.id;
-  let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null;
-  const salesOrders=new Map(),purchaseOrders=new Map(),expenseOrders=new Map();
+  let ledger=F.create(),status='AWAITING_APPROVAL',inspection=null,policy={reorderPoint:2,targetStock:5,unitCost:150};
+  const salesOrders=new Map(),purchaseOrders=new Map(),expenseOrders=new Map(),transfers=[],catalog=new Map([[o.sku,{sku:o.sku,name:o.sku,policy}]]);let approver='SIMULATION-OWNER';
   ledger=F.apply(ledger,{id:o.id+':fund',type:'fund',amount:o.openingCash});
   for(const step of state.steps){
     switch(step.action){
       case 'approve':
-        if(status!=='AWAITING_APPROVAL'||step.fingerprint!==fingerprint||step.approver!=='SIMULATION-OWNER')throw Error('Approval missing or mismatched');
+        if(status!=='AWAITING_APPROVAL'||step.fingerprint!==fingerprint||step.approver!==approver)throw Error('Approval missing or mismatched');
         status='APPROVED';break;
       case 'receive':
         if(status!=='APPROVED')throw Error('Receiving requires an unused approved work order');
@@ -329,18 +344,35 @@ function replay(state){
         // a location reclassification with equal quantity and zero conversion cost.
         ledger=F.apply(ledger,{id:o.id+':store',type:'produce',sku:stored,qty:o.qty,inputs:[{sku:receiving,qty:o.qty}],conversionCost:0});
         status='STORED';break;
+      case 'register-product': {
+        const p=step.product;
+        if(!p||typeof p.sku!=='string'||! /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(p.sku)||typeof p.name!=='string'||!p.name.trim()||p.name.length>80||catalog.has(p.sku)||catalog.size>=100)throw Error('Invalid or duplicate product');
+        catalog.set(p.sku,{sku:p.sku,name:p.name,policy:{reorderPoint:2,targetStock:5,unitCost:150}});break;
+      }
+      case 'set-approver':
+        if(typeof step.name!=='string'||!step.name.trim()||step.name.length>80||step.name==='SIMULATION-OWNER')throw Error('Enter a named local manager');
+        approver=step.name;break;
+      case 'campaign-capital': {
+        const t=step.transfer;
+        if(!t||!['shop','factory'].includes(t.source)||typeof t.campaign!=='string'||!t.campaign.startsWith(t.source+':')||t.campaign.length>160||! /^[a-f0-9]{64}$/.test(t.id)||! /^[a-f0-9]{64}$/.test(t.evidence)||!Number.isSafeInteger(t.amount)||t.amount<=0||!Number.isSafeInteger(t.before)||!Number.isSafeInteger(t.after)||t.before-t.amount!==t.after||t.after<0||transfers.some(x=>x.id===t.id||x.campaign===t.campaign))throw Error('Invalid or duplicate campaign transfer');
+        ledger=F.apply(ledger,{id:'capital:'+t.id,type:'fund',amount:t.amount,source:t.source,campaign:t.campaign,evidence:t.evidence});
+        transfers.push({...t});break;
+      }
+      case 'update-policy':
+        if(!step.policy||!Number.isSafeInteger(step.policy.reorderPoint)||step.policy.reorderPoint<0||!Number.isSafeInteger(step.policy.targetStock)||step.policy.targetStock<=step.policy.reorderPoint||!Number.isSafeInteger(step.policy.unitCost)||step.policy.unitCost<=0)throw Error('Invalid replenishment policy');
+        const item=catalog.get(step.sku||o.sku);if(!item)throw Error('Unknown product');item.policy={reorderPoint:step.policy.reorderPoint,targetStock:step.policy.targetStock,unitCost:step.policy.unitCost};if(item.sku===o.sku)policy=item.policy;break;
       default:
         if(Sales.actions.includes(step.action)){
           if(status!=='STORED')throw Error('Sales require cleared stock in storage');
-          ledger=Sales.execute(ledger,salesOrders,step,o);break;
+          if(step.action==='sales-order'&&!catalog.has(step.order?.sku||o.sku))throw Error('Unknown product');ledger=Sales.execute(ledger,salesOrders,step,{...o,approver});break;
         }
         if(Replenishment.actions.includes(step.action)){
           if(status!=='STORED')throw Error('Replenishment requires cleared initial stock');
-          ledger=Replenishment.execute(ledger,purchaseOrders,step,o,Expenses.committed(expenseOrders));break;
+          if(step.action==='purchase-order'&&!catalog.has(step.order?.sku||o.sku))throw Error('Unknown product');ledger=Replenishment.execute(ledger,purchaseOrders,step,{...o,approver},Expenses.committed(expenseOrders));break;
         }
         if(Expenses.actions.includes(step.action)){
           if(status!=='STORED')throw Error('Operating expenses require an established company');
-          ledger=Expenses.execute(ledger,expenseOrders,step,o,Replenishment.metrics(purchaseOrders).committedCash);break;
+          ledger=Expenses.execute(ledger,expenseOrders,step,{...o,approver},Replenishment.metrics(purchaseOrders).committedCash);break;
         }
         throw Error('Unknown skill action');
     }
@@ -349,7 +381,10 @@ function replay(state){
   if(!statements.balanced)throw Error('Financial statements do not balance');
   return {workOrder:o.id,simulationOnly:true,approvalFingerprint:fingerprint,status,inspection,authorizedCost:amount,
     receiving:ledger.inventory[receiving]||F.pool(),stored:ledger.inventory[stored]||F.pool(),
-    statements,journal:ledger.journal,...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
+    statements,journal:ledger.journal,policy,transfers,approver,defaultSku:o.sku,catalog:[...catalog.values()].map(p=>{
+      const sku='stock.'+p.sku,stock=ledger.inventory[sku]||F.pool(),reserved=[...salesOrders.values()].filter(x=>x.sku===sku&&x.status==='APPROVED').reduce((n,x)=>n+x.qty,0),purchases=[...purchaseOrders.values()].filter(x=>x.sku===sku);
+      return {...p,...stock,reserved,available:stock.qty-reserved,inbound:purchases.filter(x=>['APPROVED','RECEIVED','QC_PASSED'].includes(x.status)).reduce((n,x)=>n+x.qty,0),held:purchases.filter(x=>x.status==='QC_HOLD').reduce((n,x)=>n+x.qty,0)};
+    }),...(salesOrders.size?{sales:Sales.report(ledger,salesOrders,o)}:{}),
     ...(purchaseOrders.size?{replenishment:Replenishment.report(ledger,purchaseOrders)}:{}),
     ...(expenseOrders.size?{expenses:Expenses.report(ledger,expenseOrders,Replenishment.metrics(purchaseOrders).committedCash)}:{})};
 }

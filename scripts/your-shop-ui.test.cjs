@@ -23,7 +23,7 @@ function client(store=new Map()){
  const id=attr(m,'id')||sel;
  if(!nodes.has(id)||nodes.get(id).markup!==m)nodes.set(id,make(m));return nodes.get(id)};
  const document={querySelector:query,body:{classList:{toggle:noop}},hidden:false,addEventListener:(n,f)=>handlers[n]=f};
- const box={window:{SHOP:G,scrollTo:noop},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:f=>{const id=++timerSeq;timers.set(id,f);return id},clearTimeout:id=>timers.delete(id),setInterval:f=>{loop=f},confirm:()=>true,Date:class extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}};
+ const box={window:{CompanyHQ:require("../yci/core/company.js"),SHOP:G,scrollTo:noop},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},setTimeout:f=>{const id=++timerSeq;timers.set(id,f);return id},clearTimeout:id=>timers.delete(id),setInterval:f=>{loop=f},confirm:()=>true,Date:class extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}}};
  vm.createContext(box);vm.runInContext(source,box);
  const current=()=>JSON.parse(store.get(SAVE)||'null');
  function flush(){for(let n=0;timers.size&&n<100;n++){const [id,f]=timers.entries().next().value;timers.delete(id);f()}assert.equal(timers.size,0,'pending timers did not settle')}
@@ -111,3 +111,15 @@ while(c.current().status==='playing'){
 const final=c.current();assert.equal(final.history.length,16);assert.match(c.all(),/Campaign complete/);assert.match(c.all(),/Neighborhood story ending/);assert.equal(final.cash,15425.52);assert.equal(final.profit,17281.43);
 assert.ok(final.history.every(r=>r.live&&r.live.ticks===G.SHIFT_TICKS));assert.ok(c.store.has(c.view('dailyKey("2026-12-15",3,2)')));assert.equal(c.view('localBest("2026-12-15",3,1).profit'),99999);assert.equal(final.stores,3);
 console.log('PASS UI event-loop full campaign:', JSON.stringify({weeks:final.history.length,status:final.status,stores:final.stores,cash:final.cash,profit:final.profit}));
+// M01/M04: stale writer and corrupt raw data cannot silently replace a campaign.
+{
+ const a=client();a.click('start');const b=a.reload();b.click('plan-product',{i:0});a.click('plan-product',{i:0});a.click('order',{i:0,d:50});const updated=a.current();
+ b.click('price',{i:0,d:0.5});assert.deepEqual(a.current(),updated);
+ const raw=new Map([[SAVE,'{broken']]);const bad=client(raw);assert.match(bad.all(),/Saved campaign cannot be read/);bad.click('start');assert.equal(raw.get(SAVE),'{broken');bad.click('recover-quarantine');assert.equal(raw.has(SAVE),false);assert.ok([...raw.entries()].some(([key,value])=>key.startsWith(SAVE+'-recovery-')&&value==='{broken'));bad.click('start');assert.ok(bad.current().version===1);
+ console.log('PASS M01/M04: stale tab and corrupt-save quarantine');
+}
+(async()=>{const a=client();a.click('start');const first=a.current(),next=G.enableLive(G.create('self','diaz',99),3);
+ await a.view('importCampaign({size:100,text:async()=>'+JSON.stringify(JSON.stringify({campaign:next,archived:[first]}))+'})');
+ assert.equal(a.current().seed,99);assert.ok(a.store.get(SAVE+'-archive'));const raw=a.store.get(SAVE);
+ await a.view('importCampaign({size:100,text:async()=>"{broken"})');assert.equal(a.store.get(SAVE),raw);console.log('PASS M10 Shop external backup restore and malformed rejection');
+})().catch(e=>{console.error(e);process.exitCode=1});
