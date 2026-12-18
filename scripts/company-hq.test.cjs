@@ -217,3 +217,33 @@ test('M14: a registered second SKU makes a complete purchase-to-customer sale wi
  assert.equal(C.verifyCompany(C.envelope(state,Y),Y).receipt.approver,'Named Manager');
  const wrong=JSON.parse(JSON.stringify(crm));wrong.deals[0].sku='rice';wrong.deals[0].submission.sku='rice';assert.throws(()=>C.status(wrong.deals[0],receipt),/conflicts/);
 });
+test('playable town performs actual engine actions and shared SOP transitions across all five systems',()=>{
+ const d={...deps,Shop},m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ const scene=loc=>HQ.worldScene(storage.getItem,loc,d),act=(loc,id)=>HQ.worldPerform(storage,loc,id,d);
+ assert.equal(scene('shop').actions[0].id,'open');assert.equal(m.size,0,'visiting a location must be read-only');
+ act('shop','open');assert.equal(JSON.parse(m.get(K.shop)).liveVersion,3);act('shop','open-shift');
+ const before=JSON.parse(m.get(K.shop));act('shop','serve');assert.deepEqual(JSON.parse(m.get(K.shop)),Shop.stepShift(before));
+ for(let i=1;i<Shop.SHIFT_TICKS;i++){if(scene('shop').actions.some(a=>a.id==='refill'))act('shop','refill');act('shop','serve')}
+ act('shop','close-shift');assert.equal(JSON.parse(m.get(K.shop)).history.length,1);assert.throws(()=>act('shop','close-shift'),/no longer/);
+ act('factory','open');act('factory','plan');act('factory','start');for(let i=0;i<Factory.TICKS;i++){if(scene('factory').actions.some(a=>a.id==='jam'))act('factory','jam');act('factory','tick')}
+ act('factory','close');assert.equal(JSON.parse(m.get(K.factory)).history.length,1);
+ const companyBefore=read(m).company.value;
+ assert.equal(scene('customer').actions[0].id,'win:DEAL-1');act('customer','win:DEAL-1');assert.equal(scene('manager').actions[0].id,'approve:sale:CRM-DEAL-1');
+ act('manager','approve:sale:CRM-DEAL-1');act('manager','execute:sale:CRM-DEAL-1');
+ assert.equal(C.status(JSON.parse(m.get(K.customer)).deals[0],C.verifyCompany(m.get(K.company),Y).receipt),'Fulfilled');
+ assert.equal(read(m).company.value.revenue,companyBefore.revenue+350);assert.equal(read(m).company.value.balanced,true);assert.ok(scene('company').facts.some(([k,v])=>k==='Milestones'&&v!=='0/8'));
+ const old=JSON.stringify([...m]);assert.throws(()=>act('manager','execute:sale:CRM-DEAL-1'),/no longer/);assert.equal(JSON.stringify([...m]),old);
+});
+test('town shortage follows purchase, approval, receipt, inspection, storage and sale; no invented inventory',()=>{
+ const d={...deps,Shop},m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ let crm=C.seed('2026-12-17'),deal=crm.deals[0];crm=C.updateDeal(crm,deal.id,{title:deal.title,qty:'3',price:'3.50',owner:deal.owner,close:deal.close,notes:deal.notes},baseline);m.set(K.customer,JSON.stringify(crm));
+ const act=(loc,id)=>HQ.worldPerform(storage,loc,id,d),scene=loc=>HQ.worldScene(storage.getItem,loc,d);
+ act('customer','win:DEAL-1');assert.match(scene('manager').actions[0].id,/^replenish:/);
+ for(let i=0;i<7;i++){const a=scene('manager').actions[0];assert.ok(a,'SOP action missing');act('manager',a.id)}
+ assert.equal(read(m).customer.value.realized,1050);assert.equal(read(m).company.value.balanced,true);
+});
+test('legacy retail campaign remains on original rules when played from the town',()=>{
+ const d={...deps,Shop},s=Shop.create('self','diaz',12),map=new Map([[K.shop,JSON.stringify(s)]]),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ assert.equal(HQ.worldScene(storage.getItem,'shop',d).actions[0].id,'trade-week');
+ HQ.worldPerform(storage,'shop','trade-week',d);assert.deepEqual(JSON.parse(map.get(K.shop)),Shop.advance(Shop.auto(Shop.hydrate(s))));
+});

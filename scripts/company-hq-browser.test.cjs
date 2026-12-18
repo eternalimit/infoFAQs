@@ -12,8 +12,36 @@ const server=http.createServer((req,res)=>{
 try{
  const base='http://127.0.0.1:'+server.address().port;
  for(const [width,height] of [[320,568],[390,844],[430,932]]){
+  const fieldCtx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),field=await fieldCtx.newPage(),fieldErrors=[];
+  field.on('pageerror',e=>fieldErrors.push(e.message));
+  await field.goto(base+'/yci/company/');
+  await field.locator('#world').waitFor();assert.equal(await field.locator('#office').isVisible(),false);
+  assert.equal(await field.locator('.town-map img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
+  const place=k=>field.locator('.town-map button[data-place="'+k+'"]').tap();
+  const act=id=>field.locator('#field-actions button[data-field-action="'+id+'"]').tap();
+  const raw=k=>field.evaluate(k=>JSON.parse(localStorage.getItem(k)),k);
+  assert.equal(await field.evaluate(()=>localStorage.length),0,'Town view must not create game state');
+  await act('open');await field.locator('#field-actions button[data-field-action="open-shift"]').waitFor();
+  await act('open-shift');await field.locator('#field-actions button[data-field-action="serve"]').waitFor();
+  await act('serve');await field.waitForFunction(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1'))?.shift?.tick===1);
+  await field.waitForFunction(()=>document.getElementById('field-bar').value===1);
+  assert.equal((await raw('your-shop-farm-to-fortune-v1')).liveVersion,3);
+  await place('factory');await act('open');await field.locator('#field-actions button[data-field-action="plan"]').waitFor();
+  await act('plan');await field.waitForFunction(()=>(JSON.parse(localStorage.getItem('your-factory-cannery-v1'))?.inventory?.tuna?.qty||0)>0);
+  await act('start');await field.locator('#field-actions button[data-field-action="tick"]').waitFor();await act('tick');
+  await field.waitForFunction(()=>JSON.parse(localStorage.getItem('your-factory-cannery-v1'))?.shift?.tick===1);
+  await field.waitForFunction(()=>document.getElementById('field-bar').value===1);
+  await place('customer');await act('win:DEAL-1');await field.waitForFunction(()=>JSON.parse(localStorage.getItem('yci-customer-001'))?.deals?.[0]?.submission?.status==='confirmed');
+  await place('manager');await act('approve:sale:CRM-DEAL-1');await field.locator('#field-actions button[data-field-action="execute:sale:CRM-DEAL-1"]').waitFor();await act('execute:sale:CRM-DEAL-1');
+  await field.waitForFunction(()=>Customer.verifyCompany(localStorage.getItem('yci-console-001'),YCI).receipt.sales?.orders.find(o=>o.id==='CRM-DEAL-1')?.status==='FULFILLED');
+  await place('company');await field.getByText('Milestones',{exact:true}).waitFor();assert.match(await field.locator('#field-facts').innerText(),/2\/8/);
+  assert.ok(await field.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'Town horizontal overflow');
+  for(const el of await field.locator('.town-map button,.world-field-nav button,.world-act').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44&&d.width>=44,'Town touch target too small')}
+  await field.reload();assert.equal((await raw('your-shop-farm-to-fortune-v1')).shift.tick,1);assert.equal((await raw('your-factory-cannery-v1')).shift.tick,1);assert.deepEqual(fieldErrors,[]);
+  await field.locator('.world-office').tap();await field.waitForURL('**/yci/company/?office=1');await field.locator('#office').waitFor({state:'visible'});assert.equal(await field.locator('#office').isVisible(),true);await fieldCtx.close();
+  console.log('PASS',engine,width+'x'+height,'playable town, actual shop/factory shifts, customer handoff, dispatch and company office');
   const ctx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true});const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'/yci/company/');await page.waitForFunction(()=>document.getElementById('ledger-status').textContent==='Opening books');
+  await page.goto(base+'/yci/company/?office=1');await page.waitForFunction(()=>document.getElementById('ledger-status').textContent==='Opening books');
   const snapshot=()=>page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).sort(([a],[b])=>a.localeCompare(b))));
   const read=()=>page.locator('#revenue').innerText(),initial=await read();assert.equal(await page.locator('#customer-value').innerText(),'Not started');
   assert.equal(await page.locator('#quest-title').innerText(),'First deal');assert.equal(await page.locator('#quest-count').innerText(),'0/8 jobs complete');const initialStorage=await snapshot();await page.locator('#refresh').tap();assert.deepEqual(await snapshot(),initialStorage);
@@ -21,10 +49,10 @@ try{
   assert.ok(await page.getByRole('link',{name:'Company HQ ›'}).isVisible());
   await page.locator('button[data-tab="pipeline"]').tap();await page.locator('button[data-action="win"][data-id="DEAL-1"]').tap();await page.getByRole('button',{name:'Send order',exact:true}).tap();
   await page.getByText('CRM-DEAL-1',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>!!localStorage.getItem('yci-console-001')),true);
-  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');assert.equal(await read(),initial);assert.equal(await page.locator('#quest-title').innerText(),'Deliver the promise');assert.equal(await page.locator('#quest-count').innerText(),'1/8 jobs complete');
+  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');await page.locator('.world-office').tap();await page.waitForURL('**/yci/company/?office=1');assert.equal(await read(),initial);assert.equal(await page.locator('#quest-title').innerText(),'Deliver the promise');assert.equal(await page.locator('#quest-count').innerText(),'1/8 jobs complete');
   await page.locator('#quest-action').tap();await page.waitForURL('**/yci/console/');await page.locator('nav button[data-tab="work"]').tap();
   await page.locator('button[data-action="approve"][data-id="CRM-DEAL-1"]').tap();await page.locator('button[data-action="execute"][data-id="CRM-DEAL-1"]').tap();
-  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');
+  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');await page.locator('.world-office').tap();await page.waitForURL('**/yci/company/?office=1');
   const expected='$'+(Number(initial.replace(/[^0-9.]/g,''))+3.50).toFixed(2);assert.equal(await read(),expected);assert.equal(await page.locator('#quest-title').innerText(),'Open for business');assert.equal(await page.locator('#quest-count').innerText(),'2/8 jobs complete');assert.equal(await page.locator('#ledger-status').innerText(),'Books balanced');
   const f=G.createCareer('self',7),s=Shop.advance(Shop.auto(Shop.create('self','diaz',42)));
   await page.evaluate(({s,f})=>{localStorage.setItem('your-shop-farm-to-fortune-v1',JSON.stringify(s));localStorage.setItem('your-factory-cannery-v1',JSON.stringify(f))},{s,f});
@@ -71,7 +99,7 @@ try{
   await manager.locator('nav button[data-tab="inventory"]').tap();await manager.locator('input[name="target"]').fill('6');await manager.getByRole('button',{name:'Update policy'}).tap();await manager.getByText('Manager policy updated',{exact:false}).waitFor();await manager.reload();await manager.locator('nav button[data-tab="inventory"]').tap();assert.equal(await manager.locator('input[name="target"]').inputValue(),'6');await manager.close();
   // Complete a real retail career, transfer via rendered controls, and verify actual ledgers.
   let finished=six;while(finished.status==='playing')finished=Shop.advance(Shop.auto(finished));
-  await page.goto(base+'/yci/company/');
+  await page.goto(base+'/yci/company/?office=1');
   await page.evaluate(v=>localStorage.setItem('your-shop-farm-to-fortune-v1',JSON.stringify(v)),finished);
   await page.locator('#refresh').tap();
   await page.locator('#capital-details summary').tap();
