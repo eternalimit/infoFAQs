@@ -33,6 +33,10 @@ jobs:
           node scripts/your-factory-ui.test.cjs
       - name: Test shared company core and reconciled reporting
         run: node --test scripts/company-hq.test.cjs
+      - name: Test YOUR.ENGINE LAB physics core
+        run: |
+          node --check games/your-engine-lab/app.js
+          node --test scripts/your-engine-lab.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000
       - name: Prepare public allowlist only
@@ -94,6 +98,12 @@ jobs:
             test ! -L "games/your-factory/$file"
             cp "games/your-factory/$file" "_site/games/your-factory/$file"
           done
+          mkdir -p _site/games/your-engine-lab
+          for file in index.html engine.js app.js style.css; do
+            test -f "games/your-engine-lab/$file"
+            test ! -L "games/your-engine-lab/$file"
+            cp "games/your-engine-lab/$file" "_site/games/your-engine-lab/$file"
+          done
           mkdir -p _site/yci/console
           test -f yci/console/index.html
           test ! -L yci/console/index.html
@@ -113,7 +123,7 @@ jobs:
           cp yci/company/index.html _site/yci/company/index.html
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 47
+          test "$(find _site -type f | wc -l)" -eq 51
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
@@ -255,6 +265,29 @@ jobs:
             echo "PASS: $url matches deployed artifact byte-for-byte"
           done
 
+      - name: Verify live YOUR.ENGINE LAB assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for path in index.html engine.js app.js style.css; do
+            target="_site/games/your-engine-lab/$path"
+            url="https://infofaqs.com/games/your-engine-lab/$path"
+            ok=0
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --location --max-time 20 --header 'Cache-Control: no-cache' "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
+                ok=1
+                break
+              fi
+              sleep 10
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Published Engine Lab asset unavailable or mismatched: $url"
+              exit 1
+            fi
+            sha256sum "$target" "$tmp"
+          done
       - name: Verify live YCI management console
         shell: bash
         run: |

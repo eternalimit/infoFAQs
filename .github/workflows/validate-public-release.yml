@@ -21,6 +21,10 @@ jobs:
           node scripts/your-shop-ui.test.cjs
       - name: Test shared company ledger, skills and reporting
         run: node --test scripts/company-hq.test.cjs
+      - name: Test YOUR.ENGINE LAB physics core
+        run: |
+          node --check games/your-engine-lab/app.js
+          node --test scripts/your-engine-lab.test.cjs
       - name: Validate public site and crawl files
         run: |
           python3 - <<'PY'
