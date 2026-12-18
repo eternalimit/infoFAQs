@@ -38,7 +38,7 @@ try{
   assert.ok(await field.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'Town horizontal overflow');
   for(const el of await field.locator('.town-map button,.world-field-nav button,.world-act').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44&&d.width>=44,'Town touch target too small')}
   await field.reload();assert.equal((await raw('your-shop-farm-to-fortune-v1')).shift.tick,1);assert.equal((await raw('your-factory-cannery-v1')).shift.tick,1);assert.deepEqual(fieldErrors,[]);
-  await field.locator('.world-office').tap();assert.equal(await field.locator('#office').isVisible(),true);await fieldCtx.close();
+  await field.locator('.world-office').tap();await field.waitForURL('**/yci/company/?office=1');await field.locator('#office').waitFor({state:'visible'});assert.equal(await field.locator('#office').isVisible(),true);await fieldCtx.close();
   console.log('PASS',engine,width+'x'+height,'playable town, actual shop/factory shifts, customer handoff, dispatch and company office');
   const ctx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true});const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/yci/company/?office=1');await page.waitForFunction(()=>document.getElementById('ledger-status').textContent==='Opening books');
