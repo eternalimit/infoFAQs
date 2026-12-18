@@ -14,7 +14,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await page.waitForFunction(()=>document.querySelector('#status').textContent!=='Striker launched!',{},{timeout:15000});assert.equal(Number(await page.locator('#shots').innerText()),before-1,'gesture fired');};
  const playLevel=async(n)=>{let l=levelFor(n),sol=certify(l);assert.ok(sol);assert.match(await page.locator('#levelLabel').innerText(),new RegExp('LEVEL '+n.toLocaleString()+' / 10,000'));
   if(viewport.width===1200&&[1,2,3,4,5,6,7,8,9,10,1006,5007,10000].includes(n)){fs.mkdirSync('engine-playtest',{recursive:true});await page.screenshot({path:'engine-playtest/'+name+'-'+n+'.png'});}
-  const start=Date.now();for(const s of sol){if(await page.locator('#overlay').isVisible())break;await shot(s);}
+  const start=Date.now();for(const [i,s] of sol.entries()){if(await page.locator('#overlay').isVisible())break;await shot(s);if(n===4&&i===0){assert.ok(!(await page.locator('#overlay').isVisible()),'armor must survive first launch');assert.equal(await page.locator('#targets').innerText(),'0 / 2','first shot must break shield without clearing target');}}
   await page.locator('#overlay').waitFor({state:'visible',timeout:15000});const result=await page.locator('#resultTitle').innerText();assert.ok(/cleared!|complete!/i.test(result),'level '+n+' failed: '+result);const count=await page.locator('#targets').innerText();const [cleared,total]=count.split(' / ').map(Number);assert.equal(cleared,total);console.log('PLAYED',name,viewport.width,'level',n,l.name,'targets',count,'shots used',l.shots-Number(await page.locator('#shots').innerText()),'ms',Date.now()-start);
  };
  // A deliberately wrong, low-power launch must not win. Restart and play from level 1.
