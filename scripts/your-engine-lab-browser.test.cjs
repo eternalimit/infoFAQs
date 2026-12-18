@@ -24,7 +24,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await page.reload();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);
  const practice=async(n)=>{await page.locator('#mapOpen').click();await page.locator('#chapter').selectOption(String(Math.ceil(n/100)));const buttons=page.locator('#mapGrid button');assert.equal(await buttons.count(),100);await page.locator('#practiceMode').check();await buttons.nth((n-1)%100).click();assert.match(await page.locator('#levelLabel').innerText(),/PRACTICE/);};
  for(const n of (viewport.width===1200?[101,1006,2508,5007,7504,9999,10000]:[1006,5007,10000])){await practice(n);await playLevel(n);}
- await page.locator('#restart').click();assert.equal(await page.locator('#shots').innerText(),String(levelFor(10000).shots));
+ await page.locator('#retry').click();assert.equal(await page.locator('#shots').innerText(),String(levelFor(10000).shots));
  await page.locator('#build').click();await page.locator('#clear').click();assert.equal(await page.locator('#targets').innerText(),'0 / 0');
  const r=await page.locator('#arena').boundingBox();await page.mouse.click(r.x+r.width*450/960,r.y+r.height*315/560);assert.equal(await page.locator('#targets').innerText(),'0 / 1');
  await page.locator('#save').click();await page.locator('#clear').click();await page.locator('#load').click();assert.equal(await page.locator('#targets').innerText(),'0 / 1');await page.locator('#testPlay').click();await shot([0,1]);await page.locator('#resultTitle').filter({hasText:'Yard cleared!'}).waitFor();
