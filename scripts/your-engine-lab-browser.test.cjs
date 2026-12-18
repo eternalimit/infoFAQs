@@ -8,19 +8,26 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  for(const viewport of [{width:1200,height:850},{width:390,height:844}]){
  const page=await browser.newPage({viewport,hasTouch:viewport.width<500});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.locator('#levelLabel').filter({hasText:'LEVEL 1 / 10,000'}).waitFor();assert.ok(await page.locator('#next').isDisabled());
- const shot=async([a,p])=>{const r=await page.locator('#arena').boundingBox();const x=r.x+r.width*105/960,y=r.y+r.height*315/560;const dx=Math.cos(a)*95*p*r.width/960,dy=Math.sin(a)*95*p*r.height/560;
+ const shot=async([a,p])=>{const r=await page.locator('#arena').boundingBox();const mobile=viewport.width<500;const x=Math.round(r.x+r.width*(mobile?175:105)/960),y=Math.round(r.y+r.height*315/560);const mul=mobile?1:2;const dx=Math.round(Math.cos(a)*58*p)*mul,dy=Math.round(Math.sin(a)*58*p)*mul;const before=Number(await page.locator('#shots').innerText());
  if(name==='chromium'&&viewport.width<500){const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-dx,y:y-dy}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
  else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-dx,y-dy,{steps:8});await page.mouse.up();}
- await page.waitForFunction(()=>document.querySelector('#status').textContent!=='Striker launched!',{},{timeout:15000});};
- for(const s of certify(levelFor(1)))await shot(s);
- await page.locator('#resultTitle').filter({hasText:'Yard cleared!'}).waitFor();assert.equal(await page.locator('#next').isDisabled(),false);await page.locator('#resultAction').click();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 2 /);
- await page.reload();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 2 /);
- await page.locator('#mapOpen').click();await page.locator('#chapter').selectOption('100');assert.equal(await page.locator('#mapGrid button').count(),100);assert.ok(await page.locator('#mapGrid button').last().isDisabled());
- await page.locator('#practiceMode').check();await page.locator('#mapGrid button').last().click();assert.match(await page.locator('#levelLabel').innerText(),/PRACTICE · LEVEL 10,000/);assert.ok(await page.locator('#next').isDisabled());
- await page.locator('#restart').click();assert.equal(await page.locator('#shots').innerText(),String(levelFor(10000).shots));
+ await page.waitForFunction(()=>document.querySelector('#status').textContent!=='Striker launched!',{},{timeout:15000});assert.equal(Number(await page.locator('#shots').innerText()),before-1,'gesture fired');};
+ const playLevel=async(n)=>{let l=levelFor(n),sol=certify(l);assert.ok(sol);assert.match(await page.locator('#levelLabel').innerText(),new RegExp('LEVEL '+n.toLocaleString()+' / 10,000'));
+  if(viewport.width===1200&&[1,2,3,4,5,6,7,8,9,10,1006,5007,10000].includes(n)){fs.mkdirSync('engine-playtest',{recursive:true});await page.screenshot({path:'engine-playtest/'+name+'-'+n+'.png'});}
+  const start=Date.now();for(const [i,s] of sol.entries()){if(await page.locator('#overlay').isVisible())break;await shot(s);if(n===4&&i===0){assert.ok(!(await page.locator('#overlay').isVisible()),'armor must survive first launch');assert.equal(await page.locator('#targets').innerText(),'0 / 2','first shot must break shield without clearing target');}}
+  await page.locator('#overlay').waitFor({state:'visible',timeout:15000});const result=await page.locator('#resultTitle').innerText();assert.ok(/cleared!|complete!/i.test(result),'level '+n+' failed: '+result);const count=await page.locator('#targets').innerText();const [cleared,total]=count.split(' / ').map(Number);assert.equal(cleared,total);console.log('PLAYED',name,viewport.width,'level',n,l.name,'targets',count,'shots used',l.shots-Number(await page.locator('#shots').innerText()),'ms',Date.now()-start);
+ };
+ // A deliberately wrong, low-power launch must not win. Restart and play from level 1.
+ await shot([-.8,.15]);assert.equal(await page.locator('#targets').innerText(),'0 / 1');await page.locator('#restart').click();
+ for(let n=1;n<=10;n++){await playLevel(n);await page.locator('#resultAction').click();}
+ assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);
+ await page.reload();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);
+ const practice=async(n)=>{await page.locator('#mapOpen').click();await page.locator('#chapter').selectOption(String(Math.ceil(n/100)));const buttons=page.locator('#mapGrid button');assert.equal(await buttons.count(),100);await page.locator('#practiceMode').check();await buttons.nth((n-1)%100).click();assert.match(await page.locator('#levelLabel').innerText(),/PRACTICE/);};
+ for(const n of (viewport.width===1200?[101,1006,2508,5007,7504,9999,10000]:[1006,5007,10000])){await practice(n);await playLevel(n);}
+ await page.locator('#retry').click();assert.equal(await page.locator('#shots').innerText(),String(levelFor(10000).shots));
  await page.locator('#build').click();await page.locator('#clear').click();assert.equal(await page.locator('#targets').innerText(),'0 / 0');
  const r=await page.locator('#arena').boundingBox();await page.mouse.click(r.x+r.width*450/960,r.y+r.height*315/560);assert.equal(await page.locator('#targets').innerText(),'0 / 1');
  await page.locator('#save').click();await page.locator('#clear').click();await page.locator('#load').click();assert.equal(await page.locator('#targets').innerText(),'0 / 1');await page.locator('#testPlay').click();await shot([0,1]);await page.locator('#resultTitle').filter({hasText:'Yard cleared!'}).waitFor();
- await page.locator('#resultAction').click();await page.locator('#play').click();await page.reload();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 2 /);assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.close();console.log(name,viewport.width,'PASS: launch, unlock, reload, map, practice, restart, editor save/load/test');
+ await page.locator('#resultAction').click();await page.locator('#play').click();await page.reload();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.close();console.log(name,viewport.width,'PASS: launch, unlock, reload, map, practice, restart, editor save/load/test');
  }
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
