@@ -1,47 +1,67 @@
 {
   "schema": "infofaqs.homepage-fixtures.v1",
-  "source_commit": "68017670ff28684e1d7f8a81956462385dbc2896",
-  "source_commit_role": "parent of proposed navigation repair",
-  "status": "PROPOSED — expected deterministic bytes, not a live capture",
-  "authorization": "Release requires Richard’s explicit approval of this exact change before merge.",
+  "source_commit": "fc528f2c149dd75d0b9799878731a011a76a28ef",
+  "source_commit_role": "Source commit containing the authorized Engine Lab homepage tile",
+  "status": "REVIEWED EXPECTED BYTES — live recapture required after deployment",
+  "authorization": "Richard requested publication and authorized proceeding with the fixture and public allowlist updates in this conversation.",
   "origin": {
     "url": "https://infofaqs.com/",
     "fixture": "index.origin.html",
-    "sha256": "02df3e454a72bfcac52b299972cedda4709f507f902a88e02ae3377d587bf1fb"
+    "sha256": "0f845257666f2fa6ea66dcf63196451003878f571ecbed193f96425051aefa96"
   },
   "edge": {
     "url": "https://infofaqs.com/index.html",
     "fixture": "index.cloudflare.html",
-    "sha256": "14d3a5bccc26bbad5b594752a43f0d7eb7cf4a7a69e1c64d27a85a5c735e3ea1"
+    "sha256": "bb14594337b1a58f58815f390f8762a93a6873509482871bdc66f8d560b296da"
   },
   "request": "curl -q, no Cookie, Accept-Encoding: identity, Cache-Control: no-cache; response bytes verified against source and five-marker transformation",
   "rule": "Exactly five email_off pairs surrounding mailto anchors removed; no other change permitted.",
   "review": "No automated fixture updates. Obtain Richard's manual approval, capture both URLs, verify source identity, revalidate marker rule, review byte diff and update fixtures and manifest together. Daily workflow records bodies and non-sensitive response headers for 30 days. Mismatches fail closed; no fixture is updated by CI.",
-  "previous_reviewed_capture": {
+  "previous_reviewed_manifest": {
     "schema": "infofaqs.homepage-fixtures.v1",
-    "source_commit": "9817ce09ea093b52ddbd3a7ce1deb79df961cd6d",
-    "captured_at_utc": "2026-12-17T17:07:32Z",
-    "authorization": "Richard approved exact deterministic Cloudflare representation in this conversation",
+    "source_commit": "68017670ff28684e1d7f8a81956462385dbc2896",
+    "source_commit_role": "parent of proposed navigation repair",
+    "status": "PROPOSED — expected deterministic bytes, not a live capture",
+    "authorization": "Release requires Richard’s explicit approval of this exact change before merge.",
     "origin": {
       "url": "https://infofaqs.com/",
       "fixture": "index.origin.html",
-      "sha256": "fe9cfa30219f634fb11a752b71401e73ec6e34b09af1fbd200aa6f8a7ab423ab",
-      "http_status": 200,
-      "observed_age": 0,
-      "observed_x_cache": "MISS",
-      "observed_cf_cache_status": "DYNAMIC"
+      "sha256": "02df3e454a72bfcac52b299972cedda4709f507f902a88e02ae3377d587bf1fb"
     },
     "edge": {
       "url": "https://infofaqs.com/index.html",
       "fixture": "index.cloudflare.html",
-      "sha256": "bca0813529c8963cde259a6b44b2c962a1237cd6c4a181e2f48a794d85dc64ad",
-      "http_status": 200,
-      "observed_age": 0,
-      "observed_x_cache": "MISS",
-      "observed_cf_cache_status": "DYNAMIC"
+      "sha256": "14d3a5bccc26bbad5b594752a43f0d7eb7cf4a7a69e1c64d27a85a5c735e3ea1"
     },
     "request": "curl -q, no Cookie, Accept-Encoding: identity, Cache-Control: no-cache; response bytes verified against source and five-marker transformation",
     "rule": "Exactly five email_off pairs surrounding mailto anchors removed; no other change permitted.",
-    "review": "No automated fixture updates. Obtain Richard's manual approval, capture both URLs, verify source identity, revalidate marker rule, review byte diff and update fixtures and manifest together. Daily workflow records bodies and non-sensitive response headers for 30 days. Mismatches fail closed; no fixture is updated by CI."
+    "review": "No automated fixture updates. Obtain Richard's manual approval, capture both URLs, verify source identity, revalidate marker rule, review byte diff and update fixtures and manifest together. Daily workflow records bodies and non-sensitive response headers for 30 days. Mismatches fail closed; no fixture is updated by CI.",
+    "previous_reviewed_capture": {
+      "schema": "infofaqs.homepage-fixtures.v1",
+      "source_commit": "9817ce09ea093b52ddbd3a7ce1deb79df961cd6d",
+      "captured_at_utc": "2026-12-17T17:07:32Z",
+      "authorization": "Richard approved exact deterministic Cloudflare representation in this conversation",
+      "origin": {
+        "url": "https://infofaqs.com/",
+        "fixture": "index.origin.html",
+        "sha256": "fe9cfa30219f634fb11a752b71401e73ec6e34b09af1fbd200aa6f8a7ab423ab",
+        "http_status": 200,
+        "observed_age": 0,
+        "observed_x_cache": "MISS",
+        "observed_cf_cache_status": "DYNAMIC"
+      },
+      "edge": {
+        "url": "https://infofaqs.com/index.html",
+        "fixture": "index.cloudflare.html",
+        "sha256": "bca0813529c8963cde259a6b44b2c962a1237cd6c4a181e2f48a794d85dc64ad",
+        "http_status": 200,
+        "observed_age": 0,
+        "observed_x_cache": "MISS",
+        "observed_cf_cache_status": "DYNAMIC"
+      },
+      "request": "curl -q, no Cookie, Accept-Encoding: identity, Cache-Control: no-cache; response bytes verified against source and five-marker transformation",
+      "rule": "Exactly five email_off pairs surrounding mailto anchors removed; no other change permitted.",
+      "review": "No automated fixture updates. Obtain Richard's manual approval, capture both URLs, verify source identity, revalidate marker rule, review byte diff and update fixtures and manifest together. Daily workflow records bodies and non-sensitive response headers for 30 days. Mismatches fail closed; no fixture is updated by CI."
+    }
   }
 }

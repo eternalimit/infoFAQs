@@ -16,7 +16,7 @@ required = ["index.html", "site-index.html", "site-index.json", "404.html", "rob
             "gateway/genesis/index.html", "gateway/genesis/README.md",
             "gateway/genesis/COSMO8.md", "gateway/genesis/BACKWARDS_PROTOCOL.md", "bin/index.html", "receipt/index.html",
             "genesis/by-monroe.html", "board/lipin.html", "infofaq/index.html", "ers-control-test.html", "games/your-shop/index.html", "games/your-shop/engine.js", "games/your-shop/game.js",
-            "games/your-factory/index.html", "games/your-factory/engine.js", "games/your-factory/game.js", "games/your-factory/cannery.webp", "yci/console/index.html", "yci/customer/index.html", "yci/company/index.html",
+            "games/your-factory/index.html", "games/your-factory/engine.js", "games/your-factory/game.js", "games/your-factory/cannery.webp", "games/your-engine-lab/index.html", "games/your-engine-lab/engine.js", "games/your-engine-lab/app.js", "games/your-engine-lab/style.css", "yci/console/index.html", "yci/customer/index.html", "yci/company/index.html",
             "yci/core/financial.js", "yci/core/customer.js", "yci/core/factory-skills.js", "yci/core/company.js", ".nojekyll"]
 errors = []
 for name in required:
@@ -46,6 +46,8 @@ if (root / "index.html").is_file():
         errors.append("Homepage does not link to YOUR.SHOP")
     if 'href="/games/your-factory/"' not in home:
         errors.append("Homepage does not link to YOUR.FACTORY")
+    if 'href="/games/your-engine-lab/"' not in home:
+        errors.append("Homepage does not link to YOUR.ENGINE LAB")
     if "marketplace-preview.html" in home:
         errors.append("Homepage still links to preview marketplace")
 if (root / "marketplace-preview.html").is_file():

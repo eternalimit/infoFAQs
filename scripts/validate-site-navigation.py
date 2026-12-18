@@ -61,6 +61,13 @@ for url in expected:
     assert page.canonicals == [url] and not page.noindex, f"Noncanonical business URL {url}"
 assert [url for url in home.links if url in expected] == expected, "YOUR.COMPANY must lead YOUR.ZONE"
 assert [url for url in directory if url in expected] == expected, "Business directory order differs"
+lab = urljoin(site, "games/your-engine-lab/")
+for links, label in [(home.links, "homepage"), (index.links, "HTML directory"),
+                     (directory, "JSON directory"), (urls, "XML sitemap"),
+                     (human.links, "HTML sitemap")]:
+    once(links, lab, label)
+lab_page = Page(root / "games" / "your-engine-lab" / "index.html")
+assert lab_page.canonicals == [lab] and not lab_page.noindex, "Noncanonical Engine Lab URL"
 human_url = urljoin(site, "sitemap_index.html")
 assert human.canonicals == [human_url] and not human.noindex
 once(home.links, human_url, "homepage sitemap")
