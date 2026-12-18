@@ -1,0 +1,7 @@
+const {test}=require('node:test'), assert=require('node:assert/strict'), {Engine}=require('../games/your-engine-lab/engine.js');
+function run(e,s=4){for(let i=0;i<s*120;i++)e.step(1/120);}
+test('a striker transfers momentum and removes a target when impact passes threshold',()=>{let e=new Engine();e.add('target',450,315);e.launch(105,315,1300,0);run(e,2);assert.equal(e.score,1);assert.equal(e.remaining,0);assert.ok(e.drain().some(x=>x.kind==='hit'));});
+test('a barrel produces a physical reaction and chained destructible targets',()=>{let e=new Engine();e.add('barrel',535,315);e.add('barrel',600,315);e.add('target',570,255);e.add('target',665,315);e.launch(105,315,1300,0);run(e,3);assert.equal(e.score,2);assert.equal(e.remaining,0);assert.equal(e.drain().filter(x=>x.kind==='blast').length,2);assert.ok(e.chain>=4);});
+test('immovable wall stays at its original coordinate and striker rebounds',()=>{let e=new Engine();let b=e.add('wall',300,315);let a=e.launch(105,315,1300,0);run(e,.25);assert.equal(b.x,300);assert.equal(b.y,315);assert.ok(a.vx<0);});
+test('reset restores initial state',()=>{let e=new Engine();e.add('target',450,315);e.launch(105,315,1300,0);run(e,2);assert.equal(e.score,1);e.reset([{type:'target',x:450,y:315}]);assert.equal(e.score,0);assert.equal(e.remaining,1);assert.equal(e.chain,0);assert.equal(e.events.length,0);});
+test('damping and boundaries prevent runaway motion',()=>{let e=new Engine();let a=e.launch(105,315,-1500,-1000);run(e,12);assert.ok(a.x>=44&&a.x<=916&&a.y>=115&&a.y<=507);assert.equal(e.moving,false);});
