@@ -85,3 +85,5 @@ jobs:
         run: node scripts/your-shop-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered company and customer workflow
         run: node scripts/company-hq-browser.test.cjs ${{ matrix.browser }}
+      - name: Test rendered Engine Lab campaign, controls and editor
+        run: node scripts/your-engine-lab-browser.test.cjs ${{ matrix.browser }}
