@@ -141,7 +141,7 @@ const make=(tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.clas
 function showField(){
  const link=$('field-detail'),actions=$('field-actions'),facts=$('field-facts'),items=$('field-items');
  actions.replaceChildren();facts.replaceChildren();items.replaceChildren();$('field-progress').hidden=true;link.href=CompanyHQ.WORLD_LOCS[field].link;link.textContent=field==='company'?'Company books & career ↗':'Detailed '+CompanyHQ.WORLD_LOCS[field].app.replace('YOUR.','').toLowerCase()+' controls ↗';
- document.querySelectorAll('[data-place]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.place===field)));
+ document.querySelectorAll('[data-place]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.place===field));b.disabled=busy});
  const [x,y]=places[field];$('town-avatar').style.left=x+'%';$('town-avatar').style.top=y+'%';
  try{
   const scene=CompanyHQ.worldScene(k=>localStorage.getItem(k),field,deps);

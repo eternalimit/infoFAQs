@@ -23,17 +23,17 @@ try{
   assert.equal(await field.evaluate(()=>localStorage.length),0,'Town view must not create game state');
   await act('open');await field.locator('#field-actions button[data-field-action="open-shift"]').waitFor();
   await act('open-shift');await field.locator('#field-actions button[data-field-action="serve"]').waitFor();
-  await act('serve');await field.waitForFunction(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')).shift.tick===1);
+  await act('serve');await field.waitForFunction(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1'))?.shift?.tick===1);
   await field.waitForFunction(()=>document.getElementById('field-bar').value===1);
   assert.equal((await raw('your-shop-farm-to-fortune-v1')).liveVersion,3);
   await place('factory');await act('open');await field.locator('#field-actions button[data-field-action="plan"]').waitFor();
-  await act('plan');await field.waitForFunction(()=>JSON.parse(localStorage.getItem('your-factory-cannery-v1')).inventory.tuna.qty>0);
+  await act('plan');await field.waitForFunction(()=>(JSON.parse(localStorage.getItem('your-factory-cannery-v1'))?.inventory?.tuna?.qty||0)>0);
   await act('start');await field.locator('#field-actions button[data-field-action="tick"]').waitFor();await act('tick');
-  await field.waitForFunction(()=>JSON.parse(localStorage.getItem('your-factory-cannery-v1')).shift.tick===1);
+  await field.waitForFunction(()=>JSON.parse(localStorage.getItem('your-factory-cannery-v1'))?.shift?.tick===1);
   await field.waitForFunction(()=>document.getElementById('field-bar').value===1);
-  await place('customer');await act('win:DEAL-1');await field.waitForFunction(()=>JSON.parse(localStorage.getItem('yci-customer-001')).deals[0].submission.status==='confirmed');
+  await place('customer');await act('win:DEAL-1');await field.waitForFunction(()=>JSON.parse(localStorage.getItem('yci-customer-001'))?.deals?.[0]?.submission?.status==='confirmed');
   await place('manager');await act('approve:sale:CRM-DEAL-1');await field.locator('#field-actions button[data-field-action="execute:sale:CRM-DEAL-1"]').waitFor();await act('execute:sale:CRM-DEAL-1');
-  await field.waitForFunction(()=>Customer.verifyCompany(localStorage.getItem('yci-console-001'),YCI).receipt.sales.orders.find(o=>o.id==='CRM-DEAL-1').status==='FULFILLED');
+  await field.waitForFunction(()=>Customer.verifyCompany(localStorage.getItem('yci-console-001'),YCI).receipt.sales?.orders.find(o=>o.id==='CRM-DEAL-1')?.status==='FULFILLED');
   await place('company');await field.getByText('Milestones',{exact:true}).waitFor();assert.match(await field.locator('#field-facts').innerText(),/2\/8/);
   assert.ok(await field.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'Town horizontal overflow');
   for(const el of await field.locator('.town-map button,.world-field-nav button,.world-act').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44&&d.width>=44,'Town touch target too small')}
