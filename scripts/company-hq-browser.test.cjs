@@ -12,9 +12,27 @@ const server=http.createServer((req,res)=>{
 try{
  const base='http://127.0.0.1:'+server.address().port;
  for(const [width,height] of [[320,568],[390,844],[430,932]]){
+  // New-player visual field: play without exposing administrative buttons.
+  const live=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),lp=await live.newPage(),le=[];
+  lp.on('pageerror',e=>le.push(e.message));await lp.goto(base+'/yci/company/');
+  const obj=k=>lp.locator('[data-object="'+k+'"]'),dest=k=>lp.locator('.world-field-nav [data-place="'+k+'"]');
+  const ready=()=>lp.waitForFunction(()=>document.getElementById('play-stage').getAttribute('aria-busy')==='false');
+  await obj('door').waitFor();assert.equal(await lp.locator('#field-actions').isVisible(),false);
+  assert.equal(await lp.evaluate(()=>localStorage.length),0);
+  await obj('door').tap();await lp.waitForFunction(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1'))?.shift?.tick>=1,{},{timeout:15000});
+  assert.ok(await lp.evaluate(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')).shift.shelf.some(n=>n<60)));
+  await ready();await obj('stockroom').tap();await lp.waitForFunction(()=>document.querySelector('.play-pop')?.textContent?.includes('Shelves stocked')||[...document.querySelectorAll('.play-pop')].some(e=>e.textContent.includes('Shelves stocked')));
+  await ready();await dest('factory').tap();await obj('switch').tap();await lp.waitForFunction(()=>JSON.parse(localStorage.getItem('your-factory-cannery-v1'))?.shift?.tick>=1,{},{timeout:15000});
+  assert.ok(await lp.evaluate(()=>JSON.parse(localStorage.getItem('your-factory-cannery-v1')).inventory.wip.qty>0));
+  await ready();await dest('customer').tap();await obj('buyer').tap();await lp.waitForFunction(()=>JSON.parse(localStorage.getItem('yci-customer-001'))?.deals?.[0]?.submission?.status==='confirmed');
+  await ready();await dest('manager').tap();await obj('truck').tap();await lp.waitForFunction(()=>Customer.verifyCompany(localStorage.getItem('yci-console-001'),YCI).receipt.sales?.orders.find(o=>o.id==='CRM-DEAL-1')?.status==='FULFILLED');
+  await ready();await dest('company').tap();await lp.waitForFunction(()=>document.getElementById('field-facts').innerText.includes('2/8'));
+  assert.ok(await lp.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+  await obj('hall').tap();await lp.waitForURL('**/yci/company/?office=1');assert.equal(await lp.locator('#ledger-status').innerText(),'Books balanced');
+  assert.deepEqual(le,[]);await live.close();console.log('PASS',engine,width+'x'+height,'visual scene, automatic shifts, physical interactions, order fulfilled and books balanced');
   const fieldCtx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),field=await fieldCtx.newPage(),fieldErrors=[];
   field.on('pageerror',e=>fieldErrors.push(e.message));
-  await field.goto(base+'/yci/company/');
+  await field.goto(base+'/yci/company/?manual=1');
   await field.locator('#world').waitFor();assert.equal(await field.locator('#office').isVisible(),false);
   assert.equal(await field.locator('.town-map img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
   const place=k=>field.locator('.town-map button[data-place="'+k+'"]').tap();
