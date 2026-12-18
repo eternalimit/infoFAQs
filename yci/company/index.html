@@ -125,6 +125,78 @@ body.zone-live {background:#142f32;color:#f6eedb}
 <body>
 <header><div class="head"><div class="brand"><div class="mark" aria-hidden="true">Y.</div><div><h1>YOUR.ZONE</h1><small id="world-header-sub">Your living business town</small></div></div><a class="home" href="/#your-zone">YOUR.ZONE</a></div></header>
 <main class="wrap">
+<section id="chain-screen" aria-label="YOUR.ZONE 18-move challenge" hidden>
+ <div class="chain-nav"><a class="world-office" href="?office=1">Company office ↗</a><a class="world-return" href="?world=1">Explore town ↗</a></div>
+<div id="zone-chain" class="zone-c">
+  <div class="zone-hero">
+    <div class="zone-head"><span>YOUR.ZONE</span><span id="zc-moves">18 moves left</span></div>
+    <div class="zone-total"><div><small>Profit earned</small><strong id="zc-profit">$0.00</strong></div><div><small>Orders delivered</small><strong id="zc-delivered">0</strong></div></div>
+    <div class="zone-track" aria-label="Shift progress"><div id="zc-progress"></div></div>
+    <div id="zc-reward" aria-live="polite">Choose a customer. Watch the town work.</div>
+  </div>
+  <div class="zone-label"><span>Today's orders</span><span>Tap to deliver</span></div>
+  <div id="zc-offers" class="zone-grid"></div>
+  <div class="zone-label"><span>Warehouse</span><span>Tap to restock</span></div>
+  <div id="zc-stock" class="zone-grid"></div>
+  <div class="zone-flow" aria-label="Customer, manager and company workflow">
+    <div data-chain="customer"><b>🤝</b><span>Order</span></div>
+    <i>→</i><div data-chain="manager"><b>📦</b><span>Dispatch</span></div>
+    <i>→</i><div data-chain="company"><b>💰</b><span>Books</span></div>
+  </div>
+  <div class="zone-town">
+    <div data-chain="shop"><b>🏪</b><div><strong id="zc-shop">0</strong><span>Shop sales · units</span></div></div>
+    <div data-chain="factory"><b>🏭</b><div><strong id="zc-factory">0</strong><span>Factory shipments</span></div></div>
+  </div>
+  <div class="zone-foot"><span id="zc-balance">Books balanced ✓</span><button type="button" id="zc-reset">Restart shift</button></div>
+</div>
+<style>
+#zone-chain{font-family:system-ui,sans-serif;background:#113934;color:#f5f0dd;border-radius:16px;overflow:hidden;font-size:14px;max-width:650px;margin:auto;--muted:#b7d2bf}
+#zone-chain *{box-sizing:border-box}#zone-chain button{font:inherit;touch-action:manipulation}
+#zone-chain .zone-hero{padding:12px;background:linear-gradient(0deg,#123b35f5,#153e36aa 65%,#153e36b8),var(--zone-art) center 49%/cover}
+#zone-chain .zone-head,.zone-label,.zone-foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#zone-chain .zone-head{font-weight:850;font-size:12px;letter-spacing:.05em}
+#zone-chain .zone-head span:last-child{color:#f5d798;letter-spacing:0}
+#zone-chain .zone-total{display:flex;gap:24px;margin:14px 0 10px}
+#zone-chain .zone-total small{display:block;color:#d4e7cd;font-size:12px}
+#zone-chain .zone-total strong{display:block;font-size:28px;font-weight:850;letter-spacing:-.04em;line-height:1.25;font-variant-numeric:tabular-nums}
+#zone-chain .zone-track{height:6px;border-radius:10px;background:#ffffff2b;overflow:hidden}
+#zone-chain #zc-progress{height:100%;background:#ffcf79;width:0%;transition:width .35s}
+#zone-chain #zc-reward{margin-top:9px;min-height:23px;font-size:13px;color:#ffe5a3;font-weight:750}
+#zone-chain .zone-label{padding:10px 12px 6px;font-weight:800}
+#zone-chain .zone-label span:last-child{font-size:11px;font-weight:500;color:#bcd5c0}
+#zone-chain .zone-grid{padding:0 10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#zone-chain .zone-grid button{border:2px solid #fbe5b6;border-radius:13px;background:linear-gradient(150deg,#fdf3d5,#e6bd78);color:#263c30;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:8px 4px;box-shadow:0 4px 0 #9a7443;min-height:115px;gap:2px;transition:transform .12s,background .2s}
+#zone-chain .zone-grid button:active:not(:disabled){transform:scale(.94)}
+#zone-chain .zone-grid button:disabled{opacity:.56;box-shadow:none;filter:saturate(.5)}
+#zone-chain .zone-grid button .zone-icon{font-size:38px;line-height:1.1;filter:drop-shadow(0 3px 1px #0002)}
+#zone-chain .zone-grid button strong{font-size:clamp(13px,3.5vw,20px);font-weight:850;white-space:nowrap}
+#zone-chain .zone-grid button small{font-size:11px;display:block;text-align:center}
+#zone-chain .zone-grid button .zone-name{font-size:11px;font-weight:750;white-space:normal;text-align:center}
+#zone-chain .zone-grid button[data-short=true]{background:#bba98c;color:#403d31;border-color:#ddd2ba}
+#zone-chain #zc-stock button{background:linear-gradient(150deg,#e2eed5,#a4cb91);border-color:#d8efc7;box-shadow:0 4px 0 #739a65;min-height:90px}
+#zone-chain #zc-stock .zone-icon{font-size:28px}
+#zone-chain .zone-flow{display:flex;align-items:center;justify-content:space-evenly;margin:14px 10px 3px;background:#0c2a27;border-radius:10px;padding:8px 5px}
+#zone-chain .zone-flow div{display:flex;flex-direction:column;align-items:center;flex:1;gap:2px;color:#b9d7ca}
+#zone-chain .zone-flow div b{font-size:27px}
+#zone-chain .zone-flow div span{font-size:11px}
+#zone-chain .zone-flow i{font-style:normal;color:#6e9488}
+#zone-chain .zone-town{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:6px 10px}
+#zone-chain .zone-town>div{background:#244e42;border:1px solid #426b58;border-radius:10px;padding:9px 7px;display:flex;gap:6px;align-items:center;min-width:0}
+#zone-chain .zone-town b{font-size:26px}
+#zone-chain .zone-town strong{font-size:19px;display:block;line-height:1.1}
+#zone-chain .zone-town span{font-size:10px;color:#c4dcc7;display:block}
+#zone-chain .zone-foot{padding:7px 12px 10px;font-size:11px;color:#c7e5c6}
+#zone-chain #zc-reset{background:none;border:1px solid #ffffff50;color:#f9e8b5;border-radius:7px;padding:7px 10px;min-height:44px;font-size:11px}
+#zone-chain .flash{animation:zc-flash .64s ease-out}
+@keyframes zc-flash {0%{transform:scale(.91);filter:brightness(1)}40%{transform:scale(1.09);filter:brightness(1.6)}100%{transform:scale(1);filter:brightness(1)}}
+#zone-chain #zc-reward.flash{animation:zc-win .7s ease-out}
+@keyframes zc-win{0%{opacity:.4;transform:translateY(6px)}35%{opacity:1;transform:translateY(-3px)}100%{transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#zone-chain .flash{animation:none!important}#zone-chain *{transition:none!important}}
+</style>
+
+<p class="chain-note">18-move challenge. This game uses the five business engines with its own saved session; existing company and campaign records stay separate.</p>
+</section>
+<style>.chain-nav{max-width:650px;margin:10px auto 8px;display:flex;gap:8px;justify-content:flex-end}.chain-note{max-width:650px;margin:8px auto;font-size:12px;color:#52675b}</style>
 <section id="world" class="world" aria-label="YOUR.ZONE playable town" hidden>
  <div class="world-top"><div><h2>Welcome to your town</h2><p>Pick a place. Take a shift. Build your business.</p></div><a class="world-office" href="?office=1">Company office ↗</a></div>
  <div class="town-map" aria-label="Town map">
@@ -295,8 +367,8 @@ function set(id,value,negative=false){const e=$(id);e.textContent=value;e.classL
 function row(root,label,value){const item=document.createElement('div');item.className='detailrow';const a=document.createElement('span'),b=document.createElement('b');a.textContent=label;b.textContent=value;item.append(a,b);root.appendChild(item)}
 const deps={Y:window.YCI,C:window.Customer,G:window.FACTORY,Skills:window.FactorySkills,Shop:window.SHOP};
 
-const officeMode=new URLSearchParams(location.search).get('office')==='1';
-$('office').hidden=!officeMode;$('world').hidden=officeMode;$('world-header-sub').textContent=officeMode?'Company office':'Your living business town';
+const params=new URLSearchParams(location.search),officeMode=params.get('office')==='1',worldMode=!officeMode&&(params.get('world')==='1'||params.get('manual')==='1'),chainMode=!officeMode&&!worldMode;
+ $('office').hidden=!officeMode;$('world').hidden=!worldMode;$('chain-screen').hidden=!chainMode;$('world-header-sub').textContent=officeMode?'Company office':worldMode?'Your living business town':'Chain reaction challenge';
 let field='shop',busy=false,play=null;
 const getScene=()=>CompanyHQ.worldScene(k=>localStorage.getItem(k),field,deps);
 const places={shop:[28,57],factory:[42,29],customer:[65,29],manager:[72,58],company:[50,85]};
@@ -402,9 +474,163 @@ function render(){
  if(!f.children.length)row(f,'Records','Unavailable');
  $('error').hidden=!issues.length;$('error').textContent=issues.join(' · ');
 }
-if(!officeMode)play=ZonePlay({getScene,perform:fieldAction,getField:()=>field,isBusy:()=>busy,read:k=>localStorage.getItem(k)});
+if(worldMode)play=ZonePlay({getScene,perform:fieldAction,getField:()=>field,isBusy:()=>busy,read:k=>localStorage.getItem(k)});
 $('refresh').addEventListener('click',render);$('skills-link').addEventListener('click',()=>$('skill-details').open=true);
-window.addEventListener('storage',e=>{if(e.key===null||[CompanyHQ.PENDING,...Object.values(CompanyHQ.KEYS)].includes(e.key)){render();if(!officeMode&&!busy)showField()}});window.addEventListener('pageshow',()=>{render();if(!officeMode&&!busy)showField()});render();if(!officeMode)showField();
+window.addEventListener('storage',e=>{if(e.key===null||[CompanyHQ.PENDING,...Object.values(CompanyHQ.KEYS)].includes(e.key)){render();if(worldMode&&!busy)showField()}});window.addEventListener('pageshow',()=>{render();if(worldMode&&!busy)showField()});render();if(worldMode)showField();
 })();
+</script>
+<script>
+(function(root){
+'use strict';
+const {YCI:Y,Customer:C,SHOP:S,FACTORY:F,FactorySkills:Skills,CompanyHQ:H}=root;
+const deps={Y,C,G:F,Shop:S,Skills},K=H.KEYS, products=[
+ {sku:'rice',name:'Rice bowls',icon:'🍚',cost:150},
+ {sku:'lemonade',name:'Lemonade',icon:'🍋',cost:125},
+ {sku:'bites',name:'Sprout bites',icon:'🌱',cost:180}
+];
+function create(){
+ let store=new Map(),moves=0,streak=0,last=null,offers=[],base=0;
+ const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+ let state=structuredClone(Y.baseline.state),crm=C.seed('2026-12-18');
+ // All demo transactions are isolated from live saves and use the canonical workflow.
+ function receipt(){return Y.workflow.replay(state)}
+ function step(cmd){let x=Y.workflow.transition(state,cmd);state=x.next;storage.setItem(K.company,C.envelope(state,Y));return x.receipt}
+ function purchase(p,qty,id){
+  let r=step({action:'purchase-order',order:{id,sku:p.sku,qty,unitCost:p.cost}});
+  const o=r.replenishment.orders.find(o=>o.id===id);
+  step({action:'approve-purchase',id,fingerprint:o.fingerprint,approver:r.approver});
+  step({action:'receive-purchase',id});step({action:'inspect-purchase',id,accepted:qty});step({action:'store-purchase',id});
+ }
+ for(let p of products){
+  if(p.sku!=='rice')step({action:'register-product',product:{sku:p.sku,name:p.name}});
+  purchase(p,3,'DEMO-STOCK-'+p.sku);
+ }
+ base=receipt().statements.net;
+ // Do not use pre-existing CRM deals in the challenge; preserve their records.
+ for(const d of crm.deals)crm=C.changeStage(crm,d.id,'Lost',receipt());
+ storage.setItem(K.customer,JSON.stringify(crm));
+ let shop=S.startShift(S.auto(S.enableLive(S.create('self','diaz',21),3)));
+ let factory=F.createCareer('self',42);factory=F.start(F.plan(factory)||factory);
+ storage.setItem(K.shop,JSON.stringify(shop));storage.setItem(K.factory,JSON.stringify(factory));
+ function newOffers(){
+   offers=products.map((p,i)=>{
+     let qty=1+((moves*5+i*3+1)%4),price=p.cost+90+((moves*71+i*137)%270);
+     crm=C.createDeal(crm,{accountId:crm.accounts[i].id,title:p.name+' delivery',sku:p.sku,qty,price:(price/100).toFixed(2),owner:crm.accounts[i].owner,close:'2026-12-31',notes:'Town market request'});
+     return {id:crm.deals.at(-1).id,sku:p.sku,qty,price};
+   });storage.setItem(K.customer,JSON.stringify(crm));
+ }
+ function advance(){
+  let sh=JSON.parse(storage.getItem(K.shop)),f=JSON.parse(storage.getItem(K.factory));
+  if(sh.shift&&sh.shift.tick<S.SHIFT_TICKS){
+   sh=S.refillShelves(sh)||sh;sh=S.stepShift(sh);
+   if(sh.shift.tick===S.SHIFT_TICKS)sh=S.finishShift(sh);
+   H.assertTransferSave(storage.getItem,'shop',sh);storage.setItem(K.shop,JSON.stringify(sh));
+  }
+  if(f.shift&&f.shift.tick<F.TICKS){
+   if(f.shift.jam)f=F.clearJam(F.assign(f,0,'jam'))||f;
+   if(f.inventory.sealed.qty)f=F.inspect(F.assign(f,0,'inspect'))||f;
+   if(f.inventory.finished.qty)f=F.rush(F.assign(f,0,'dispatch'))||f;
+   f=F.tick(f);if(f.shift.tick===F.TICKS)f=F.close(f);
+   H.assertTransferSave(storage.getItem,'factory',f);storage.setItem(K.factory,JSON.stringify(f));
+  }
+ }
+ function view(){
+   const r=receipt(),s=JSON.parse(storage.getItem(K.shop)),f=JSON.parse(storage.getItem(K.factory)),ss=s.shift?S.shiftStats(s):null;
+   return {moves,streak,last,profit:r.statements.net-base,cash:r.statements.cash,fulfilled:crm.deals.filter(d=>C.status(d,r)==='Fulfilled').length,
+    products:products.map(p=>({...p,stock:r.catalog.find(k=>k.sku===p.sku).available})),
+    offers:offers.map(o=>({...o,...products.find(p=>p.sku===o.sku),stock:r.catalog.find(p=>p.sku===o.sku).available})),
+    shopSold:ss?.sold??s.served,shopSales:ss?.revenue??s.revenue,shopSettled:!s.shift,
+    factoryShipped:f.shift?.sold??f.sold,factorySettled:!f.shift,balanced:r.statements.balanced,
+    journal:r.journal.length};
+ }
+ function move(kind,key){
+  if(moves>=18)throw Error('Shift complete');
+  const before={state,crm,offers,moves,streak,last,store:new Map(store)};
+  try{
+   const r=receipt(),oldNet=r.statements.net;
+   if(kind==='sell'){
+    const o=offers.find(o=>o.id===key);if(!o)throw Error('Offer expired');
+    const p=r.catalog.find(x=>x.sku===o.sku);if(p.available<o.qty)throw Error('Not enough stock. Refill first.');
+    let d=crm.deals.find(d=>d.id===key);
+    while(d.stage!=='Negotiation'){crm=C.changeStage(crm,d.id,C.STAGES[C.STAGES.indexOf(d.stage)+1],receipt());d=crm.deals.find(x=>x.id===key)}
+    crm=C.prepareWin(crm,key,receipt());let x=C.handoff(crm,key,state,Y);crm=x.crm;state=x.state;storage.setItem(K.company,C.envelope(state,Y));
+    const order=receipt().sales.orders.find(o=>o.id===C.orderId(d));
+    step({action:'approve-sale',id:order.id,fingerprint:order.fingerprint,approver:receipt().approver});
+    step({action:'fulfill-sale',id:order.id});
+    streak++;last={kind,sku:o.sku,qty:o.qty,revenue:o.qty*o.price,profit:receipt().statements.net-oldNet};
+   }else if(kind==='stock'){
+    const p=products.find(p=>p.sku===key);if(!p)throw Error('Unknown product');purchase(p,4,'DEMO-RESTOCK-'+moves+'-'+p.sku);streak=0;last={kind,sku:key,qty:4,cost:4*p.cost,profit:0};
+   }else throw Error('Unknown action');
+   for(const o of offers){let d=crm.deals.find(d=>d.id===o.id);if(!d.submission)crm=C.changeStage(crm,d.id,'Lost',receipt())}
+   storage.setItem(K.customer,JSON.stringify(crm));advance();moves++;
+   if(moves<18)newOffers();else offers=[];
+   return view();
+  }catch(e){({state,crm,offers,moves,streak,last,store}=before);throw e}
+ }
+ newOffers();return {view,move,storage};
+}
+root.ZoneChain={create};
+})(globalThis);
+
+</script>
+<script>
+if(!document.getElementById("chain-screen").hidden){
+(function(){
+ const root=document.getElementById('zone-chain'),$=id=>root.querySelector('#'+id);
+ let game=ZoneChain.create(),busy=false,ticket=0,history=[],loadError='';
+ const saveKey='your-zone-chain-challenge-v1';
+ function restore(){
+   try{const raw=localStorage.getItem(saveKey);if(!raw)return;const parsed=JSON.parse(raw);
+    if(parsed.version!==1||!Array.isArray(parsed.moves)||parsed.moves.length>18)throw Error('Invalid challenge save');
+    const recovered=ZoneChain.create();for(const m of parsed.moves){if(!m||!['sell','stock'].includes(m.kind)||typeof m.key!=='string')throw Error('Invalid challenge move');recovered.move(m.kind,m.key)}
+    game=recovered;history=parsed.moves;
+   }catch(e){loadError='Challenge save could not be restored. Restart to begin a new shift.';}
+ }
+ function persist(){try{localStorage.setItem(saveKey,JSON.stringify({version:1,moves:history}));return true}catch{return false}}
+ restore();root.style.setProperty('--zone-art','url('+document.querySelector('.town-map img').src+')');
+
+ const money=c=>'$'+(c/100).toFixed(2);
+ const elem=(tag,cls,text)=>{let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+ function flash(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+ function render(v){
+  $('zc-moves').textContent=v.moves===18?'Shift complete':(18-v.moves)+' moves left';
+  $('zc-profit').textContent=money(v.profit);$('zc-delivered').textContent=v.fulfilled;
+  $('zc-progress').style.width=(v.moves/18*100)+'%';
+  $('zc-shop').textContent=v.shopSold.toLocaleString();$('zc-factory').textContent=v.factoryShipped.toLocaleString();
+  $('zc-balance').textContent=v.balanced?'Books balanced ✓':'Books need review';
+  let offers=$('zc-offers'),stock=$('zc-stock');offers.replaceChildren();stock.replaceChildren();
+  if(v.moves===18){let e=elem('div','', 'Shift complete. '+money(v.profit)+' earned.');e.style.gridColumn='1/-1';e.style.padding='14px';offers.append(e)}
+  for(let o of v.offers){
+   let b=elem('button');b.type='button';b.dataset.offer=o.id;b.disabled=busy||!!loadError||o.stock<o.qty;b.dataset.short=String(o.stock<o.qty);
+   b.setAttribute('aria-label','Deliver '+o.qty+' '+o.name+' for '+money(o.qty*o.price));
+   b.append(elem('span','zone-icon',o.icon.repeat(1)),elem('span','zone-name',o.qty+' × '+o.name),elem('strong','',money(o.qty*o.price)),elem('small','',o.stock<o.qty?'Need '+(o.qty-o.stock)+' more':'Ready to deliver'));
+   b.onclick=()=>move('sell',o.id);offers.append(b);
+  }
+  for(let p of v.products){
+   let b=elem('button');b.type='button';b.dataset.stock=p.sku;b.disabled=busy||!!loadError||v.moves===18||v.cash<4*p.cost;
+   b.setAttribute('aria-label','Buy four '+p.name+' for '+money(4*p.cost));
+   b.append(elem('span','zone-icon',p.icon),elem('strong','',p.stock+' in stock'),elem('small','', '+4 · '+money(4*p.cost)));
+   // small stock label includes both quantity and actual purchase price.
+   b.lastChild.textContent='+4 · '+money(4*p.cost);b.onclick=()=>move('stock',p.sku);stock.append(b);
+  }
+ }
+ async function move(kind,key){
+   if(busy||loadError)return;busy=true;const token=++ticket;let result;
+   try{result=game.move(kind,key);history.push({kind,key});const saved=persist();$('zc-reward').textContent=kind==='sell'?'Order accepted…':'Supplier order placed…';render(result);
+    for(const stage of kind==='sell'?['customer','manager','company']:['manager','company']){
+     if(ticket!==token)return;flash(root.querySelector('[data-chain="'+stage+'"]'));await new Promise(r=>setTimeout(r,240));
+    }
+    if(ticket!==token)return;
+    flash(root.querySelector('[data-chain="shop"]'));flash(root.querySelector('[data-chain="factory"]'));
+    $('zc-reward').textContent=kind==='sell'?'+'+money(result.last.profit)+' profit! '+(result.streak>1?result.streak+' deliveries in a row 🔥':'Delivery complete ✓'):'+'+result.last.qty+' items stocked · '+money(result.last.cost)+' invested';
+    if(!saved)$('zc-reward').textContent+=' · save unavailable';flash($('zc-reward'));
+   }catch(e){$('zc-reward').textContent=e.message}
+   finally{if(ticket===token){busy=false;render(game.view())}}
+ }
+ $('zc-reset').onclick=()=>{if(history.length&&!confirm('Restart this 18-move challenge? Your other campaigns are not affected.'))return;ticket++;busy=false;game=ZoneChain.create();history=[];loadError='';persist();$('zc-reward').textContent='Choose a customer. Watch the town work.';render(game.view())};
+ render(game.view());if(loadError)$('zc-reward').textContent=loadError;else if(history.length)$('zc-reward').textContent='Challenge resumed · '+history.length+' moves played';
+})();
+
+}
 </script>
 </body></html>
