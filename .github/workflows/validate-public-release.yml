@@ -87,3 +87,10 @@ jobs:
         run: node scripts/company-hq-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered Engine Lab campaign, controls and editor
         run: node scripts/your-engine-lab-browser.test.cjs ${{ matrix.browser }}
+      - name: Retain Engine Lab playtest screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-playtest-${{ matrix.browser }}
+          path: engine-playtest/
+          if-no-files-found: ignore
