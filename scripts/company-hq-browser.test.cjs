@@ -12,9 +12,53 @@ const server=http.createServer((req,res)=>{
 try{
  const base='http://127.0.0.1:'+server.address().port;
  for(const [width,height] of [[320,568],[390,844],[430,932]]){
+  // Default game: a full 18-move touch challenge, actual workflow receipts, resume and isolation.
+  const cc=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),cp=await cc.newPage(),ce=[];cp.on('pageerror',e=>ce.push(e.message));
+  await cp.goto(base+'/yci/company/');await cp.locator('#chain-screen').waitFor();
+  assert.equal(await cp.locator('#world').isVisible(),false);
+  assert.equal(await cp.locator('#zc-offers button').count(),3);
+  const chainInitial=await cp.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));assert.deepEqual(chainInitial,{});
+  // One purchase and one delivery, then prove a reload replays the same save.
+  await cp.locator('#zc-stock button').first().tap();await cp.waitForFunction(()=>document.getElementById('zc-reward').textContent.includes('items stocked'));
+  await cp.locator('#zc-offers button:not(:disabled)').first().tap();await cp.waitForFunction(()=>document.getElementById('zc-reward').textContent.includes('profit!'));
+  const chainBefore=await cp.locator('#zc-profit').innerText(),delivered=await cp.locator('#zc-delivered').innerText();
+  await cp.reload();await cp.waitForFunction(()=>document.getElementById('zc-reward').textContent.includes('resumed'));
+  assert.equal(await cp.locator('#zc-profit').innerText(),chainBefore);assert.equal(await cp.locator('#zc-delivered').innerText(),delivered);
+  for(let i=2;i<18;i++){
+   const available=cp.locator('#zc-offers button:not(:disabled)');
+   if(await available.count())await available.first().tap();else await cp.locator('#zc-stock button:not(:disabled)').nth(i%3).tap();
+   await cp.waitForFunction(n=>JSON.parse(localStorage.getItem('your-zone-chain-challenge-v1')).moves.length===n,i+1);
+   await cp.waitForFunction(()=>!document.querySelectorAll('#zc-stock button:disabled').length||document.getElementById('zc-moves').textContent==='Shift complete');
+  }
+  await cp.getByText('Shift complete',{exact:true}).waitFor();
+  assert.equal(await cp.locator('#zc-balance').innerText(),'Books balanced ✓');
+  assert.ok(Number((await cp.locator('#zc-profit').innerText()).replace('$',''))>0);
+  assert.ok(Number((await cp.locator('#zc-shop').innerText()).replaceAll(',',''))>0);
+  assert.ok(Number((await cp.locator('#zc-factory').innerText()).replaceAll(',',''))>0);
+  assert.deepEqual(await cp.evaluate(()=>Object.keys(localStorage)),['your-zone-chain-challenge-v1']);
+  assert.ok(await cp.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+  assert.deepEqual(ce,[]);await cc.close();console.log('PASS',engine,width+'x'+height,'full 18-move chain challenge, isolated save, actual engine settlement, reload and balanced books');
+  // New-player visual field: play without exposing administrative buttons.
+  const live=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),lp=await live.newPage(),le=[];
+  lp.on('pageerror',e=>le.push(e.message));await lp.goto(base+'/yci/company/?world=1');
+  const obj=k=>lp.locator('[data-object="'+k+'"]'),dest=k=>lp.locator('.world-field-nav [data-place="'+k+'"]');
+  const ready=()=>lp.waitForFunction(()=>document.getElementById('play-stage').getAttribute('aria-busy')==='false');
+  await obj('door').waitFor();assert.equal(await lp.locator('#field-actions').isVisible(),false);
+  assert.equal(await lp.evaluate(()=>localStorage.length),0);
+  await obj('door').tap();await lp.waitForFunction(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1'))?.shift?.tick>=1,{},{timeout:15000});
+  assert.ok(await lp.evaluate(()=>JSON.parse(localStorage.getItem('your-shop-farm-to-fortune-v1')).shift.shelf.some(n=>n<60)));
+  await ready();await obj('stockroom').tap();await lp.waitForFunction(()=>document.querySelector('.play-pop')?.textContent?.includes('Shelves stocked')||[...document.querySelectorAll('.play-pop')].some(e=>e.textContent.includes('Shelves stocked')));
+  await ready();await dest('factory').tap();await obj('switch').tap();await lp.waitForFunction(()=>JSON.parse(localStorage.getItem('your-factory-cannery-v1'))?.shift?.tick>=1,{},{timeout:15000});
+  assert.ok(await lp.evaluate(()=>JSON.parse(localStorage.getItem('your-factory-cannery-v1')).inventory.wip.qty>0));
+  await ready();await dest('customer').tap();await obj('buyer').tap();await lp.waitForFunction(()=>JSON.parse(localStorage.getItem('yci-customer-001'))?.deals?.[0]?.submission?.status==='confirmed');
+  await ready();await dest('manager').tap();await obj('truck').tap();await lp.waitForFunction(()=>Customer.verifyCompany(localStorage.getItem('yci-console-001'),YCI).receipt.sales?.orders.find(o=>o.id==='CRM-DEAL-1')?.status==='FULFILLED');
+  await ready();await dest('company').tap();await lp.waitForFunction(()=>document.getElementById('field-facts').innerText.includes('2/8'));
+  assert.ok(await lp.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+  await obj('hall').tap();await lp.waitForURL('**/yci/company/?office=1');assert.equal(await lp.locator('#ledger-status').innerText(),'Books balanced');
+  assert.deepEqual(le,[]);await live.close();console.log('PASS',engine,width+'x'+height,'visual scene, automatic shifts, physical interactions, order fulfilled and books balanced');
   const fieldCtx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true}),field=await fieldCtx.newPage(),fieldErrors=[];
   field.on('pageerror',e=>fieldErrors.push(e.message));
-  await field.goto(base+'/yci/company/');
+  await field.goto(base+'/yci/company/?manual=1');
   await field.locator('#world').waitFor();assert.equal(await field.locator('#office').isVisible(),false);
   assert.equal(await field.locator('.town-map img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
   const place=k=>field.locator('.town-map button[data-place="'+k+'"]').tap();
@@ -38,7 +82,7 @@ try{
   assert.ok(await field.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'Town horizontal overflow');
   for(const el of await field.locator('.town-map button,.world-field-nav button,.world-act').all()){const d=await el.boundingBox();if(d)assert.ok(d.height>=44&&d.width>=44,'Town touch target too small')}
   await field.reload();assert.equal((await raw('your-shop-farm-to-fortune-v1')).shift.tick,1);assert.equal((await raw('your-factory-cannery-v1')).shift.tick,1);assert.deepEqual(fieldErrors,[]);
-  await field.locator('.world-office').tap();await field.waitForURL('**/yci/company/?office=1');await field.locator('#office').waitFor({state:'visible'});assert.equal(await field.locator('#office').isVisible(),true);await fieldCtx.close();
+  await field.locator('.world-office:visible').tap();await field.waitForURL('**/yci/company/?office=1');await field.locator('#office').waitFor({state:'visible'});assert.equal(await field.locator('#office').isVisible(),true);await fieldCtx.close();
   console.log('PASS',engine,width+'x'+height,'playable town, actual shop/factory shifts, customer handoff, dispatch and company office');
   const ctx=await b.newContext({viewport:{width,height},isMobile:true,hasTouch:true});const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/yci/company/?office=1');await page.waitForFunction(()=>document.getElementById('ledger-status').textContent==='Opening books');
@@ -49,10 +93,10 @@ try{
   assert.ok(await page.getByRole('link',{name:'Company HQ ›'}).isVisible());
   await page.locator('button[data-tab="pipeline"]').tap();await page.locator('button[data-action="win"][data-id="DEAL-1"]').tap();await page.getByRole('button',{name:'Send order',exact:true}).tap();
   await page.getByText('CRM-DEAL-1',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>!!localStorage.getItem('yci-console-001')),true);
-  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');await page.locator('.world-office').tap();await page.waitForURL('**/yci/company/?office=1');assert.equal(await read(),initial);assert.equal(await page.locator('#quest-title').innerText(),'Deliver the promise');assert.equal(await page.locator('#quest-count').innerText(),'1/8 jobs complete');
+  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');await page.locator('.world-office:visible').tap();await page.waitForURL('**/yci/company/?office=1');assert.equal(await read(),initial);assert.equal(await page.locator('#quest-title').innerText(),'Deliver the promise');assert.equal(await page.locator('#quest-count').innerText(),'1/8 jobs complete');
   await page.locator('#quest-action').tap();await page.waitForURL('**/yci/console/');await page.locator('nav button[data-tab="work"]').tap();
   await page.locator('button[data-action="approve"][data-id="CRM-DEAL-1"]').tap();await page.locator('button[data-action="execute"][data-id="CRM-DEAL-1"]').tap();
-  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');await page.locator('.world-office').tap();await page.waitForURL('**/yci/company/?office=1');
+  await page.getByRole('link',{name:'Company HQ ›'}).tap();await page.waitForURL('**/yci/company/');await page.locator('.world-office:visible').tap();await page.waitForURL('**/yci/company/?office=1');
   const expected='$'+(Number(initial.replace(/[^0-9.]/g,''))+3.50).toFixed(2);assert.equal(await read(),expected);assert.equal(await page.locator('#quest-title').innerText(),'Open for business');assert.equal(await page.locator('#quest-count').innerText(),'2/8 jobs complete');assert.equal(await page.locator('#ledger-status').innerText(),'Books balanced');
   const f=G.createCareer('self',7),s=Shop.advance(Shop.auto(Shop.create('self','diaz',42)));
   await page.evaluate(({s,f})=>{localStorage.setItem('your-shop-farm-to-fortune-v1',JSON.stringify(s));localStorage.setItem('your-factory-cannery-v1',JSON.stringify(f))},{s,f});
