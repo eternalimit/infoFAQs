@@ -27,7 +27,7 @@ for(const viewport of (mobile?[{width:390,height:844},{width:844,height:390},{wi
  await p.setViewportSize(viewport);await p.waitForFunction(()=>document.querySelector('#arena').dataset.orientation===(innerWidth<=700&&innerHeight>innerWidth?'portrait':'landscape'));
  const expected=await geometry();assert.ok(await p.locator('#shotCycle').isVisible());await menu('#play');
  const actual=await geometry();compare(expected,actual);assert.ok(await p.locator('#mapOpen').isVisible());assert.equal(await p.locator('#shotCycle').isVisible(),false);
- assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+12),'shared surface fits');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const dimensions=await p.evaluate(()=>({width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight,controlsBottom:document.querySelector('#rushControls').getBoundingClientRect().bottom}));assert.ok(dimensions.scrollHeight<=dimensions.height+12&&dimensions.controlsBottom<=dimensions.height+1,'shared surface fits '+JSON.stringify(dimensions));
  const initial=Number(await p.locator('#shots').textContent());await fling(-1.39,.2);assert.equal(Number(await p.locator('#shots').textContent()),initial-1,'campaign touch spends one shot');await menu('#restart');assert.equal(Number(await p.locator('#shots').textContent()),initial);
  await menu('#rush');assert.equal(await p.evaluate(()=>rush.level),saved.completed+1,'Rush checkpoint unchanged by Campaign');console.log(name+' layout parity '+viewport.width+'x'+viewport.height);
 }
