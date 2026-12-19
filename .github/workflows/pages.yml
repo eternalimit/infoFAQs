@@ -36,7 +36,7 @@ jobs:
       - name: Test YOUR.ENGINE LAB physics core
         run: |
           node --check games/your-engine-lab/app.js
-          node --test scripts/your-engine-lab.test.cjs
+          node --test scripts/your-engine-lab.test.cjs scripts/your-engine-rush.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000
       - name: Prepare public allowlist only
@@ -99,7 +99,7 @@ jobs:
             cp "games/your-factory/$file" "_site/games/your-factory/$file"
           done
           mkdir -p _site/games/your-engine-lab
-          for file in index.html engine.js app.js style.css; do
+          for file in index.html engine.js app.js style.css art.js rush.js town.js; do
             test -f "games/your-engine-lab/$file"
             test ! -L "games/your-engine-lab/$file"
             cp "games/your-engine-lab/$file" "_site/games/your-engine-lab/$file"
@@ -123,7 +123,7 @@ jobs:
           cp yci/company/index.html _site/yci/company/index.html
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 51
+          test "$(find _site -type f | wc -l)" -eq 54
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
@@ -271,7 +271,7 @@ jobs:
           set -euo pipefail
           tmp="$(mktemp)"
           trap 'rm -f "$tmp"' EXIT
-          for path in index.html engine.js app.js style.css; do
+          for path in index.html engine.js app.js style.css art.js rush.js town.js; do
             target="_site/games/your-engine-lab/$path"
             url="https://infofaqs.com/games/your-engine-lab/$path"
             ok=0
@@ -331,3 +331,4 @@ jobs:
             fi
             sha256sum "$target" "$tmp"
           done
+

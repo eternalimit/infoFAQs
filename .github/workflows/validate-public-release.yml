@@ -24,7 +24,7 @@ jobs:
       - name: Test YOUR.ENGINE LAB physics core
         run: |
           node --check games/your-engine-lab/app.js
-          node --test scripts/your-engine-lab.test.cjs
+          node --test scripts/your-engine-lab.test.cjs scripts/your-engine-rush.test.cjs
       - name: Validate public site and crawl files
         run: |
           python3 - <<'PY'
@@ -87,6 +87,8 @@ jobs:
         run: node scripts/company-hq-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered Engine Lab campaign, controls and editor
         run: node scripts/your-engine-lab-browser.test.cjs ${{ matrix.browser }}
+      - name: Test rendered Rush and town delivery workflows
+        run: node scripts/your-engine-rush-browser.test.cjs ${{ matrix.browser }}
       - name: Retain Engine Lab playtest screenshots
         if: always()
         uses: actions/upload-artifact@v4
