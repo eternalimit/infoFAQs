@@ -8,7 +8,14 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  for(const viewport of [{width:1200,height:850},{width:390,height:844}]){
  const page=await browser.newPage({viewport,hasTouch:viewport.width<500});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.locator("#menuOpen").click();await page.locator("#play").click();await page.locator('#levelLabel').filter({hasText:'LEVEL 1 / 10,000'}).waitFor();assert.ok(await page.locator('#next').isDisabled());
- const shot=async([a,p])=>{const r=await page.locator('#arena').boundingBox();const mobile=viewport.width<500;const x=Math.round(r.x+r.width*(mobile?175:105)/960),y=Math.round(r.y+r.height*315/560);const mul=mobile?1:2;const dx=Math.round(Math.cos(a)*58*p)*mul,dy=Math.round(Math.sin(a)*58*p)*mul;const before=Number(await page.locator('#shots').innerText());
+ const shot=async([a,p])=>{const r=await page.locator('#arena').boundingBox();const portrait=await page.locator('#arena').getAttribute('data-orientation')==='portrait';const point=(x,y)=>portrait?{x:r.x+y*r.width/560,y:r.y+(1-x/960)*r.height}:{x:r.x+x*r.width/960,y:r.y+y*r.height/560};const start=point(240,315);const x=Math.round(start.x),y=Math.round(start.y);
+ // Certified solutions encode integer directions on a 58-unit vector. Extend the pull
+ // past full power and keep integer screen coordinates so WebKit rounding cannot
+ // reduce power or change the intended direction. All shots still use real gestures.
+ const k=Math.max(1,Math.ceil(105*(portrait?r.width/560:r.width/960)/58));
+ const vx=p===1?Math.round(Math.cos(a)*58)*k:Math.cos(a)*85*p*(portrait?r.height/960:r.width/960);
+ const vy=p===1?Math.round(Math.sin(a)*58)*k:Math.sin(a)*85*p*(portrait?r.width/560:r.height/560);
+ const dx=Math.round(portrait?vy:vx),dy=Math.round(portrait?-vx:vy);const before=Number(await page.locator('#shots').innerText());
  if(name==='chromium'&&viewport.width<500){const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-dx,y:y-dy}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
  else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-dx,y-dy,{steps:8});await page.mouse.up();}
  await page.waitForFunction(()=>document.querySelector('#status').textContent!=='Striker launched!',{},{timeout:15000});assert.equal(Number(await page.locator('#shots').innerText()),before-1,'gesture fired');};

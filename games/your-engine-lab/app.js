@@ -44,7 +44,7 @@ let engine=new Engine(W,H), level=1, current=levelFor(1), practice=false, mode='
 let rush=null,shotKind='normal',portrait=false,toastUntil=0;
 const menu=$('gameMenu'),orientationQuery=matchMedia('(max-width: 700px) and (orientation: portrait)');
 function paused(){return menu.open||$('upgradeDialog').open||$('levelMap').open;}
-function syncOrientation(){const next=activeRush()&&orientationQuery.matches;if(next===portrait&&canvas.dataset.orientation)return;portrait=next;aim=null;canvas.width=portrait?H:W;canvas.height=portrait?W:H;canvas.dataset.orientation=portrait?'portrait':'landscape';document.body?.setAttribute('data-arena',portrait?'portrait':'landscape');}
+function syncOrientation(){const next=mode!=='build'&&orientationQuery.matches;if(next===portrait&&canvas.dataset.orientation)return;portrait=next;aim=null;canvas.width=portrait?H:W;canvas.height=portrait?W:H;canvas.dataset.orientation=portrait?'portrait':'landscape';document.body?.setAttribute('data-arena',portrait?'portrait':'landscape');}
 function closeMenu(){if(menu.open)menu.close();}
 $('menuOpen').onclick=()=>{aim=null;menu.showModal();};$('menuClose').onclick=closeMenu;
 const profile=RushProgress.load(localStorage);
@@ -89,7 +89,7 @@ function cycleShot(){if(!activeRush()||paused()||rush.failed||rush.complete)retu
 $('shotCycle').onclick=cycleShot;
 let lastAmmoUI='';function updateAmmo(){if(!activeRush()||!rush)return;if(rush.ammo>0&&rush.ammo<YRush.SHOTS[shotKind].cost)shotKind='normal';const key=[rush.wave,rush.ammo,rush.ammoMax,shotKind,rush.failed,rush.complete,rush.canFire(shotKind),paused()].join(':');if(key===lastAmmoUI)return;lastAmmoUI=key;const shot=YRush.SHOTS[shotKind];$('ammoText').textContent=' / '+rush.ammoMax;$('shotCycle').textContent=shotNames[shotKind]+' · '+shot.cost+' ammo ↻';$('shotCycle').disabled=rush.complete||rush.failed||rush.ammo<2;$('shotCycle').setAttribute('aria-label',shotNames[shotKind]+' shot, '+shot.cost+' ammo. Tap to change');$('shotCycle').setAttribute('data-shot',shotKind);$('gestureHint').textContent=rush.complete?'Journey complete':rush.failed?'Retry this level':rush.ammo===0?'Last shot in flight…':!rush.canFire(shotKind)?'Wait for your shot…':profile.completed===0?'Pull back, release to shoot':'Pull back to aim · release to shoot';canvas.dataset.ready=String(rush.canFire(shotKind)&&!paused());}
 const clone=x=>JSON.parse(JSON.stringify(x));
-function status(msg){$('status').textContent=msg;}
+function status(msg){$('status').textContent=msg;if(mode==='play'){$('gestureHint').textContent=msg==='Ready to launch.'||msg==='Ready for your next shot.'?'Pull back, release to shoot':msg;canvas.dataset.ready=String(ready());}}
 function tone(freq=250,ms=.08,vol=.09){if(!sound)return;try{audio ||= new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(freq*.65,audio.currentTime+ms);g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+ms);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+ms);}catch{}}
 function counters(){
  $('targetCaption').textContent=activeRush()?'TARGETS':'CRATES';$('ammoText').hidden=!activeRush();
@@ -100,10 +100,12 @@ function counters(){
  $('combo').textContent='×'+Math.max(1,best);
 }
 function init(data){toastUntil=0;$('clearToast').hidden=true;engine.reset(data);total=engine.remaining;shots=custom?6:current.shots;best=0;aim=null;angle=0;power=1;busy=false;shotState="ready";rest=0;outcome=false;acc=0;particles=[];ripples=[];texts=[];trail=[];shake=0;$('overlay').hidden=true;counters();status(mode==='build'?'Tap a clear tile to place an object.':'Ready to launch.');}
-function updateHeader(){document.body?.setAttribute('data-mode',mode);syncOrientation();
+function updateHeader(){document.body?.setAttribute('data-mode',mode);$('modeName').textContent=activeRush()?'RUSH':mode==='build'?'BUILD':'CAMPAIGN';syncOrientation();
+ $('menuHelp').textContent=activeRush()?'Pull back and release to launch. Tap the striker or shot label to cycle shot types. Tap your energy balance to buy upgrades. The standard striker waits for each shot to settle.':mode==='build'?'Place objects, then test your yard.':'Pull back and release to launch a standard striker. Clear all targets using the available shots. Practice levels do not unlock campaign progress.';
  $('saveNote').textContent=activeRush()?'Level checkpoints, upgrades and energy saved on this device':'Progress saved on this device';
- $('rush').setAttribute('aria-pressed',activeRush());$('rushControls').hidden=!activeRush();
- $('previous').parentElement.hidden=activeRush();
+ $('rush').setAttribute('aria-pressed',activeRush());$('rushControls').hidden=mode==='build';$('shotCycle').hidden=!activeRush();
+ $('campaignControls').hidden=activeRush()||mode==='build'||custom;
+ $('previous').parentElement.hidden=activeRush()||mode==='build'||custom;
  if(activeRush()){
   $('play').setAttribute('aria-pressed','false');$('build').setAttribute('aria-pressed','false');$('playTools').hidden=true;$('editorTools').hidden=true;
   $('title').textContent=rush.complete?'RUSH Champion':current.name;
@@ -118,6 +120,7 @@ function updateHeader(){document.body?.setAttribute('data-mode',mode);syncOrient
  $('levelLabel').textContent=mode==='build'?'BUILD MODE':custom?'YOUR CREATION':(practice?'PRACTICE · ':'')+'LEVEL '+level.toLocaleString()+' / 10,000';
  $('hint').textContent=mode==='build'?'Place objects, then test your world.':custom?'Clear every gold and armored crate.':current.hint;
  $('sceneTip').textContent=mode==='build'?'TAP TO PLACE':'PULL • AIM • RELEASE';
+ canvas.dataset.ready=String(mode==='build'||ready());
  $('previous').disabled=custom||level<=1;$('next').disabled=custom||level>=LEVEL_COUNT||(!practice&&level>=unlocked());
  $('chapterLabel').textContent=current.title+' · Chapter '+current.chapter+' / 100 · '+Object.keys(records).length.toLocaleString()+' cleared';
 }
@@ -148,9 +151,9 @@ function finish(won){$('retry').hidden=false;$('retry').textContent='Replay';out
 function pos(e){const r=canvas.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;return portrait?{x:(1-v)*W,y:u*H}:{x:u*W,y:v*H};}
 function validPlace(x,y){return x>=205&&x<=W-55&&y>=128&&y<=H-62&&layout.length<65&&!layout.some(b=>Math.hypot(b.x-x,b.y-y)<TYPES[b.type].r+TYPES[tool].r+5);}
 function place(p){let x=Math.round(p.x/10)*10,y=Math.round(p.y/10)*10;if(tool==='erase'){let i=layout.findIndex(b=>Math.hypot(b.x-x,b.y-y)<34);if(i<0)return;history.push(clone(layout));layout.splice(i,1);}else{if(!validPlace(x,y)){status('Choose an empty tile, away from the launch area and rails.');return;}history.push(clone(layout));layout.push(scene(tool,x,y));}init(layout);status(tool==='erase'?'Object removed.':'Object placed.');tone(500,.06,.03);}
-canvas.addEventListener('pointerdown',e=>{if(e.isPrimary===false||aim||paused())return;e.preventDefault();canvas.focus({preventScroll:true});const p=pos(e);if(mode==='build'){place(p);return;}if(!ready())return;if(!activeRush()&&Math.hypot(p.x-origin.x,p.y-origin.y)>110)return;canvas.setPointerCapture(e.pointerId);aim={start:p,x:p.x,y:p.y,pointerId:e.pointerId};});
+canvas.addEventListener('pointerdown',e=>{if(e.isPrimary===false||aim||paused())return;e.preventDefault();canvas.focus({preventScroll:true});const p=pos(e);if(mode==='build'){place(p);return;}if(!ready())return;canvas.setPointerCapture(e.pointerId);aim={start:p,x:p.x,y:p.y,screenX:e.clientX,screenY:e.clientY,pointerId:e.pointerId};});
 canvas.addEventListener('pointermove',e=>{if(aim&&aim.pointerId===e.pointerId){const p=pos(e);aim.x=p.x;aim.y=p.y;}});
-function release(e){if(!aim||aim.pointerId!==e.pointerId)return;const a=aim;aim=null;if(e.type==='pointercancel'||e.type==='lostpointercapture'||paused())return;const p=pos(e),dx=a.start.x-p.x,dy=a.start.y-p.y,d=Math.hypot(dx,dy);if(d>8){angle=Math.atan2(dy,dx);power=clamp(d/85,.12,1);fire(angle,power);}else if(activeRush()){if(Math.hypot(p.x-origin.x,p.y-origin.y)<=68)cycleShot();else if(p.x>origin.x)angle=Math.atan2(p.y-origin.y,p.x-origin.x);}}
+function release(e){if(!aim||aim.pointerId!==e.pointerId)return;const a=aim;aim=null;if(e.type==='pointercancel'||e.type==='lostpointercapture'||paused())return;const p=pos(e),r=canvas.getBoundingClientRect(),sx=a.screenX-e.clientX,sy=a.screenY-e.clientY,dx=portrait?-sy:sx,dy=portrait?sx:sy,d=Math.hypot(dx,dy)/(r.width/(portrait?H:W));if(d>8){angle=Math.atan2(dy,dx);power=clamp(d/85,.12,1);fire(angle,power);}else if(activeRush()){if(Math.hypot(p.x-origin.x,p.y-origin.y)<=68)cycleShot();else if(p.x>origin.x)angle=Math.atan2(p.y-origin.y,p.x-origin.x);}}
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
 canvas.addEventListener('keydown',e=>{if(mode==='build'||paused())return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','s','S'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft')angle-=.025;if(e.key==='ArrowRight')angle+=.025;if(e.key==='ArrowUp')power=clamp(power+.1,.1,1);if(e.key==='ArrowDown')power=clamp(power-.1,.1,1);if(e.key===' '&&!e.repeat)fire(angle,power);if(activeRush()&&['s','S'].includes(e.key)&&!e.repeat)cycleShot();});
 $('play').onclick=()=>{closeMenu();if(custom||mode!=='play')playLevel(level,practice)};$('rush').onclick=()=>{closeMenu();if(!activeRush())startRush()};$('build').onclick=()=>{closeMenu();buildMode();};$('testPlay').onclick=playCustom;$('restart').onclick=()=>{closeMenu();restart();};$('previous').onclick=()=>playLevel(level-1,practice);$('next').onclick=()=>playLevel(level+1,practice);$('retry').onclick=()=>{if(activeRush()&&rush.complete)return playLevel(10000,true);restart();};$('resultAction').onclick=()=>activeRush()?(rush.complete?playLevel(unlocked()):restart()):custom?buildMode():playLevel(outcome&&engine.remaining===0&&level<LEVEL_COUNT?level+1:level,practice);$('sound').onclick=()=>{sound=!sound;$('sound').setAttribute('aria-pressed',sound);$('sound').textContent=sound?'Sound on':'Sound off';tone(500,.1)};
