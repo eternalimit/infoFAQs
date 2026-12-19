@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{levelFor,certify}=require('../games/your-engine-lab/engine.js');
 const {chromium,webkit}=require('playwright');
 const root=path.resolve(__dirname,'../games/your-engine-lab');
-const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;const file=path.join(root,pathname==='/'?'index.html':pathname);try{const body=fs.readFileSync(file);res.writeHead(200,{'Content-Type':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});res.end(body);}catch{res.writeHead(404);res.end();}});
+const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;const file=pathname.startsWith('/yci/')||pathname.startsWith('/games/')?path.join(root,'../..',pathname):path.join(root,pathname==='/'?'index.html':pathname);try{const body=fs.readFileSync(file);res.writeHead(200,{'Content-Type':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});res.end(body);}catch{res.writeHead(404);res.end();}});
 (async()=>{let browser;try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
  const name=process.argv[2]||'chromium';browser=await ({chromium,webkit}[name]).launch({headless:true,...(process.env.CHROMIUM_PATH&&name==='chromium'?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
