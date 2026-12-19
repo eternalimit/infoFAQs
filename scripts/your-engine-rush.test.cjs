@@ -1,22 +1,20 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const Y=require('../games/your-engine-lab/engine.js'),{Rush,MAX_STRIKERS,COOLDOWN}=require('../games/your-engine-lab/rush.js'),T=require('../games/your-engine-lab/town.js');
+const Y=require('../games/your-engine-lab/engine.js'),{Rush,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor}=require('../games/your-engine-lab/rush.js'),T=require('../games/your-engine-lab/town.js');
 const H=require('../yci/core/company.js'),C=require('../yci/core/customer.js'),G=require('../games/your-factory/engine.js'),Shop=require('../games/your-shop/engine.js'),Skills=require('../yci/core/factory-skills.js');
 // The actual browser financial bundle does not export a CommonJS API; evaluate its
 // checked-in source in an isolated VM as it would run in the browser.
 const vm=require('node:vm'),fs=require('node:fs');const sandbox={TextEncoder,Uint8Array,ArrayBuffer,console};sandbox.window=sandbox;vm.createContext(sandbox);vm.runInContext(fs.readFileSync(require.resolve('../yci/core/financial.js'),'utf8'),sandbox);const deps={Y:sandbox.YCI,C,G,Shop,Skills};
 function step(r,n){for(let i=0;i<n;i++)r.step()}
-test('unlimited overlapping launches, deterministic stepping, strict cooldown and bounded bodies',()=>{
+test('finite ammo, cooldown, deterministic overlapping launches and failure after final shot settles',()=>{
  const a=new Rush(),b=new Rush();
- for(const r of [a,b]){assert.ok(r.fire(-.28,1));assert.ok(!r.fire(.35,1));step(r,COOLDOWN);assert.ok(r.fire(.25,1));assert.equal(r.engine.bodies.filter(b=>b.type==='striker').length,2);
-  for(let i=0;i<12000;i++){if(i%24===0)r.fire(Math.sin(i*.014)*.8,1);r.step();assert.ok(r.engine.bodies.filter(b=>b.type==='striker').length<=MAX_STRIKERS);assert.ok(r.engine.bodies.length<=80);}
- }
- assert.deepEqual(a.engine.bodies,b.engine.bodies);assert.equal(a.points,b.points);assert.equal(a.wave,b.wave);assert.ok(a.launches>30);assert.ok(a.points>0);
+ for(const r of [a,b]){assert.equal(r.ammo,2);assert.ok(r.fire(-1,1));assert.ok(!r.fire(-1,1));assert.equal(r.ammo,1);step(r,COOLDOWN);assert.ok(r.fire(-1,1));assert.equal(r.ammo,0);assert.equal(r.engine.bodies.filter(b=>b.type==='striker').length,2);assert.ok(!r.fire(0,1));assert.equal(r.failed,false);step(r,900);assert.ok(r.failed);assert.ok(!r.ready);assert.equal(r.level,1);assert.equal(r.drain().filter(e=>e.kind==='failed').length,1);}
+ assert.deepEqual(a.engine.bodies,b.engine.bodies);assert.equal(a.points,b.points);assert.equal(a.launches,2);
 });
-test('wave advancement preserves moving strikers and spawns a real next board without reset',()=>{
- const r=new Rush();const l=Y.levelFor(r.level);
- for(const [a,p] of Y.certify(l)){assert.ok(r.fire(a,p));step(r,720);}
- assert.ok(r.wave>1);assert.ok(r.points>=100);assert.ok(r.engine.remaining>0);
- const a=new Rush();a.fire(0,1);step(a,COOLDOWN);const striker=a.engine.bodies.find(b=>b.type==='striker');for(const b of a.engine.bodies)if(Y.isTarget(b.type))a.engine.break(b,1000);a.step();assert.equal(a.wave,2);assert.ok(a.engine.bodies.some(b=>b.id===striker.id));
+test('successful last shot refills only next board, discards old bodies, and emits accurate medals',()=>{
+ const r=new Rush();assert.ok(r.fire(-1,1));step(r,900);assert.ok(r.fire(0,1));assert.equal(r.ammo,0);let count=0;while(r.level===1&&!r.failed&&count++<1000)r.step();assert.equal(r.level,2);assert.equal(r.failed,false);assert.equal(r.ammo,Y.levelFor(2).shots);assert.ok(r.engine.bodies.every(b=>b.type!=='striker'));const clear=r.drain().find(e=>e.kind==='clear');assert.equal(clear.spent,2);assert.equal(clear.medals,2);
+});
+test('special shots consume exact ammo and change real velocity vectors/mass; no spend on blocked shots',()=>{
+ const h=new Rush();assert.ok(h.fire(0,1,'heavy'));assert.equal(h.ammo,0);assert.equal(h.engine.bodies.find(b=>b.type==='striker').m,3.75);assert.ok(!h.fire(0,1,'heavy'));step(h,900);assert.equal(h.level,2);const s=new Rush();assert.ok(s.fire(0,1,'split'));assert.equal(s.ammo,0);const shots=s.engine.bodies.filter(b=>b.type==='striker');assert.equal(shots.length,2);assert.ok(shots[0].vy<0&&shots[1].vy>0);assert.equal(shots[0].m,1.875);assert.ok(!s.fire(0,1,'unknown'));const r=new Rush();assert.ok(r.fire(-1,1));step(r,COOLDOWN);assert.ok(!r.fire(0,1,'split'));assert.equal(r.ammo,1);assert.ok(!r.fire(0,0,'normal'));assert.equal(r.ammo,1);
 });
 test('town routes all four operational apps through actual SOPs, company ledger reconciles, stale work fails safely',async()=>{
  const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
@@ -86,7 +84,7 @@ test('each individual upgrade changes actual launch, capacity, cooldown, or rail
   if(u.id==='charge')assert.ok(after.cooldown<before.cooldown);
   if(u.id==='force')assert.ok(after.speed>before.speed);
   if(u.id==='mass')assert.ok(after.mass>before.mass);
-  if(u.id==='capacity'){assert.ok(after.capacity>before.capacity);for(let n=1;n<after.capacity;n++){r.tick=r.nextLaunch;assert.ok(r.fire(.1,1));}r.tick=r.nextLaunch;assert.equal(r.ready,false);assert.equal(r.fire(.1,1),false);}
+  if(u.id==='capacity'){assert.ok(after.capacity>before.capacity);assert.equal(ammoFor(Y.levelFor(9999),after.capacity-8)+ammoFor(Y.levelFor(10000),after.capacity-8),ammoFor(Y.levelFor(9999),before.capacity-8)+ammoFor(Y.levelFor(10000),before.capacity-8)+1);}
   assert.ok(P.railPath(-Math.PI/2,after.guide).every(q=>q.x>=44-1e-6&&q.x<=916+1e-6&&q.y>=115-1e-6&&q.y<=507+1e-6));
  }assert.equal(P.buy(p,u.id),false);}
  assert.equal(checked,50);p.control=true;assert.equal(P.stats(p).speed,1);assert.equal(P.stats(p).mass,2.5);const r=new Rush({stats:P.stats(p)});assert.ok(r.fire(0,1));assert.equal(r.engine.bodies.find(x=>x.type==='striker').vx,1440);
@@ -100,4 +98,12 @@ test('early, middle and endgame deterministic Rush shots at baseline and max pow
   const runs=[new Rush({startLevel:n,stats}),new Rush({startLevel:n,stats})];
   for(let t=0;t<800;t++){for(const r of runs){if(t%30===0&&r.ready){const b=r.engine.bodies.find(b=>Y.isTarget(b.type));if(b)r.fire(Math.atan2(b.y-315,b.x-105),1);}r.step();}assert.deepEqual(runs[0].engine.bodies,runs[1].engine.bodies);assert.deepEqual(runs[0].drain(),runs[1].drain());}assert.equal(runs[0].points,runs[1].points);
  }
+});
+
+test('actual finite-ammo RUSH replay clears every one of the 10,000 boards using certified standard shots',()=>{
+ const r=new Rush({stats:{standard:true}});let fired=0,targets=0,energy=0;const p=P.empty();for(let n=1;n<=10000;n++){
+  assert.equal(r.level,n);const board=Y.levelFor(n),solution=Y.certify(board);assert.ok(solution&&solution.length<=r.ammoMax,'certificate '+n);targets+=r.engine.remaining;
+  for(const [angle,power] of solution){if(r.level!==n||r.complete)break;assert.ok(r.fire(angle,power),'launch '+n);fired++;let ticks=0;while(r.level===n&&!r.complete&&r.engine.shot&&!r.failed){r.step();if(++ticks>660)assert.fail('settle '+n);}assert.equal(r.failed,false,'failed '+n);while(r.level===n&&!r.complete&&!r.ready){r.step();if(++ticks>700)assert.fail('cooldown '+n);}}
+  assert.equal(r.complete||r.level===n+1,true,'actual clear '+n);const es=r.drain();const clear=es.filter(e=>e.kind==='clear');assert.equal(clear.length,1,'clear count '+n);assert.ok(clear[0].spent<=board.shots);assert.ok(clear[0].medals>=2);energy+=P.earn(p,es).coins;
+ }assert.equal(targets,78306);assert.equal(fired,35387);assert.equal(p.completed,10000);assert.equal(energy,720450);assert.equal(r.complete,true);assert.ok(!r.fire(0,1));assert.ok(p.medals>=20000);console.log('ACTUAL finite-ammo RUSH:',fired,'shots,',targets,'targets, 10000 clears,',p.medals,'stars,',p.perfectClears,'perfect');
 });
