@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  const name=process.argv[2]||'chromium';browser=await ({chromium,webkit}[name]).launch({headless:true,...(process.env.CHROMIUM_PATH&&name==='chromium'?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})});
  for(const viewport of [{width:1200,height:850},{width:390,height:844}]){
  const page=await browser.newPage({viewport,hasTouch:viewport.width<500});const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(url);await page.locator('#levelLabel').filter({hasText:'LEVEL 1 / 10,000'}).waitFor();assert.ok(await page.locator('#next').isDisabled());
+ await page.goto(url);await page.locator("#play").click();await page.locator('#levelLabel').filter({hasText:'LEVEL 1 / 10,000'}).waitFor();assert.ok(await page.locator('#next').isDisabled());
  const shot=async([a,p])=>{const r=await page.locator('#arena').boundingBox();const mobile=viewport.width<500;const x=Math.round(r.x+r.width*(mobile?175:105)/960),y=Math.round(r.y+r.height*315/560);const mul=mobile?1:2;const dx=Math.round(Math.cos(a)*58*p)*mul,dy=Math.round(Math.sin(a)*58*p)*mul;const before=Number(await page.locator('#shots').innerText());
  if(name==='chromium'&&viewport.width<500){const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-dx,y:y-dy}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
  else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-dx,y-dy,{steps:8});await page.mouse.up();}
@@ -21,13 +21,14 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await shot([-.8,.15]);assert.equal(await page.locator('#targets').innerText(),'0 / 1');await page.locator('#restart').click();
  for(let n=1;n<=10;n++){await playLevel(n);await page.locator('#resultAction').click();}
  assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);
- await page.reload();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);
+ await page.reload();await page.locator("#play").click();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);
  const practice=async(n)=>{await page.locator('#mapOpen').click();await page.locator('#chapter').selectOption(String(Math.ceil(n/100)));const buttons=page.locator('#mapGrid button');assert.equal(await buttons.count(),100);await page.locator('#practiceMode').check();await buttons.nth((n-1)%100).click();assert.match(await page.locator('#levelLabel').innerText(),/PRACTICE/);};
  for(const n of (viewport.width===1200?[101,1006,2508,5007,7504,9999,10000]:[1006,5007,10000])){await practice(n);await playLevel(n);}
  await page.locator('#retry').click();assert.equal(await page.locator('#shots').innerText(),String(levelFor(10000).shots));
  await page.locator('#build').click();await page.locator('#clear').click();assert.equal(await page.locator('#targets').innerText(),'0 / 0');
  const r=await page.locator('#arena').boundingBox();await page.mouse.click(r.x+r.width*450/960,r.y+r.height*315/560);assert.equal(await page.locator('#targets').innerText(),'0 / 1');
  await page.locator('#save').click();await page.locator('#clear').click();await page.locator('#load').click();assert.equal(await page.locator('#targets').innerText(),'0 / 1');await page.locator('#testPlay').click();await shot([0,1]);await page.locator('#resultTitle').filter({hasText:'Yard cleared!'}).waitFor();
- await page.locator('#resultAction').click();await page.locator('#play').click();await page.reload();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.close();console.log(name,viewport.width,'PASS: launch, unlock, reload, map, practice, restart, editor save/load/test');
+ await page.locator('#resultAction').click();await page.locator('#play').click();await page.reload();await page.locator("#play").click();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.close();console.log(name,viewport.width,'PASS: launch, unlock, reload, map, practice, restart, editor save/load/test');
  }
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+
