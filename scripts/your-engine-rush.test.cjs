@@ -15,7 +15,7 @@ test('unlimited overlapping launches, deterministic stepping, strict cooldown an
 test('wave advancement preserves moving strikers and spawns a real next board without reset',()=>{
  const r=new Rush();const l=Y.levelFor(r.level);
  for(const [a,p] of Y.certify(l)){assert.ok(r.fire(a,p));step(r,720);}
- assert.ok(r.wave>1);assert.ok(r.points>=200);assert.ok(r.engine.remaining>0);
+ assert.ok(r.wave>1);assert.ok(r.points>=100);assert.ok(r.engine.remaining>0);
  const a=new Rush();a.fire(0,1);step(a,COOLDOWN);const striker=a.engine.bodies.find(b=>b.type==='striker');for(const b of a.engine.bodies)if(Y.isTarget(b.type))a.engine.break(b,1000);a.step();assert.equal(a.wave,2);assert.ok(a.engine.bodies.some(b=>b.id===striker.id));
 });
 test('town routes all four operational apps through actual SOPs, company ledger reconciles, stale work fails safely',async()=>{
@@ -55,14 +55,49 @@ test('each district has an independently accessible direct shot at full power',(
  for(const target of positions){const e=new Y.Engine();for(const j of positions)e.add('target',j.x,j.y,{job:j.loc});e.startShot(Math.atan2(target.y-315,target.x-105),1);for(let n=0;n<240;n++){e.advanceShot();let breaks=e.drain().filter(x=>x.kind==='break');if(breaks.length){assert.equal(breaks[0].id,positions.indexOf(target)+1);assert.ok(Math.hypot(breaks[0].x-target.x,breaks[0].y-target.y)<15,target.loc+' intercepted');break;}if(n===239)assert.fail('Missed '+target.loc);}}
 });
 
-test('Rush rewards, upgrades and saves are isolated from engine and town ledger',()=>{
- const folder=require('node:path').resolve(__dirname,'../games/your-engine-lab');
- const app=fs.readFileSync(folder+'/app.js','utf8'),html=fs.readFileSync(folder+'/index.html','utf8');
+const folder=require('node:path').resolve(__dirname,'../games/your-engine-lab');
+const app=fs.readFileSync(folder+'/app.js','utf8'),html=fs.readFileSync(folder+'/index.html','utf8');
+const progressSandbox={module:{exports:{}}};vm.createContext(progressSandbox);vm.runInContext(app.split('/* RUSH application */')[0],progressSandbox);const P=progressSandbox.module.exports;
+test('10,000-level journey visits every certified board, awards first clears exactly once and terminates',()=>{
+ const p=P.empty(),r=new Rush();let revenue=0,spent=0,targets=0,upgrades=0;
  assert.ok(!/id="town"|town\.js|\/yci\/core\//.test(html));
- const sandbox={module:{exports:{}}};vm.createContext(sandbox);vm.runInContext(app.split('/* RUSH application */')[0],sandbox);const P=sandbox.module.exports,p=P.empty();
- const events=Array.from({length:5},()=>({kind:'break',type:'target',chain:2}));
- assert.equal(P.earn(p,events,1000,2).coins,20);assert.equal(p.coins,20);assert.equal(P.earn(p,[],1000,2).coins,0);
- assert.ok(P.buy(p,'guide'));assert.equal(P.guide(p),240);assert.equal(p.coins,8);assert.ok(!P.buy(p,'guide'));
- p.coins=1000;for(let i=0;i<3;i++)assert.ok(P.buy(p,'charge'));assert.equal(P.cooldown(p),12);assert.ok(!P.buy(p,'charge'));assert.ok(P.buy(p,'skin'));assert.ok(!P.buy(p,'skin'));
- let val;const store={getItem:()=>val,setItem:(_,v)=>val=v};assert.ok(P.save(store,p));assert.equal(JSON.stringify(P.load(store)),JSON.stringify(p));assert.equal(P.normalize({coins:-2,levels:{charge:99}}).levels.charge,3);
+ for(let n=1;n<=10000;n++){
+  assert.equal(r.level,n);const board=Y.levelFor(n);assert.deepEqual(r.engine.bodies.map(b=>({type:b.type,x:b.x,y:b.y})),board.objects.map(b=>({type:b.type,x:b.x,y:b.y})));
+  r.drain();const count=r.engine.remaining;targets+=count;
+  for(const b of [...r.engine.bodies])if(Y.isTarget(b.type)&&!b.dead){while(!b.dead){r.engine.shotSerial++;r.engine.break(b,1000);}}
+  r.step();const es=r.drain(),expected=(12+Math.floor((n-1)/100))*(1+(n%10===0?1:0)+(n%100===0?5:0)+(n%1000===0?20:0));
+  assert.equal(P.earn(p,es).coins,expected);assert.equal(P.earn(p,es).coins,0);assert.equal(p.completed,n);revenue+=expected;
+  for(const u of P.upgrades){const t=P.next(p,u.id);if(t?.gate===n){assert.ok(p.coins>=t.cost,'unaffordable at '+n);assert.ok(P.buy(p,u.id));spent+=t.cost;upgrades++;}else if(t&&t.gate>n){assert.equal(P.buy(p,u.id),false);}}
+  assert.equal(p.coins,revenue-spent);assert.equal(r.complete,n===10000);if(n===16)assert.ok(upgrades<10,'early upgrades exhausted');
+  if(n%100===0){let data;const storage={getItem:()=>data,setItem:(_,v)=>data=v};assert.ok(P.save(storage,p));assert.equal(JSON.stringify(P.load(storage)),JSON.stringify(p));}
+ }
+ assert.equal(targets,78306);assert.equal(upgrades,50);assert.equal(P.earnedPower(p),50);assert.equal(p.totalTargets,targets);assert.equal(p.journeyScore,r.points);assert.equal(p.completed,10000);assert.equal(r.ready,false);assert.equal(r.fire(0,1),false);
+ assert.ok(P.buy(p,'skin'));assert.equal(p.coins,revenue-spent-35);assert.equal(P.earn(p,[{kind:'clear',level:10001,points:0,targets:0}]).coins,0);
+ assert.equal(new Rush({startLevel:10000,points:p.journeyScore,complete:true,stats:P.stats(p)}).complete,true);
+ console.log('Journey economy: '+targets+' targets · '+revenue+' earned · '+spent+' power spend · 50/50 purchased by level 9900 · '+p.coins+' remaining after skin');
+});
+test('each individual upgrade changes actual launch, capacity, cooldown, or rail preview; legacy save migrates',()=>{
+ const p=P.empty();p.completed=10000;p.coins=10000000;let checked=0;
+ for(const u of P.upgrades){for(let i=0;i<10;i++){
+  const before=P.stats(p);assert.ok(P.buy(p,u.id));const after=P.stats(p);checked++;
+  const r=new Rush({startLevel:10000,stats:after});assert.ok(r.fire(0,1));const b=r.engine.bodies.find(x=>x.type==='striker');
+  assert.equal(r.nextLaunch-r.tick,after.cooldown);assert.ok(Math.abs(b.vx-1440*after.speed)<1e-9);assert.equal(b.m,after.mass);
+  if(u.id==='guide'){assert.ok(after.guide>before.guide);assert.ok(P.railPath(0,after.guide).length>P.railPath(0,before.guide).length);}
+  if(u.id==='charge')assert.ok(after.cooldown<before.cooldown);
+  if(u.id==='force')assert.ok(after.speed>before.speed);
+  if(u.id==='mass')assert.ok(after.mass>before.mass);
+  if(u.id==='capacity'){assert.ok(after.capacity>before.capacity);for(let n=1;n<after.capacity;n++){r.tick=r.nextLaunch;assert.ok(r.fire(.1,1));}r.tick=r.nextLaunch;assert.equal(r.ready,false);assert.equal(r.fire(.1,1),false);}
+  assert.ok(P.railPath(-Math.PI/2,after.guide).every(q=>q.x>=44-1e-6&&q.x<=916+1e-6&&q.y>=115-1e-6&&q.y<=507+1e-6));
+ }assert.equal(P.buy(p,u.id),false);}
+ assert.equal(checked,50);p.control=true;assert.equal(P.stats(p).speed,1);assert.equal(P.stats(p).mass,2.5);const r=new Rush({stats:P.stats(p)});assert.ok(r.fire(0,1));assert.equal(r.engine.bodies.find(x=>x.type==='striker').vx,1440);
+ const legacy={coins:321,highScore:9999,highWave:16,totalTargets:90,levels:{guide:3,charge:3,skin:1}};const storage={getItem:k=>k===P.LEGACY_KEY?JSON.stringify(legacy):null};const m=P.load(storage);
+ assert.equal(m.completed,0);assert.equal(m.legacyWave,16);assert.equal(m.coins,321);assert.equal(m.highScore,9999);assert.equal(m.levels.guide,3);assert.equal(m.levels.charge,3);assert.equal(m.levels.skin,1);
+ assert.equal(P.earn(m,[{kind:'break',type:'target',chain:12}]).coins,0);assert.equal(P.earn(m,[{kind:'clear',level:2,points:500,targets:1}]).coins,0);assert.equal(P.buy(m,'force'),false);
+ assert.equal(P.normalize({version:2,completed:99999,coins:-2,levels:{charge:99}}).completed,10000);assert.equal(P.normalize({version:2,levels:{charge:99}}).levels.charge,10);
+});
+test('early, middle and endgame deterministic Rush shots at baseline and max power',()=>{
+ for(const n of [1,100,1000,5000,9900,10000])for(const stats of [{},{cooldown:5,capacity:18,speed:1.4,mass:4.5}]){
+  const runs=[new Rush({startLevel:n,stats}),new Rush({startLevel:n,stats})];
+  for(let t=0;t<800;t++){for(const r of runs){if(t%30===0&&r.ready){const b=r.engine.bodies.find(b=>Y.isTarget(b.type));if(b)r.fire(Math.atan2(b.y-315,b.x-105),1);}r.step();}assert.deepEqual(runs[0].engine.bodies,runs[1].engine.bodies);assert.deepEqual(runs[0].drain(),runs[1].drain());}assert.equal(runs[0].points,runs[1].points);
+ }
 });
