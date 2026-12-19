@@ -54,3 +54,15 @@ test('each district has an independently accessible direct shot at full power',(
  const positions=[...jobs.filter(j=>j.id).map(j=>({loc:j.loc,x:j.x,y:j.y})),{loc:'manager',x:700,y:465}];
  for(const target of positions){const e=new Y.Engine();for(const j of positions)e.add('target',j.x,j.y,{job:j.loc});e.startShot(Math.atan2(target.y-315,target.x-105),1);for(let n=0;n<240;n++){e.advanceShot();let breaks=e.drain().filter(x=>x.kind==='break');if(breaks.length){assert.equal(breaks[0].id,positions.indexOf(target)+1);assert.ok(Math.hypot(breaks[0].x-target.x,breaks[0].y-target.y)<15,target.loc+' intercepted');break;}if(n===239)assert.fail('Missed '+target.loc);}}
 });
+
+test('Rush rewards, upgrades and saves are isolated from engine and town ledger',()=>{
+ const folder=require('node:path').resolve(__dirname,'../games/your-engine-lab');
+ const app=fs.readFileSync(folder+'/app.js','utf8'),html=fs.readFileSync(folder+'/index.html','utf8');
+ assert.ok(!/id="town"|town\.js|\/yci\/core\//.test(html));
+ const sandbox={module:{exports:{}}};vm.createContext(sandbox);vm.runInContext(app.split('/* RUSH application */')[0],sandbox);const P=sandbox.module.exports,p=P.empty();
+ const events=Array.from({length:5},()=>({kind:'break',type:'target',chain:2}));
+ assert.equal(P.earn(p,events,1000,2).coins,20);assert.equal(p.coins,20);assert.equal(P.earn(p,[],1000,2).coins,0);
+ assert.ok(P.buy(p,'guide'));assert.equal(P.guide(p),240);assert.equal(p.coins,8);assert.ok(!P.buy(p,'guide'));
+ p.coins=1000;for(let i=0;i<3;i++)assert.ok(P.buy(p,'charge'));assert.equal(P.cooldown(p),12);assert.ok(!P.buy(p,'charge'));assert.ok(P.buy(p,'skin'));assert.ok(!P.buy(p,'skin'));
+ let val;const store={getItem:()=>val,setItem:(_,v)=>val=v};assert.ok(P.save(store,p));assert.equal(JSON.stringify(P.load(store)),JSON.stringify(p));assert.equal(P.normalize({coins:-2,levels:{charge:99}}).levels.charge,3);
+});
