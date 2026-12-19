@@ -60,3 +60,14 @@ body:is([data-mode=rush],[data-mode=play]) .foot{border:0}
 .levelDetails #hint{font-size:13px}
 @media(max-width:700px){#modeName{font-size:clamp(18px,5vw,25px)}}
 @media(max-height:500px) and (orientation:landscape){#modeName{font-size:22px}}
+
+/* The smallest handset keeps the action row full-width while the arena fits
+   the safe viewport; reserve room for header, HUD, title and touch targets. */
+@media(max-width:360px) and (orientation:portrait){
+ body:is([data-mode=rush],[data-mode=play]) .shell{position:relative;max-width:100%;padding:8px 10px max(8px,env(safe-area-inset-bottom))}
+ body:is([data-mode=rush],[data-mode=play]) .heading,
+ body:is([data-mode=rush],[data-mode=play]) #rushControls{width:100%}
+ body:is([data-mode=rush],[data-mode=play]) .game{width:min(100%,calc((100dvh - 224px - env(safe-area-inset-bottom,0px))*7/12))}
+ body:is([data-mode=rush],[data-mode=play]) .brand{min-width:0}
+ body:is([data-mode=rush],[data-mode=play]) #modeName{font-size:18px;white-space:nowrap}
+}
