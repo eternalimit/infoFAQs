@@ -107,3 +107,10 @@ test('actual finite-ammo RUSH replay clears every one of the 10,000 boards using
   assert.equal(r.complete||r.level===n+1,true,'actual clear '+n);const es=r.drain();const clear=es.filter(e=>e.kind==='clear');assert.equal(clear.length,1,'clear count '+n);assert.ok(clear[0].spent<=board.shots);assert.ok(clear[0].medals>=2);energy+=P.earn(p,es).coins;
  }assert.equal(targets,78306);assert.equal(fired,35387);assert.equal(p.completed,10000);assert.equal(energy,720450);assert.equal(r.complete,true);assert.ok(!r.fire(0,1));assert.ok(p.medals>=20000);console.log('ACTUAL finite-ammo RUSH:',fired,'shots,',targets,'targets, 10000 clears,',p.medals,'stars,',p.perfectClears,'perfect');
 });
+
+
+test('early Rush cover retains certified finite-ammo routes and actual hint hits',()=>{
+ const {evolvedBoard,findHint}=require('../games/your-engine-lab/rush.js');
+ for(let n=1;n<=1000;n++){const board=evolvedBoard(n),count=board.objects.filter(o=>o.type==='wall'||o.type==='crate').length;assert.ok(count>=(n===1?0:n<=5?2:n<=15?3:4),'early cover '+n);assert.ok(Y.certify(board),'solvable '+n);
+ if(n<=100){const rush=new Rush({startLevel:n,evolution:true,stats:{standard:true}}),before=rush.engine.remaining,hint=findHint(rush);assert.ok(hint,'hint '+n);assert.ok(rush.fire(hint.angle,hint.power));let armor=0;while(rush.engine.shot&&rush.level===n){rush.step();armor+=rush.drain().filter(e=>e.kind==='armor').length;}assert.ok(rush.level>n||rush.engine.remaining<before||armor,'actual hint hit '+n);}}
+});
