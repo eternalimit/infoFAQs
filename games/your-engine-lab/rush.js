@@ -6,15 +6,15 @@ const SHOTS=Object.freeze({
  normal:Object.freeze({name:'Standard',cost:1,count:1,gate:1}),
  heavy:Object.freeze({name:'Heavy',cost:2,count:1,gate:1}),
  split:Object.freeze({name:'Split',cost:2,count:2,gate:1}),
- pierce:Object.freeze({name:'Pierce',cost:2,count:1,gate:100}),
- pulse:Object.freeze({name:'Pulse',cost:3,count:1,gate:1000})
+ pierce:Object.freeze({name:'Pierce',cost:2,count:1,gate:15}),
+ pulse:Object.freeze({name:'Pulse',cost:3,count:1,gate:35})
 });
 const bounded=(v,min,max,fallback)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
 function ammoFor(board,reserve=0){return board.shots+Math.floor((Math.round(bounded(reserve,0,10,0))+(board.id%2===0?1:0))/2);}
 const ERAS=['First strike','Patrol','Guard','Crossfire','Evasion','Fortress','Pressure','Sentinel','Overdrive','Ascension'];
 function director(n,genesis=false){
- const era=Math.floor((n-1)/1000),boss=n%(genesis?10:100)===0;
- return {era,eraName:ERAS[era],boss,patrols:genesis?3:era===0?(n>=50?1:0):Math.min(3,1+Math.floor(era/3)),patrolSpeed:12+era*5+(genesis?12:0),patrolRange:18+Math.min(era,6)*3,evasion:genesis||era>=4,horizontal:genesis||era>=7,magazine:3,unlocks:Object.keys(SHOTS).filter(k=>genesis||n>=SHOTS[k].gate)};
+ const era=Math.floor((n-1)/1000),boss=n%10===0;
+ return {era,eraName:ERAS[era],boss,patrols:genesis?3:era===0?(n>=5?1:0):Math.min(3,1+Math.floor(era/3)),patrolSpeed:(n<20&&!genesis?7:12)+era*5+(genesis?12:0),patrolRange:(n<20&&!genesis?12:18)+Math.min(era,6)*3,evasion:genesis||era>=4,horizontal:genesis||era>=7,magazine:3,unlocks:Object.keys(SHOTS).filter(k=>genesis||n>=SHOTS[k].gate)};
 }
 // Extra early cover is accepted only if the existing board's finite-ammo solution still wins.
 function earlyCover(board){
@@ -37,11 +37,27 @@ function earlyCover(board){
  }
  return result;
 }
+// Introduce bank shots before the usual level-6 ricochet lesson, then repeat them.
+function earlyRicochet(board){
+ if(board.id>1000||board.id%10!==3)return board;
+ for(const goal of board.goals.filter(g=>g.bank===null&&g.type==='target').sort((a,b)=>a.y-b.y)){
+  for(const bank of [goal.y<315?115:507,goal.y<315?507:115]){
+   for(const x of [285,300,315,330,265]){
+    const y=Math.round(315+(goal.y-315)*(x-105)/(goal.x-105)),wall={type:'wall',x,y};
+    if(board.objects.some(o=>Math.hypot(o.x-x,o.y-y)<Y.TYPES[o.type].r+Y.TYPES.wall.r+3))continue;
+    const trial={...board,objects:[...board.objects,wall],goals:board.goals.map(g=>g===goal?{...g,bank}:g),name:'Ricochet challenge',hint:'Bank off the rail to bypass the steel barrier.'};
+    if(Y.certify(trial))return trial;
+   }
+  }
+ }
+ return board;
+}
 function evolvedBoard(n,genesis=false){
  const d=director(n,genesis),base=levelFor(n);
  // Genesis explores a different certified variant when one is available.
  let board=base;
  if(genesis){const alt=Y.candidate(n,(base.variant+1)%1296);if(alt&&Y.certify(alt))board=alt;}
+ board=earlyRicochet(board);
  if(d.boss){
   // Promote a real target to a shielded sentinel, retaining a certified route.
   for(const target of board.objects.filter(o=>o.type==='target').sort((a,b)=>a.x-b.x)){
@@ -110,6 +126,6 @@ function findHint(rush){
  }
  return best;
 }
-return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,director,evolvedBoard,findHint,earlyCover};
+return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,director,evolvedBoard,findHint,earlyCover,earlyRicochet};
 });
 
