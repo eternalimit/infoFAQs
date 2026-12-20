@@ -114,3 +114,17 @@ test('early Rush cover retains certified finite-ammo routes and actual hint hits
  for(let n=1;n<=1000;n++){const board=evolvedBoard(n),count=board.objects.filter(o=>o.type==='wall'||o.type==='crate').length;assert.ok(count>=(n===1?0:n<=5?2:n<=15?3:4),'early cover '+n);assert.ok(Y.certify(board),'solvable '+n);
  if(n<=100){const rush=new Rush({startLevel:n,evolution:true,stats:{standard:true}}),before=rush.engine.remaining,hint=findHint(rush);assert.ok(hint,'hint '+n);assert.ok(rush.fire(hint.angle,hint.power));let armor=0;while(rush.engine.shot&&rush.level===n){rush.step();armor+=rush.drain().filter(e=>e.kind==='armor').length;}assert.ok(rush.level>n||rush.engine.remaining<before||armor,'actual hint hit '+n);}}
 });
+
+test('early ricochet, moving targets, guardians and unlocks use live mechanics',()=>{
+ const {evolvedBoard,director,findHint}=require('../games/your-engine-lab/rush.js');
+ const ricochet=evolvedBoard(3);assert.equal(ricochet.name,'Ricochet challenge');assert.ok(ricochet.goals.some(g=>g.bank!==null));assert.ok(Y.certify(ricochet));
+ const moving=new Rush({startLevel:5,evolution:true});const target=moving.engine.bodies.find(b=>b.patrol);assert.ok(target);const y=target.y;step(moving,120);assert.notEqual(target.y,y);
+ assert.ok(!director(4).patrols);for(let n=10;n<=1000;n+=10)assert.ok(evolvedBoard(n).bossTarget,'guardian '+n);
+ for(const [n,kind,expected] of [[14,'pierce',false],[15,'pierce',true],[34,'pulse',false],[35,'pulse',true]]){const r=new Rush({startLevel:n,evolution:true});assert.equal(r.availableShots.includes(kind),expected);const p=P.empty();p.completed=n-1;assert.equal(P.isUnlocked(p,kind),expected);}
+});
+test('daily objective rewards, perfect bonuses and consecutive-day streaks persist without duplicate payouts',()=>{
+ const p=P.empty();const clear=n=>({kind:'clear',level:n,medals:3,targets:4,points:n*100,boss:n%10===0});
+ const a=P.earnEngaged(p,[clear(1),clear(2),clear(3)],21000);assert.equal(a.dailyBonus,25);assert.equal(a.skill,3);assert.equal(p.daily.streak,1);assert.equal(P.earnEngaged(p,[clear(3)],21000).coins,0);
+ assert.equal(P.earnEngaged(p,[clear(4),clear(5)],21001).dailyBonus,30);assert.equal(P.earnEngaged(p,[clear(6),clear(7)],21002).dailyBonus,35);assert.equal(p.daily.streak,3);
+ const restored=P.normalize(JSON.parse(JSON.stringify(p)));assert.equal(restored.daily.streak,3);assert.equal(P.earnEngaged(restored,[clear(8)],21001).dailyBonus,0);assert.equal(P.earnEngaged(restored,[clear(9),clear(10)],21005).dailyBonus,25);assert.equal(restored.daily.streak,1);assert.equal(restored.guardianClears,1);assert.equal(P.normalize({version:2,completed:120}).guardianClears,1);
+});
