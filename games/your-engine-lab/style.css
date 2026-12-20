@@ -71,3 +71,42 @@ body:is([data-mode=rush],[data-mode=play]) .foot{border:0}
  body:is([data-mode=rush],[data-mode=play]) .brand{min-width:0}
  body:is([data-mode=rush],[data-mode=play]) #modeName{font-size:18px;white-space:nowrap}
 }
+
+/* Gear shop only: the game surface and all other dialogs retain their existing layout. */
+#upgradeDialog{width:min(94vw,570px);padding:0;max-height:90dvh;border-radius:24px;background:#18152c;border:1px solid #76649d;overscroll-behavior:contain;scrollbar-width:thin}
+#upgradeDialog .shopHead{position:sticky;top:0;z-index:2;padding:18px 18px 9px;background:#211b37;box-shadow:0 10px 22px #120e23b0}
+#upgradeDialog .mapHeader{margin-bottom:14px}
+#upgradeDialog h2{font-size:25px;font-weight:900;letter-spacing:-.6px}
+#upgradeDialog #upgradeClose{min-width:44px;min-height:44px;background:#352c50;border-color:#665785;border-radius:14px;font-size:23px}
+#upgradeDialog .shopWallet{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 15px;border:1px solid #8b7644;border-radius:16px;background:linear-gradient(118deg,#493a48,#2c2840)}
+#upgradeDialog .shopWalletLabel{display:block;color:#d8cbe5;font-size:13px;margin-bottom:3px}
+#upgradeDialog #upgradeBalance{display:block;color:#ffe096;font-size:clamp(20px,5vw,28px);font-weight:900;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+#upgradeDialog #shopProgress{max-width:110px;font-size:12px;line-height:1.4;color:#c7b9df;text-align:right}
+#upgradeDialog #shopTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:13px;padding:4px;background:#151226;border-radius:13px}
+#upgradeDialog #shopTabs button{min-height:44px;border:0;border-radius:10px;color:#c9bedf;background:transparent;font-size:14px;padding:8px 3px}
+#upgradeDialog #shopTabs button[aria-pressed=true]{background:#55416d;color:#fff;box-shadow:0 2px 7px #110b22;font-weight:900}
+#upgradeDialog #upgradeStatus{font-size:13px;color:#9aecd5;min-height:1em;margin:6px 0 0}
+#upgradeDialog #upgradeList,#upgradeDialog #missionList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:15px 18px 20px}
+#upgradeDialog .gearCard{display:flex;flex-direction:column;gap:10px;padding:13px;background:linear-gradient(145deg,#332947,#231d37);border:1px solid #6d5a865c;border-radius:16px;min-width:0}
+#upgradeDialog .gearCard[data-state=ready]{border-color:#ac915e;background:linear-gradient(145deg,#3e324a,#281e3a)}
+#upgradeDialog .gearCard[data-state=equipped]{border-color:#75dcb6}
+#upgradeDialog .gearCard[data-state=locked]{background:#272139}
+#upgradeDialog .gearTop{display:flex;align-items:center;gap:10px}
+#upgradeDialog .gearIcon{width:54px;height:54px;flex:none;aspect-ratio:1;object-fit:contain;cursor:default;border:1px solid #bfb0f32b;border-radius:14px;background:#17142d;touch-action:auto}
+#upgradeDialog .gearCopy{min-width:0}
+#upgradeDialog .gearName{font-size:17px;font-weight:900;line-height:1.1;color:#f8f3ff}
+#upgradeDialog .gearDesc{font-size:13px;line-height:1.32;color:#c6bbd7;margin:4px 0 0}
+#upgradeDialog .gearRanks{display:flex;flex-direction:column;gap:5px}
+#upgradeDialog .gearTag{align-self:flex-start;color:#d0c5ea;font-size:12px;font-weight:750}
+#upgradeDialog .gearProgress{width:100%;height:7px;appearance:none;border:0;border-radius:999px;background:#171429;overflow:hidden;accent-color:#b596ff}
+#upgradeDialog .gearProgress::-webkit-progress-bar{background:#171429;border-radius:999px}#upgradeDialog .gearProgress::-webkit-progress-value{background:#b596ff;border-radius:999px}#upgradeDialog .gearProgress::-moz-progress-bar{background:#b596ff;border-radius:999px}
+#upgradeDialog .gearCompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#upgradeDialog .gearValue{padding:7px 8px;background:#1b172e;border-radius:9px;min-width:0}
+#upgradeDialog .gearValue small{display:block;font-size:11px;color:#b7accb;margin-bottom:2px}
+#upgradeDialog .gearValue strong{display:block;font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+#upgradeDialog .nextValue{background:#283b3c;color:#a7fbe0}
+#upgradeDialog .gearAction{display:block;margin-top:auto;min-height:44px;padding:10px 8px;border-radius:11px;border:1px solid #a3803d;background:linear-gradient(135deg,#ffe29b,#f4c365);color:#251d32;font-size:13px;line-height:1.2;font-weight:900;white-space:normal}
+#upgradeDialog .gearAction:disabled{opacity:1;border-color:#514565;background:#342b48;color:#c4b6d2}
+#upgradeDialog .gearCard[data-state=equipped] .gearAction:disabled{background:#294a47;color:#b2f4de;border-color:#549e87}
+#upgradeDialog #missionList>.gearDesc{grid-column:1/-1}
+@media(max-width:480px){#upgradeDialog .shopHead{padding:13px 12px 7px}#upgradeDialog #upgradeList,#upgradeDialog #missionList{grid-template-columns:1fr;padding:12px;gap:9px}#upgradeDialog .gearCard{padding:11px;gap:8px}#upgradeDialog .gearName{font-size:16px}#upgradeDialog .gearIcon{width:48px;height:48px}#upgradeDialog .gearCompare{grid-template-columns:1fr 1fr}#upgradeDialog .shopWallet{padding:9px 12px}#upgradeDialog .mapHeader{margin-bottom:9px}#upgradeDialog #upgradeStatus{margin:4px 0 0}}
