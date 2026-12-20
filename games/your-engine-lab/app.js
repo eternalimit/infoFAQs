@@ -18,9 +18,10 @@ const upgrades=tracks.map(t=>({...t,tiers:[],values:t.stats.map(x=>t.id==='mass'
 let last=0;for(let i=0;i<gates.length;i++){const gate=gates[i],u=upgrades[i%upgrades.length];u.tiers.push({gate,cost:Math.max(1,Math.floor((cumulative[gate]-cumulative[last])*.88))});last=gate;}
 const cosmetic={id:'skin',name:'Solar striker',desc:'Gold striker and trail. Cosmetic only.',values:['Ion blue','Solar gold'],tiers:[{gate:1,cost:35}]};
 const all=[...upgrades,cosmetic];
-const LOADOUT=Object.freeze({normal:{name:'Standard',desc:'Reliable all-round shot.',gate:1,cost:1},heavy:{name:'Heavy',desc:'A heavier striker for stronger impacts.',gate:1,cost:2},split:{name:'Split',desc:'Two strikers spread across the arena.',gate:1,cost:2},pierce:{name:'Pierce',desc:'Break armor with one impact.',gate:100,cost:2},pulse:{name:'Pulse',desc:'Send a shockwave through nearby targets.',gate:1000,cost:3}});
-const empty=()=>({version:2,coins:0,hintsUsed:0,preferredShot:'normal',skinEquipped:false,completed:0,journeyScore:0,highScore:0,legacyWave:0,genesisStarted:false,genesisCompleted:0,genesisScore:0,genesisMedals:0,genesisPerfect:0,totalTargets:0,control:false,medals:0,perfectClears:0,levels:{guide:0,charge:0,force:0,capacity:0,mass:0,skin:0}});
-function normalize(raw){const v=empty();if(!raw||typeof raw!=='object')return v;for(const k of ['coins','highScore','totalTargets','hintsUsed'])v[k]=int(raw[k]);if(raw.version===2){v.completed=int(raw.completed,LIMIT);v.journeyScore=int(raw.journeyScore);v.legacyWave=int(raw.legacyWave);v.control=raw.control===true;v.genesisStarted=v.completed===LIMIT&&raw.genesisStarted===true;v.genesisCompleted=v.genesisStarted?int(raw.genesisCompleted,LIMIT):0;v.genesisScore=v.genesisStarted?int(raw.genesisScore):0;v.genesisMedals=v.genesisStarted?int(raw.genesisMedals,30000):0;v.genesisPerfect=v.genesisStarted?int(raw.genesisPerfect,LIMIT):0;v.medals=int(raw.medals,30000);v.perfectClears=int(raw.perfectClears,10000);for(const u of all)v.levels[u.id]=int(raw.levels?.[u.id],u.tiers.length);}else{v.legacyWave=int(raw.highWave);v.levels.guide=int(raw.levels?.guide,3);v.levels.charge=int(raw.levels?.charge,3);v.levels.skin=int(raw.levels?.skin,1);}v.highScore=Math.max(v.highScore,v.journeyScore);v.preferredShot=isUnlocked(v,raw.preferredShot)?raw.preferredShot:'normal';v.skinEquipped=v.levels.skin>0&&raw.skinEquipped!==false;return v;}
+const LOADOUT=Object.freeze({normal:{name:'Standard',desc:'Reliable all-round shot.',gate:1,cost:1},heavy:{name:'Heavy',desc:'A heavier striker for stronger impacts.',gate:1,cost:2},split:{name:'Split',desc:'Two strikers spread across the arena.',gate:1,cost:2},pierce:{name:'Pierce',desc:'Break armor with one impact.',gate:15,cost:2},pulse:{name:'Pulse',desc:'Send a shockwave through nearby targets.',gate:35,cost:3}});
+const empty=()=>({version:2,coins:0,hintsUsed:0,guardianClears:0,genesisGuardianClears:0,daily:{day:-1,progress:0,claimed:false,lastCompleted:-1,streak:0},preferredShot:'normal',skinEquipped:false,completed:0,journeyScore:0,highScore:0,legacyWave:0,genesisStarted:false,genesisCompleted:0,genesisScore:0,genesisMedals:0,genesisPerfect:0,totalTargets:0,control:false,medals:0,perfectClears:0,levels:{guide:0,charge:0,force:0,capacity:0,mass:0,skin:0}});
+function normalize(raw){const v=empty();if(!raw||typeof raw!=='object')return v;for(const k of ['coins','highScore','totalTargets','hintsUsed'])v[k]=int(raw[k]);if(raw.version===2){v.completed=int(raw.completed,LIMIT);v.journeyScore=int(raw.journeyScore);v.legacyWave=int(raw.legacyWave);v.control=raw.control===true;v.genesisStarted=v.completed===LIMIT&&raw.genesisStarted===true;v.genesisCompleted=v.genesisStarted?int(raw.genesisCompleted,LIMIT):0;v.genesisScore=v.genesisStarted?int(raw.genesisScore):0;v.genesisMedals=v.genesisStarted?int(raw.genesisMedals,30000):0;v.genesisPerfect=v.genesisStarted?int(raw.genesisPerfect,LIMIT):0;v.medals=int(raw.medals,30000);v.perfectClears=int(raw.perfectClears,10000);for(const u of all)v.levels[u.id]=int(raw.levels?.[u.id],u.tiers.length);}else{v.legacyWave=int(raw.highWave);v.levels.guide=int(raw.levels?.guide,3);v.levels.charge=int(raw.levels?.charge,3);v.levels.skin=int(raw.levels?.skin,1);}v.guardianClears=Number.isSafeInteger(raw.guardianClears)?int(raw.guardianClears,Math.floor(v.completed/10)):Math.floor(v.completed/100);v.genesisGuardianClears=Number.isSafeInteger(raw.genesisGuardianClears)?int(raw.genesisGuardianClears,Math.floor(v.genesisCompleted/10)):Math.floor(v.genesisCompleted/10);
+ const d=raw.daily;if(d&&typeof d==='object'){v.daily.day=dayIndex(d.day);v.daily.lastCompleted=dayIndex(d.lastCompleted);v.daily.progress=int(d.progress,100);v.daily.claimed=d.claimed===true&&v.daily.day>=0&&v.daily.lastCompleted===v.daily.day;v.daily.streak=int(d.streak,20000);if(v.daily.lastCompleted>v.daily.day)v.daily={day:-1,progress:0,claimed:false,lastCompleted:-1,streak:0};}v.highScore=Math.max(v.highScore,v.journeyScore);v.preferredShot=isUnlocked(v,raw.preferredShot)?raw.preferredShot:'normal';v.skinEquipped=v.levels.skin>0&&raw.skinEquipped!==false;return v;}
 function load(storage){try{const modern=storage.getItem(KEY);return normalize(JSON.parse(modern||storage.getItem(LEGACY_KEY)||'null'))}catch{return empty()}}
 function save(storage,p){try{storage.setItem(KEY,JSON.stringify(p));return true}catch{return false}}
 const HINT_COSTS=[0,5,10,20,40,80];
@@ -35,10 +36,37 @@ function startingShot(p,ammo,available){const k=p.preferredShot;return isUnlocke
 function earnedPower(p){return upgrades.reduce((sum,u)=>sum+p.levels[u.id],0);}
 function nextGate(p){const future=upgrades.map(u=>next(p,u.id)).filter(Boolean);return future.length?Math.min(...future.map(t=>t.gate)):null;}
 function earn(p,events){let coins=0;const cleared=[],milestones=[];for(const e of events){if(e.kind!=='clear'||e.level>LIMIT)continue;if(e.genesis){if(!p.genesisStarted||p.completed!==LIMIT||e.level!==p.genesisCompleted+1)continue;p.genesisCompleted=e.level;p.genesisScore=Math.max(p.genesisScore,int(e.points));if(Number.isInteger(e.medals)&&e.medals>=1&&e.medals<=3){p.genesisMedals+=e.medals;if(e.medals===3)p.genesisPerfect++;}const r=payout(e.level);p.coins+=r;coins+=r;cleared.push(e.level);continue;}if(e.level!==p.completed+1)continue;p.completed=e.level;if(Number.isInteger(e.medals)&&e.medals>=1&&e.medals<=3){p.medals+=e.medals;if(e.medals===3)p.perfectClears++;}const r=payout(e.level);p.coins+=r;coins+=r;p.journeyScore=Math.max(p.journeyScore,int(e.points));p.highScore=Math.max(p.highScore,p.journeyScore);p.totalTargets+=int(e.targets);cleared.push(e.level);if(e.level%1000===0)milestones.push('World '+e.level/1000+' complete');else if(e.level%100===0)milestones.push('Chapter '+e.level/100+' complete');else if(e.level%10===0)milestones.push('Level '+e.level+' milestone');}return {coins,cleared,milestones};}
+const dayIndex=n=>Number.isSafeInteger(n)&&n>=0&&n<1000000?n:-1;
+const utcDay=()=>Math.floor(Date.now()/86400000);
+const DAILY=[{label:'Clear 3 levels',goal:3,type:'clear'},{label:'Earn 2 perfect clears',goal:2,type:'perfect'},{label:'Break 8 targets',goal:8,type:'targets'}];
+function dailyStatus(p,day=utcDay()){
+ const daySafe=dayIndex(day),d=p.daily,mission=DAILY[Math.max(0,daySafe)%DAILY.length],current=d.day===daySafe;
+ const streak=d.lastCompleted===daySafe||d.lastCompleted===daySafe-1?d.streak:0;
+ const nextStreak=d.lastCompleted===daySafe-1?d.streak+1:1;
+ return {...mission,day:daySafe,progress:current?Math.min(d.progress,mission.goal):0,claimed:current&&d.claimed,streak,reward:25+5*Math.min(7,nextStreak-1),blocked:daySafe<0||daySafe<d.day};
+}
+function addDaily(p,e,day){
+ const m=dailyStatus(p,day),d=p.daily;if(m.blocked||m.claimed)return 0;
+ if(d.day!==m.day){d.day=m.day;d.progress=0;d.claimed=false;}
+ d.progress=Math.min(m.goal,d.progress+(m.type==='clear'?1:m.type==='perfect'?(e.medals===3?1:0):int(e.targets,100)));
+ if(d.progress<m.goal)return 0;
+ d.streak=d.lastCompleted===m.day-1?d.streak+1:1;d.lastCompleted=m.day;d.claimed=true;p.coins+=m.reward;return m.reward;
+}
+// Award only on accepted first clears. Existing base payouts and power prices are untouched.
+function earnEngaged(p,events,day=utcDay()){
+ const result={coins:0,cleared:[],milestones:[],skill:0,dailyBonus:0};
+ for(const e of events){const base=earn(p,[e]);if(!base.cleared.length)continue;
+  result.coins+=base.coins;result.cleared.push(...base.cleared);result.milestones.push(...base.milestones);
+  if(e.boss){if(e.genesis)p.genesisGuardianClears++;else p.guardianClears++;}
+  const skill=e.level>=3&&e.medals===3?3:0;p.coins+=skill;result.skill+=skill;result.coins+=skill;
+  const daily=addDaily(p,e,day);result.dailyBonus+=daily;result.coins+=daily;
+ }
+ return result;
+}
 function stats(p){const at=(id)=>tracks.find(x=>x.id===id).stats[p.levels[id]];return {guide:at('guide'),cooldown:at('charge'),speed:p.control?1:at('force')/100,capacity:at('capacity'),mass:p.control?2.5:at('mass')/100,standard:p.control};}
 function milestones(p){const completed=p.genesisStarted?p.genesisCompleted:p.completed;return [10,100,1000].map(step=>{const goal=Math.min(LIMIT,(Math.floor(completed/step)+1)*step);return {label:step===10?'10-level milestone':step===100?'Chapter milestone':'World milestone',goal,reward:baseReward(goal)*(step===10?1:step===100?5:20),done:completed===LIMIT};});}
 function railPath(a,d){let x=105,y=315,dx=Math.cos(a),dy=Math.sin(a),out=[];for(let q=20;q<=d;q+=20){let remaining=20;while(remaining>1e-8){const xf=dx>0?(916-x)/dx:dx<0?(44-x)/dx:Infinity,yf=dy>0?(507-y)/dy:dy<0?(115-y)/dy:Infinity;const run=Math.min(remaining,Math.max(0,xf),Math.max(0,yf));x+=dx*run;y+=dy*run;remaining-=run;if(xf<=run+1e-8)dx=-dx;if(yf<=run+1e-8)dy=-dy;}out.push({x,y});}return out;}
-return {KEY,LEGACY_KEY,LIMIT,HINT_COSTS,hintCost,buyHint,upgrades,cosmetic,all,gates,payout,cumulative,empty,normalize,load,save,next,buy,earnedPower,nextGate,earn,stats,milestones,railPath,LOADOUT,isUnlocked,equipShot,equipSkin,startingShot};
+return {KEY,LEGACY_KEY,LIMIT,utcDay,dailyStatus,earnEngaged,HINT_COSTS,hintCost,buyHint,upgrades,cosmetic,all,gates,payout,cumulative,empty,normalize,load,save,next,buy,earnedPower,nextGate,earn,stats,milestones,railPath,LOADOUT,isUnlocked,equipShot,equipSkin,startingShot};
 });
 
 /* RUSH application */
@@ -58,7 +86,7 @@ $('menuOpen').onclick=()=>{aim=null;updateHintButton();menu.showModal();};$('men
 const profile=RushProgress.load(localStorage);
 const activeRush=()=>mode==='rush';
 const ready=()=>!paused()&&(activeRush()?rush.canFire(shotKind):!busy&&!outcome);
-function updateHintButton(){const b=$('hintBuy'),cost=RushProgress.hintCost(profile);b.hidden=!activeRush();b.textContent=shotHint?'Show current hint':cost?'Shooting hint · '+cost+' Energy':'Shooting hint · Free';b.disabled=!activeRush()||!rush||!rush.canFire('normal')||!!rush.engine.shot||(!shotHint&&profile.coins<cost);$('hintFeedback').textContent=!b.hidden&&b.disabled&&profile.coins<cost?'Not enough Energy for another hint.':'';}
+function updateHintButton(){updateProgress();const b=$('hintBuy'),cost=RushProgress.hintCost(profile);b.hidden=!activeRush();b.textContent=shotHint?'Show current hint':cost?'Shooting hint · '+cost+' Energy':'Shooting hint · Free';b.disabled=!activeRush()||!rush||!rush.canFire('normal')||!!rush.engine.shot||(!shotHint&&profile.coins<cost);$('hintFeedback').textContent=!b.hidden&&b.disabled&&profile.coins<cost?'Not enough Energy for another hint.':'';}
 $('hintBuy').onclick=()=>{
  if(!activeRush()||!rush)return;if(shotHint){closeMenu();return;}if(profile.coins<RushProgress.hintCost(profile))return;
  const recommendation=YRush.findHint(rush);
@@ -71,8 +99,8 @@ function updateProgress(){
  $('wallet').textContent=profile.coins.toLocaleString();const canUpgrade=RushProgress.all.some(u=>{const t=RushProgress.next(profile,u.id);return t&&profile.completed>=t.gate&&profile.coins>=t.cost;});$('upgradeReady').hidden=!canUpgrade;$('shopOpen').setAttribute('data-ready',canUpgrade);
  $('recordScore').textContent=profile.highScore.toLocaleString();
  const milestone=RushProgress.milestones(profile)[0],gate=RushProgress.nextGate(profile);
- $('missionText').textContent=profile.genesisStarted?(profile.genesisCompleted===10000?'Genesis champion':'Clear Genesis '+milestone.goal.toLocaleString()):profile.completed===10000?'Champion':('Clear level '+milestone.goal.toLocaleString());
- $('missionProgress').max=10;const completed=profile.genesisStarted?profile.genesisCompleted:profile.completed;$('missionProgress').value=completed===10000?10:completed%10;
+ const daily=RushProgress.dailyStatus(profile);$('missionText').textContent=daily.claimed?'Daily complete':daily.label;
+ $('missionProgress').max=daily.goal;$('missionProgress').value=daily.progress;
  $('journeyCount').textContent=profile.genesisStarted?'Genesis '+profile.genesisCompleted.toLocaleString()+' / 10,000':profile.completed.toLocaleString()+' / 10,000 cleared';
  $('powerCount').textContent=RushProgress.earnedPower(profile)+' / 50 upgrades';
  $('nextGate').textContent=gate===null?'All power tiers purchased':gate<=profile.completed?'Upgrade available to build':'Next power unlock: level '+gate.toLocaleString();
@@ -138,9 +166,12 @@ function renderShop(){
   const solar=gearCard(shopIcon('skin',true),'Solar gold','Golden striker and trail. Appearance only.');const owned=profile.levels.skin>0,tier=RushProgress.next(profile,'skin');
   const b=shopButton(owned?(profile.skinEquipped?'Equipped':'Equip'):profile.completed<tier.gate?'Unlock at level '+tier.gate:'Unlock · '+tier.cost+' Energy',owned?profile.skinEquipped:profile.completed<tier.gate||profile.coins<tier.cost);b.dataset.upgrade='skin';b.dataset.equipSkin='solar';b.onclick=()=>{if(owned?RushProgress.equipSkin(profile,true):RushProgress.buy(profile,'skin')){persist();renderShop();setShopStatus('Solar gold equipped.');}};solar.append(b);list.append(solar);
  }else{
+  const daily=RushProgress.dailyStatus(profile),dailyCard=gearCard(shopIcon('skin',true),'Daily challenge',daily.label+' · '+daily.progress+' / '+daily.goal);
+  const dailyBar=element('progress','gearProgress');dailyBar.max=daily.goal;dailyBar.value=daily.progress;dailyBar.setAttribute('aria-label','Daily challenge progress');dailyCard.append(dailyBar,element('span','gearTag',daily.claimed?'Reward claimed':daily.reward+' bonus Energy'),element('p','gearDesc',daily.streak+' day streak · Resets at midnight UTC'));dailyCard.dataset.daily='true';missions.append(dailyCard);
+  const skill=gearCard(shopIcon('guide'),'Perfect clear bonus','Earn 3 extra Energy for each first perfect clear from level 3.');missions.append(skill);
   for(const m of RushProgress.milestones(profile)){const card=gearCard(shopIcon('skin',true),m.label,m.done?'Completed':'Reach level '+m.goal.toLocaleString());card.append(element('span','gearTag',m.done?'Claimed':m.reward+' bonus Energy'));missions.append(card);}
   const completed=profile.genesisStarted?profile.genesisCompleted:profile.completed;
-  const card=gearCard(shopIcon('impact'),'Guardian milestones',Math.floor(completed/(profile.genesisStarted?10:100))+' guardians cleared · '+Math.floor(completed/1000)+' eras completed');missions.append(card);
+  const card=gearCard(shopIcon('impact'),'Guardian milestones',(profile.genesisStarted?profile.genesisGuardianClears:profile.guardianClears)+' guardians cleared · '+Math.floor(completed/1000)+' eras completed');missions.append(card);
   if(profile.legacyWave>1)missions.append(element('p','gearDesc','Previous Rush record: wave '+profile.legacyWave+'. Your energy and purchased upgrades are retained.'));
   missions.append(element('p','gearDesc','Rewards are granted automatically on first clears. No purchase required.'));
  }
@@ -175,7 +206,7 @@ function updateHeader(){document.body?.setAttribute('data-mode',mode);$('modeNam
   $('play').setAttribute('aria-pressed','false');$('build').setAttribute('aria-pressed','false');$('playTools').hidden=true;$('editorTools').hidden=true;
   $('title').textContent=rush.complete?(rush.genesis?'Genesis complete':'Rushshot Champion'):current.name;
   $('levelLabel').textContent=(rush.genesis?'GENESIS ':'LEVEL ')+rush.wave.toLocaleString()+' / 10,000';
-  $('hint').textContent=rush.board.bossTarget?'Break the guardian shield, then clear the yard.':rush.board.director.patrols?'Patrol targets move between shots. Aim carefully.':'Clear all targets.';
+  $('hint').textContent=rush.board.bossTarget?'Break the guardian shield, then clear the yard.':rush.board.name==='Ricochet challenge'?rush.board.hint:rush.board.director.patrols?'Patrol targets move between shots. Aim carefully.':'Clear all targets.';
   $('chapterLabel').textContent=current.title+' · '+current.director.eraName+' · Chapter '+current.chapter+' / 100';
   $('sceneTip').textContent='';
   return;
@@ -256,8 +287,8 @@ for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt
 c.globalAlpha=1;for(let r of ripples){r.life-=dt;r.r+=dt*220;c.globalAlpha=Math.max(0,r.life/r.max);c.strokeStyle=r.color;c.lineWidth=4;c.beginPath();c.arc(r.x,r.y,r.r,0,Math.PI*2);c.stroke();}ripples=ripples.filter(r=>r.life>0);c.globalAlpha=1;for(let t of texts){t.life-=dt;t.y-=dt*45;c.globalAlpha=clamp(t.life*2,0,1);text(t.text,t.x,t.y-15,t.color,17);}texts=texts.filter(t=>t.life>0);c.restore();}
 function tick(now){let dt=Math.min(.15,(now-last)/1000);last=now;time+=dt;if(activeRush()&&!paused()){
  acc+=dt*1.25;while(acc>=1/120){rush.step();acc-=1/120;}
- const events=rush.drain();if(events.some(e=>e.kind==='wave')){shotHint=null;aim=null;current=rush.board;updateHeader();shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);status('Level '+rush.wave.toLocaleString()+' — full ammo restored'+(rush.board.bossTarget?' · Guardian trial':'')+(rush.level===100?' · Pierce unlocked':rush.level===1000?' · Pulse unlocked':'')+'.');tone(620,.18,.07);}
- effects(events);if(events.some(e=>e.kind==='clear'))haptic([18,30,25]);if(events.length){const reward=RushProgress.earn(profile,events);if(reward.cleared.length){persist();const clear=events.filter(e=>e.kind==='clear').at(-1);const msg='✦'.repeat(clear.medals)+' · Level '+clear.level.toLocaleString()+' cleared · +'+reward.coins+' energy';status(msg);$('clearToast').textContent=msg+(clear.boss?' · Guardian defeated':'')+(!rush.genesis&&rush.level===100?' · Pierce unlocked':!rush.genesis&&rush.level===1000?' · Pulse unlocked':!$('upgradeReady').hidden?' · Upgrade ready':'');$('clearToast').hidden=false;toastUntil=time+2.1;}counters();if(rush.complete&&!outcome)finishRush();else if(rush.failed&&!outcome)failRush();} updateAmmo();
+ const events=rush.drain();if(events.some(e=>e.kind==='wave')){shotHint=null;aim=null;current=rush.board;updateHeader();shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);status('Level '+rush.wave.toLocaleString()+' — full ammo restored'+(rush.board.bossTarget?' · Guardian trial':'')+(rush.level===15?' · Pierce unlocked':rush.level===35?' · Pulse unlocked':'')+'.');tone(620,.18,.07);}
+ effects(events);if(events.some(e=>e.kind==='clear'))haptic([18,30,25]);if(events.length){const reward=RushProgress.earnEngaged(profile,events);if(reward.cleared.length){persist();const clear=events.filter(e=>e.kind==='clear').at(-1);const msg='✦'.repeat(clear.medals)+' · Level '+clear.level.toLocaleString()+' cleared · +'+reward.coins+' energy';status(msg);$('clearToast').textContent=msg+(reward.dailyBonus?' · Daily challenge complete':reward.skill?' · Perfect bonus':'')+(clear.boss?' · Guardian defeated':'')+(!rush.genesis&&rush.level===15?' · Pierce unlocked':!rush.genesis&&rush.level===35?' · Pulse unlocked':!$('upgradeReady').hidden?' · Upgrade ready':'');$('clearToast').hidden=false;toastUntil=time+2.1;}counters();if(rush.complete&&!outcome)finishRush();else if(rush.failed&&!outcome)failRush();} updateAmmo();
  }else if(mode==='play'&&busy&&!outcome&&!paused()){acc+=dt*1.25;while(acc>=1/120&&shotState==='active'){shotState=engine.advanceShot();acc-=1/120;}effects(engine.drain());if(shotState==='won'){rest+=dt;if(rest>.48)finish(true);}else if(shotState==='ready'){acc=0;busy=false;if(shots===0)finish(false);else status('Ready for your next shot.');}}if(toastUntil&&time>=toastUntil){$('clearToast').hidden=true;toastUntil=0;}render(dt);requestAnimationFrame(tick);}
 level=unlocked();persist();startRush();requestAnimationFrame(tick);
 
