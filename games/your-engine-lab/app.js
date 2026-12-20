@@ -18,11 +18,15 @@ const upgrades=tracks.map(t=>({...t,tiers:[],values:t.stats.map(x=>t.id==='mass'
 let last=0;for(let i=0;i<gates.length;i++){const gate=gates[i],u=upgrades[i%upgrades.length];u.tiers.push({gate,cost:Math.max(1,Math.floor((cumulative[gate]-cumulative[last])*.88))});last=gate;}
 const cosmetic={id:'skin',name:'Solar striker',desc:'Gold striker and trail. Cosmetic only.',values:['Ion blue','Solar gold'],tiers:[{gate:1,cost:35}]};
 const all=[...upgrades,cosmetic];
-const LOADOUT=Object.freeze({normal:{name:'Standard',desc:'Reliable all-round shot.',gate:1,cost:1},heavy:{name:'Heavy',desc:'A heavier striker for stronger impacts.',gate:1,cost:2},split:{name:'Split',desc:'Two strikers spread across the arena.',gate:1,cost:2},pierce:{name:'Pierce',desc:'Break armor with one impact.',gate:100,cost:2},pulse:{name:'Pulse',desc:'Send a shockwave through nearby targets.',gate:1000,cost:3}});
-const empty=()=>({version:2,coins:0,preferredShot:'normal',skinEquipped:false,completed:0,journeyScore:0,highScore:0,legacyWave:0,genesisStarted:false,genesisCompleted:0,genesisScore:0,genesisMedals:0,genesisPerfect:0,totalTargets:0,control:false,medals:0,perfectClears:0,levels:{guide:0,charge:0,force:0,capacity:0,mass:0,skin:0}});
-function normalize(raw){const v=empty();if(!raw||typeof raw!=='object')return v;for(const k of ['coins','highScore','totalTargets'])v[k]=int(raw[k]);if(raw.version===2){v.completed=int(raw.completed,LIMIT);v.journeyScore=int(raw.journeyScore);v.legacyWave=int(raw.legacyWave);v.control=raw.control===true;v.genesisStarted=v.completed===LIMIT&&raw.genesisStarted===true;v.genesisCompleted=v.genesisStarted?int(raw.genesisCompleted,LIMIT):0;v.genesisScore=v.genesisStarted?int(raw.genesisScore):0;v.genesisMedals=v.genesisStarted?int(raw.genesisMedals,30000):0;v.genesisPerfect=v.genesisStarted?int(raw.genesisPerfect,LIMIT):0;v.medals=int(raw.medals,30000);v.perfectClears=int(raw.perfectClears,10000);for(const u of all)v.levels[u.id]=int(raw.levels?.[u.id],u.tiers.length);}else{v.legacyWave=int(raw.highWave);v.levels.guide=int(raw.levels?.guide,3);v.levels.charge=int(raw.levels?.charge,3);v.levels.skin=int(raw.levels?.skin,1);}v.highScore=Math.max(v.highScore,v.journeyScore);v.preferredShot=isUnlocked(v,raw.preferredShot)?raw.preferredShot:'normal';v.skinEquipped=v.levels.skin>0&&raw.skinEquipped!==false;return v;}
+const LOADOUT=Object.freeze({normal:{name:'Standard',desc:'Reliable all-round shot.',gate:1,cost:1},heavy:{name:'Heavy',desc:'A heavier striker for stronger impacts.',gate:1,cost:2},split:{name:'Split',desc:'Two strikers spread across the arena.',gate:1,cost:2},pierce:{name:'Pierce',desc:'Break armor with one impact.',gate:15,cost:2},pulse:{name:'Pulse',desc:'Send a shockwave through nearby targets.',gate:35,cost:3}});
+const empty=()=>({version:2,coins:0,hintsUsed:0,guardianClears:0,genesisGuardianClears:0,daily:{day:-1,progress:0,claimed:false,lastCompleted:-1,streak:0},preferredShot:'normal',skinEquipped:false,completed:0,journeyScore:0,highScore:0,legacyWave:0,genesisStarted:false,genesisCompleted:0,genesisScore:0,genesisMedals:0,genesisPerfect:0,totalTargets:0,control:false,medals:0,perfectClears:0,levels:{guide:0,charge:0,force:0,capacity:0,mass:0,skin:0}});
+function normalize(raw){const v=empty();if(!raw||typeof raw!=='object')return v;for(const k of ['coins','highScore','totalTargets','hintsUsed'])v[k]=int(raw[k]);if(raw.version===2){v.completed=int(raw.completed,LIMIT);v.journeyScore=int(raw.journeyScore);v.legacyWave=int(raw.legacyWave);v.control=raw.control===true;v.genesisStarted=v.completed===LIMIT&&raw.genesisStarted===true;v.genesisCompleted=v.genesisStarted?int(raw.genesisCompleted,LIMIT):0;v.genesisScore=v.genesisStarted?int(raw.genesisScore):0;v.genesisMedals=v.genesisStarted?int(raw.genesisMedals,30000):0;v.genesisPerfect=v.genesisStarted?int(raw.genesisPerfect,LIMIT):0;v.medals=int(raw.medals,30000);v.perfectClears=int(raw.perfectClears,10000);for(const u of all)v.levels[u.id]=int(raw.levels?.[u.id],u.tiers.length);}else{v.legacyWave=int(raw.highWave);v.levels.guide=int(raw.levels?.guide,3);v.levels.charge=int(raw.levels?.charge,3);v.levels.skin=int(raw.levels?.skin,1);}v.guardianClears=Number.isSafeInteger(raw.guardianClears)?int(raw.guardianClears,Math.floor(v.completed/10)):Math.floor(v.completed/100);v.genesisGuardianClears=Number.isSafeInteger(raw.genesisGuardianClears)?int(raw.genesisGuardianClears,Math.floor(v.genesisCompleted/10)):Math.floor(v.genesisCompleted/10);
+ const d=raw.daily;if(d&&typeof d==='object'){v.daily.day=dayIndex(d.day);v.daily.lastCompleted=dayIndex(d.lastCompleted);v.daily.progress=int(d.progress,100);v.daily.claimed=d.claimed===true&&v.daily.day>=0&&v.daily.lastCompleted===v.daily.day;v.daily.streak=int(d.streak,20000);if(v.daily.lastCompleted>v.daily.day)v.daily={day:-1,progress:0,claimed:false,lastCompleted:-1,streak:0};}v.highScore=Math.max(v.highScore,v.journeyScore);v.preferredShot=isUnlocked(v,raw.preferredShot)?raw.preferredShot:'normal';v.skinEquipped=v.levels.skin>0&&raw.skinEquipped!==false;return v;}
 function load(storage){try{const modern=storage.getItem(KEY);return normalize(JSON.parse(modern||storage.getItem(LEGACY_KEY)||'null'))}catch{return empty()}}
 function save(storage,p){try{storage.setItem(KEY,JSON.stringify(p));return true}catch{return false}}
+const HINT_COSTS=[0,5,10,20,40,80];
+function hintCost(p){return HINT_COSTS[Math.min(p.hintsUsed,HINT_COSTS.length-1)];}
+function buyHint(p){const cost=hintCost(p);if(p.coins<cost)return false;p.coins-=cost;p.hintsUsed++;return true;}
 function next(p,id){const u=all.find(x=>x.id===id);return u?.tiers[p.levels[id]];}
 function buy(p,id){const t=next(p,id);if(!t||p.completed<t.gate||p.coins<t.cost)return false;p.coins-=t.cost;p.levels[id]++;if(id==='skin')p.skinEquipped=true;return true;}
 function isUnlocked(p,id){return Object.hasOwn(LOADOUT,id)&&(p.genesisStarted||p.completed+1>=LOADOUT[id].gate);}
@@ -32,10 +36,37 @@ function startingShot(p,ammo,available){const k=p.preferredShot;return isUnlocke
 function earnedPower(p){return upgrades.reduce((sum,u)=>sum+p.levels[u.id],0);}
 function nextGate(p){const future=upgrades.map(u=>next(p,u.id)).filter(Boolean);return future.length?Math.min(...future.map(t=>t.gate)):null;}
 function earn(p,events){let coins=0;const cleared=[],milestones=[];for(const e of events){if(e.kind!=='clear'||e.level>LIMIT)continue;if(e.genesis){if(!p.genesisStarted||p.completed!==LIMIT||e.level!==p.genesisCompleted+1)continue;p.genesisCompleted=e.level;p.genesisScore=Math.max(p.genesisScore,int(e.points));if(Number.isInteger(e.medals)&&e.medals>=1&&e.medals<=3){p.genesisMedals+=e.medals;if(e.medals===3)p.genesisPerfect++;}const r=payout(e.level);p.coins+=r;coins+=r;cleared.push(e.level);continue;}if(e.level!==p.completed+1)continue;p.completed=e.level;if(Number.isInteger(e.medals)&&e.medals>=1&&e.medals<=3){p.medals+=e.medals;if(e.medals===3)p.perfectClears++;}const r=payout(e.level);p.coins+=r;coins+=r;p.journeyScore=Math.max(p.journeyScore,int(e.points));p.highScore=Math.max(p.highScore,p.journeyScore);p.totalTargets+=int(e.targets);cleared.push(e.level);if(e.level%1000===0)milestones.push('World '+e.level/1000+' complete');else if(e.level%100===0)milestones.push('Chapter '+e.level/100+' complete');else if(e.level%10===0)milestones.push('Level '+e.level+' milestone');}return {coins,cleared,milestones};}
+const dayIndex=n=>Number.isSafeInteger(n)&&n>=0&&n<1000000?n:-1;
+const utcDay=()=>Math.floor(Date.now()/86400000);
+const DAILY=[{label:'Clear 3 levels',goal:3,type:'clear'},{label:'Earn 2 perfect clears',goal:2,type:'perfect'},{label:'Break 8 targets',goal:8,type:'targets'}];
+function dailyStatus(p,day=utcDay()){
+ const daySafe=dayIndex(day),d=p.daily,mission=DAILY[Math.max(0,daySafe)%DAILY.length],current=d.day===daySafe;
+ const streak=d.lastCompleted===daySafe||d.lastCompleted===daySafe-1?d.streak:0;
+ const nextStreak=d.lastCompleted===daySafe-1?d.streak+1:1;
+ return {...mission,day:daySafe,progress:current?Math.min(d.progress,mission.goal):0,claimed:current&&d.claimed,streak,reward:25+5*Math.min(7,nextStreak-1),blocked:daySafe<0||daySafe<d.day};
+}
+function addDaily(p,e,day){
+ const m=dailyStatus(p,day),d=p.daily;if(m.blocked||m.claimed)return 0;
+ if(d.day!==m.day){d.day=m.day;d.progress=0;d.claimed=false;}
+ d.progress=Math.min(m.goal,d.progress+(m.type==='clear'?1:m.type==='perfect'?(e.medals===3?1:0):int(e.targets,100)));
+ if(d.progress<m.goal)return 0;
+ d.streak=d.lastCompleted===m.day-1?d.streak+1:1;d.lastCompleted=m.day;d.claimed=true;p.coins+=m.reward;return m.reward;
+}
+// Award only on accepted first clears. Existing base payouts and power prices are untouched.
+function earnEngaged(p,events,day=utcDay()){
+ const result={coins:0,cleared:[],milestones:[],skill:0,dailyBonus:0};
+ for(const e of events){const base=earn(p,[e]);if(!base.cleared.length)continue;
+  result.coins+=base.coins;result.cleared.push(...base.cleared);result.milestones.push(...base.milestones);
+  if(e.boss){if(e.genesis)p.genesisGuardianClears++;else p.guardianClears++;}
+  const skill=e.level>=3&&e.medals===3?3:0;p.coins+=skill;result.skill+=skill;result.coins+=skill;
+  const daily=addDaily(p,e,day);result.dailyBonus+=daily;result.coins+=daily;
+ }
+ return result;
+}
 function stats(p){const at=(id)=>tracks.find(x=>x.id===id).stats[p.levels[id]];return {guide:at('guide'),cooldown:at('charge'),speed:p.control?1:at('force')/100,capacity:at('capacity'),mass:p.control?2.5:at('mass')/100,standard:p.control};}
 function milestones(p){const completed=p.genesisStarted?p.genesisCompleted:p.completed;return [10,100,1000].map(step=>{const goal=Math.min(LIMIT,(Math.floor(completed/step)+1)*step);return {label:step===10?'10-level milestone':step===100?'Chapter milestone':'World milestone',goal,reward:baseReward(goal)*(step===10?1:step===100?5:20),done:completed===LIMIT};});}
 function railPath(a,d){let x=105,y=315,dx=Math.cos(a),dy=Math.sin(a),out=[];for(let q=20;q<=d;q+=20){let remaining=20;while(remaining>1e-8){const xf=dx>0?(916-x)/dx:dx<0?(44-x)/dx:Infinity,yf=dy>0?(507-y)/dy:dy<0?(115-y)/dy:Infinity;const run=Math.min(remaining,Math.max(0,xf),Math.max(0,yf));x+=dx*run;y+=dy*run;remaining-=run;if(xf<=run+1e-8)dx=-dx;if(yf<=run+1e-8)dy=-dy;}out.push({x,y});}return out;}
-return {KEY,LEGACY_KEY,LIMIT,upgrades,cosmetic,all,gates,payout,cumulative,empty,normalize,load,save,next,buy,earnedPower,nextGate,earn,stats,milestones,railPath,LOADOUT,isUnlocked,equipShot,equipSkin,startingShot};
+return {KEY,LEGACY_KEY,LIMIT,utcDay,dailyStatus,earnEngaged,HINT_COSTS,hintCost,buyHint,upgrades,cosmetic,all,gates,payout,cumulative,empty,normalize,load,save,next,buy,earnedPower,nextGate,earn,stats,milestones,railPath,LOADOUT,isUnlocked,equipShot,equipSkin,startingShot};
 });
 
 /* RUSH application */
@@ -46,21 +77,30 @@ const KEY='your-engine-lab-campaign-v2';
 let records={};try{const raw=JSON.parse(localStorage.getItem(KEY)||'{}');for(let n=1;n<=LEVEL_COUNT;n++){if(!Number.isInteger(raw[n])||raw[n]<1||raw[n]>3)break;records[n]=raw[n];}}catch{}
 const unlocked=()=>Math.min(LEVEL_COUNT,Object.keys(records).length+1);
 let engine=new Engine(W,H), level=1, current=levelFor(1), practice=false, mode='play', custom=false, testing=false, layout=[], history=[], tool='target', shots=0,total=0,best=0,aim=null,angle=0,power=1,busy=false,rest=0,outcome=false,particles=[],ripples=[],texts=[],shake=0,sound=false,audio,trail=[],last=performance.now(),acc=0, time=0, lastHit=0, shotState='ready';
-let rush=null,shotKind='normal',portrait=false,toastUntil=0;
+let rush=null,shotKind='normal',portrait=false,toastUntil=0,shotHint=null;
 const menu=$('gameMenu'),orientationQuery=matchMedia('(max-width: 700px) and (orientation: portrait)');
 function paused(){return menu.open||$('upgradeDialog').open||$('levelMap').open;}
 function syncOrientation(){const next=mode!=='build'&&orientationQuery.matches;if(next===portrait&&canvas.dataset.orientation)return;portrait=next;aim=null;canvas.width=portrait?H:W;canvas.height=portrait?W:H;canvas.dataset.orientation=portrait?'portrait':'landscape';document.body?.setAttribute('data-arena',portrait?'portrait':'landscape');}
 function closeMenu(){if(menu.open)menu.close();}
-$('menuOpen').onclick=()=>{aim=null;menu.showModal();};$('menuClose').onclick=closeMenu;
+$('menuOpen').onclick=()=>{aim=null;updateHintButton();menu.showModal();};$('menuClose').onclick=closeMenu;
 const profile=RushProgress.load(localStorage);
 const activeRush=()=>mode==='rush';
 const ready=()=>!paused()&&(activeRush()?rush.canFire(shotKind):!busy&&!outcome);
+function updateHintButton(){updateProgress();const b=$('hintBuy'),cost=RushProgress.hintCost(profile);b.hidden=!activeRush();b.textContent=shotHint?'Show current hint':cost?'Shooting hint · '+cost+' Energy':'Shooting hint · Free';b.disabled=!activeRush()||!rush||!rush.canFire('normal')||!!rush.engine.shot||(!shotHint&&profile.coins<cost);$('hintFeedback').textContent=!b.hidden&&b.disabled&&profile.coins<cost?'Not enough Energy for another hint.':'';}
+$('hintBuy').onclick=()=>{
+ if(!activeRush()||!rush)return;if(shotHint){closeMenu();return;}if(profile.coins<RushProgress.hintCost(profile))return;
+ const recommendation=YRush.findHint(rush);
+ if(!recommendation){$('hintFeedback').textContent='No reliable angle found yet. No Energy spent.';return;}
+ if(!RushProgress.buyHint(profile))return;
+ shotKind='normal';shotHint=recommendation;angle=recommendation.angle;power=1;persist();updateAmmo();$('hintFeedback').textContent='';closeMenu();status('Follow the gold guide at full power. Moving targets may shift.');
+};
+
 function updateProgress(){
  $('wallet').textContent=profile.coins.toLocaleString();const canUpgrade=RushProgress.all.some(u=>{const t=RushProgress.next(profile,u.id);return t&&profile.completed>=t.gate&&profile.coins>=t.cost;});$('upgradeReady').hidden=!canUpgrade;$('shopOpen').setAttribute('data-ready',canUpgrade);
  $('recordScore').textContent=profile.highScore.toLocaleString();
  const milestone=RushProgress.milestones(profile)[0],gate=RushProgress.nextGate(profile);
- $('missionText').textContent=profile.genesisStarted?(profile.genesisCompleted===10000?'Genesis champion':'Clear Genesis '+milestone.goal.toLocaleString()):profile.completed===10000?'Champion':('Clear level '+milestone.goal.toLocaleString());
- $('missionProgress').max=10;const completed=profile.genesisStarted?profile.genesisCompleted:profile.completed;$('missionProgress').value=completed===10000?10:completed%10;
+ const daily=RushProgress.dailyStatus(profile);$('missionText').textContent=daily.claimed?'Daily complete':daily.label;
+ $('missionProgress').max=daily.goal;$('missionProgress').value=daily.progress;
  $('journeyCount').textContent=profile.genesisStarted?'Genesis '+profile.genesisCompleted.toLocaleString()+' / 10,000':profile.completed.toLocaleString()+' / 10,000 cleared';
  $('powerCount').textContent=RushProgress.earnedPower(profile)+' / 50 upgrades';
  $('nextGate').textContent=gate===null?'All power tiers purchased':gate<=profile.completed?'Upgrade available to build':'Next power unlock: level '+gate.toLocaleString();
@@ -112,7 +152,7 @@ function renderShop(){
    const compare=element('div','gearCompare');const current=element('div','gearValue');current.append(element('small','','Current'),element('strong','',meta.measure(n,u)));compare.append(current);if(tier){const next=element('div','gearValue nextValue');next.append(element('small','','Next'),element('strong','',meta.measure(n+1,u)));compare.append(next);}card.append(compare);
    const b=shopButton(!tier?'Max level':locked?'Level '+tier.gate.toLocaleString()+' · '+tier.cost.toLocaleString()+' Energy':!affordable?tier.cost.toLocaleString()+' Energy needed':'Upgrade · '+tier.cost.toLocaleString()+' Energy',!tier||locked||!affordable);b.dataset.upgrade=u.id;
    if(!tier)card.dataset.state='max';else if(locked)card.dataset.state='locked';else if(affordable)card.dataset.state='ready';
-   b.onclick=()=>{const y=upgradeDialog.scrollTop;if(RushProgress.buy(profile,u.id)){if(rush)rush.configure(RushProgress.stats(profile));persist();updateAmmo();renderShop();upgradeDialog.scrollTop=y;setShopStatus(meta.name+' upgraded!');tone(850,.12,.08);}};card.append(b);list.append(card);
+   b.onclick=()=>{const y=upgradeDialog.scrollTop;if(RushProgress.buy(profile,u.id)){if(rush){rush.configure(RushProgress.stats(profile));shotHint=null;}persist();updateAmmo();renderShop();upgradeDialog.scrollTop=y;setShopStatus(meta.name+' upgraded!');tone(850,.12,.08);}};card.append(b);list.append(card);
   }
  }else if(shopTab==='gear'){
   for(const [id,item] of Object.entries(RushProgress.LOADOUT)){
@@ -120,15 +160,18 @@ function renderShop(){
    const card=gearCard(shopIcon(id),item.name,item.desc);card.dataset.loadout=id;
    card.append(element('div','gearTag',item.cost+' ammo / shot'));
    const b=shopButton(selected?'Equipped':unlocked?'Equip':'Unlock at level '+item.gate.toLocaleString(),selected||!unlocked);b.dataset.equipShot=id;b.setAttribute('aria-label',item.name+' — '+b.textContent);b.setAttribute('aria-pressed',String(selected));if(selected)card.dataset.state='equipped';if(!unlocked)card.dataset.state='locked';
-   b.onclick=()=>{const y=upgradeDialog.scrollTop;if(!RushProgress.equipShot(profile,id))return;if(activeRush()&&rush&&!rush.complete&&!rush.failed)shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);persist();updateAmmo();renderShop();upgradeDialog.scrollTop=y;setShopStatus(item.name+' equipped. Used whenever enough ammo is available at the start of a level.');};card.append(b);list.append(card);
+   b.onclick=()=>{const y=upgradeDialog.scrollTop;if(!RushProgress.equipShot(profile,id))return;if(activeRush()&&rush&&!rush.complete&&!rush.failed){shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);shotHint=null;}persist();updateAmmo();renderShop();upgradeDialog.scrollTop=y;setShopStatus(item.name+' equipped. Used whenever enough ammo is available at the start of a level.');};card.append(b);list.append(card);
   }
   const blue=gearCard(shopIcon('normal'),'Ion blue','Original striker appearance.');const blueButton=shopButton(!profile.skinEquipped?'Equipped':'Equip',!profile.skinEquipped);blueButton.dataset.equipSkin='ion';blueButton.onclick=()=>{RushProgress.equipSkin(profile,false);persist();renderShop();setShopStatus('Ion blue equipped.');};blue.append(blueButton);list.append(blue);
   const solar=gearCard(shopIcon('skin',true),'Solar gold','Golden striker and trail. Appearance only.');const owned=profile.levels.skin>0,tier=RushProgress.next(profile,'skin');
   const b=shopButton(owned?(profile.skinEquipped?'Equipped':'Equip'):profile.completed<tier.gate?'Unlock at level '+tier.gate:'Unlock · '+tier.cost+' Energy',owned?profile.skinEquipped:profile.completed<tier.gate||profile.coins<tier.cost);b.dataset.upgrade='skin';b.dataset.equipSkin='solar';b.onclick=()=>{if(owned?RushProgress.equipSkin(profile,true):RushProgress.buy(profile,'skin')){persist();renderShop();setShopStatus('Solar gold equipped.');}};solar.append(b);list.append(solar);
  }else{
+  const daily=RushProgress.dailyStatus(profile),dailyCard=gearCard(shopIcon('skin',true),'Daily challenge',daily.label+' · '+daily.progress+' / '+daily.goal);
+  const dailyBar=element('progress','gearProgress');dailyBar.max=daily.goal;dailyBar.value=daily.progress;dailyBar.setAttribute('aria-label','Daily challenge progress');dailyCard.append(dailyBar,element('span','gearTag',daily.claimed?'Reward claimed':daily.reward+' bonus Energy'),element('p','gearDesc',daily.streak+' day streak · Resets at midnight UTC'));dailyCard.dataset.daily='true';missions.append(dailyCard);
+  const skill=gearCard(shopIcon('guide'),'Perfect clear bonus','Earn 3 extra Energy for each first perfect clear from level 3.');missions.append(skill);
   for(const m of RushProgress.milestones(profile)){const card=gearCard(shopIcon('skin',true),m.label,m.done?'Completed':'Reach level '+m.goal.toLocaleString());card.append(element('span','gearTag',m.done?'Claimed':m.reward+' bonus Energy'));missions.append(card);}
   const completed=profile.genesisStarted?profile.genesisCompleted:profile.completed;
-  const card=gearCard(shopIcon('impact'),'Guardian milestones',Math.floor(completed/(profile.genesisStarted?10:100))+' guardians cleared · '+Math.floor(completed/1000)+' eras completed');missions.append(card);
+  const card=gearCard(shopIcon('impact'),'Guardian milestones',(profile.genesisStarted?profile.genesisGuardianClears:profile.guardianClears)+' guardians cleared · '+Math.floor(completed/1000)+' eras completed');missions.append(card);
   if(profile.legacyWave>1)missions.append(element('p','gearDesc','Previous Rush record: wave '+profile.legacyWave+'. Your energy and purchased upgrades are retained.'));
   missions.append(element('p','gearDesc','Rewards are granted automatically on first clears. No purchase required.'));
  }
@@ -136,11 +179,11 @@ function renderShop(){
 for(const b of $('shopTabs').querySelectorAll('button'))b.onclick=()=>selectShopTab(b.dataset.shopTab);
 function openShop(){aim=null;closeMenu();shopTab='power';$('upgradeStatus').textContent='';renderShop();upgradeDialog.showModal();upgradeDialog.scrollTop=0;}
 $('shopOpen').onclick=openShop;$('upgradeClose').onclick=()=>upgradeDialog.close();
-$('controlMode').onclick=()=>{profile.control=!profile.control;if(rush)rush.configure(RushProgress.stats(profile));persist();status(profile.control?'Standard striker: shots settle before the next launch.':'Upgraded striker: overlapping shots.');updateAmmo();};
+$('controlMode').onclick=()=>{profile.control=!profile.control;if(rush){rush.configure(RushProgress.stats(profile));shotHint=null;}persist();status(profile.control?'Standard striker: shots settle before the next launch.':'Upgraded striker: overlapping shots.');updateAmmo();};
 const shotNames=Object.fromEntries(Object.entries(YRush.SHOTS).map(([k,s])=>[k,s.name]));
-function cycleShot(){if(!activeRush()||paused()||rush.failed||rush.complete)return;const next=rush.availableShots.filter(k=>rush.ammo>=YRush.SHOTS[k].cost);if(!next.length)return;shotKind=next[(next.indexOf(shotKind)+1)%next.length];updateAmmo();}
+function cycleShot(){if(!activeRush()||paused()||rush.failed||rush.complete)return;const next=rush.availableShots.filter(k=>rush.ammo>=YRush.SHOTS[k].cost);if(!next.length)return;shotKind=next[(next.indexOf(shotKind)+1)%next.length];shotHint=null;updateAmmo();}
 $('shotCycle').onclick=cycleShot;
-let lastAmmoUI='';function updateAmmo(){if(!activeRush()||!rush)return;if(rush.ammo>0&&rush.ammo<YRush.SHOTS[shotKind].cost)shotKind='normal';const key=[rush.wave,rush.ammo,rush.ammoMax,shotKind,rush.failed,rush.complete,rush.canFire(shotKind),paused()].join(':');if(key===lastAmmoUI)return;lastAmmoUI=key;const shot=YRush.SHOTS[shotKind];$('ammoText').textContent=' / '+rush.ammoMax;$('shotCycle').textContent=shotNames[shotKind]+' · '+shot.cost+' ammo ↻';$('shotCycle').disabled=rush.complete||rush.failed||rush.ammo<2;$('shotCycle').setAttribute('aria-label',shotNames[shotKind]+' shot, '+shot.cost+' ammo. Tap to change');$('shotCycle').setAttribute('data-shot',shotKind);$('gestureHint').textContent=rush.complete?'Journey complete':rush.failed?'Retry this level':rush.ammo===0?'Last shot in flight…':rush.reloading?'Reloading…':!rush.canFire(shotKind)?'Wait for your shot…':profile.completed===0?'Pull back, release to shoot':'Pull back to aim · release to shoot';canvas.dataset.ready=String(rush.canFire(shotKind)&&!paused());}
+let lastAmmoUI='';function updateAmmo(){if(!activeRush()||!rush)return;if(rush.ammo>0&&rush.ammo<YRush.SHOTS[shotKind].cost)shotKind='normal';const key=[rush.wave,rush.ammo,rush.ammoMax,shotKind,rush.failed,rush.complete,rush.canFire(shotKind),paused()].join(':');if(key===lastAmmoUI)return;lastAmmoUI=key;const shot=YRush.SHOTS[shotKind];$('ammoText').textContent=' / '+rush.ammoMax;$('shotCycle').textContent=shotNames[shotKind]+' · '+shot.cost+' ammo ↻';$('shotCycle').disabled=rush.complete||rush.failed||rush.ammo<2;$('shotCycle').setAttribute('aria-label',shotNames[shotKind]+' shot, '+shot.cost+' ammo. Tap to change');$('shotCycle').setAttribute('data-shot',shotKind);$('gestureHint').textContent=rush.complete?'Journey complete':rush.failed?'Retry this level':rush.ammo===0?'Last shot in flight…':rush.reloading?'Reloading…':!rush.canFire(shotKind)?'Wait for your shot…':profile.completed===0?'Pull back, release to shoot':'Pull back to aim · Hint in menu';canvas.dataset.ready=String(rush.canFire(shotKind)&&!paused());}
 const clone=x=>JSON.parse(JSON.stringify(x));
 function status(msg){$('status').textContent=msg;if(mode==='play'){$('gestureHint').textContent=msg==='Ready to launch.'||msg==='Ready for your next shot.'?'Pull back, release to shoot':msg;canvas.dataset.ready=String(ready());}}
 function tone(freq=250,ms=.08,vol=.09){if(!sound)return;try{audio ||= new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(freq*.65,audio.currentTime+ms);g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+ms);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+ms);}catch{}}
@@ -154,7 +197,7 @@ function counters(){
 }
 function init(data){toastUntil=0;$('clearToast').hidden=true;engine.reset(data);total=engine.remaining;shots=custom?6:current.shots;best=0;aim=null;angle=0;power=1;busy=false;shotState="ready";rest=0;outcome=false;acc=0;particles=[];ripples=[];texts=[];trail=[];shake=0;$('overlay').hidden=true;counters();status(mode==='build'?'Tap a clear tile to place an object.':'Ready to launch.');}
 function updateHeader(){document.body?.setAttribute('data-mode',mode);$('modeName').textContent=activeRush()?'RUSHSHOT':mode==='build'?'BUILD':'CAMPAIGN';syncOrientation();
- $('menuHelp').textContent=activeRush()?'Pull back and release to launch. Tap the striker or shot label to cycle shot types. Tap your energy balance to buy upgrades. Pierce breaks armor; Pulse sends a shockwave. The standard striker waits for each shot to settle.':mode==='build'?'Place objects, then test your yard.':'Pull back and release to launch a standard striker. Clear all targets using the available shots. Practice levels do not unlock campaign progress.';
+ $('menuHelp').textContent=activeRush()?'Pull back and release to launch. Tap the striker or shot label to cycle shot types. Tap your energy balance to buy upgrades. Get a shooting hint in the pause menu. Pierce breaks armor; Pulse sends a shockwave. The standard striker waits for each shot to settle.':mode==='build'?'Place objects, then test your yard.':'Pull back and release to launch a standard striker. Clear all targets using the available shots. Practice levels do not unlock campaign progress.';
  $('saveNote').textContent=activeRush()?'Level checkpoints, upgrades and energy saved on this device':'Progress saved on this device';
  $('rush').setAttribute('aria-pressed',activeRush());$('rushControls').hidden=mode==='build';$('shotCycle').hidden=!activeRush();
  $('campaignControls').hidden=activeRush()||mode==='build'||custom;
@@ -163,7 +206,7 @@ function updateHeader(){document.body?.setAttribute('data-mode',mode);$('modeNam
   $('play').setAttribute('aria-pressed','false');$('build').setAttribute('aria-pressed','false');$('playTools').hidden=true;$('editorTools').hidden=true;
   $('title').textContent=rush.complete?(rush.genesis?'Genesis complete':'Rushshot Champion'):current.name;
   $('levelLabel').textContent=(rush.genesis?'GENESIS ':'LEVEL ')+rush.wave.toLocaleString()+' / 10,000';
-  $('hint').textContent=rush.board.bossTarget?'Break the guardian shield, then clear the yard.':rush.board.director.patrols?'Patrol targets move between shots. Aim carefully.':'Clear all targets.';
+  $('hint').textContent=rush.board.bossTarget?'Break the guardian shield, then clear the yard.':rush.board.name==='Ricochet challenge'?rush.board.hint:rush.board.director.patrols?'Patrol targets move between shots. Aim carefully.':'Clear all targets.';
   $('chapterLabel').textContent=current.title+' · '+current.director.eraName+' · Chapter '+current.chapter+' / 100';
   $('sceneTip').textContent='';
   return;
@@ -185,14 +228,14 @@ $('mapOpen').onclick=()=>{chapter.value=current.chapter;practiceToggle.checked=p
 function buildMode(){if(mode==='build')return;if(activeRush()){engine=new Engine(W,H);current=levelFor(level);layout=clone(current.objects);rush=null;}mode='build';custom=true;testing=false;layout=clone(layout);history=[];init(layout);updateHeader();}
 function playCustom(){if(!layout.some(x=>isTarget(x.type))){status('Place at least one gold target before testing.');return;}mode='play';custom=true;testing=true;init(layout);updateHeader();}
 function startRush(){
- mode='rush';custom=false;testing=false;shotKind='normal';lastAmmoUI='';const genesis=profile.genesisStarted,completed=genesis?profile.genesisCompleted:profile.completed;rush=new YRush.Rush({startLevel:Math.min(10000,completed+1),points:genesis?profile.genesisScore:profile.journeyScore,complete:completed===10000,stats:RushProgress.stats(profile),evolution:true,genesis});current=rush.board;engine=rush.engine;shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);
+ shotHint=null;mode='rush';custom=false;testing=false;shotKind='normal';lastAmmoUI='';const genesis=profile.genesisStarted,completed=genesis?profile.genesisCompleted:profile.completed;rush=new YRush.Rush({startLevel:Math.min(10000,completed+1),points:genesis?profile.genesisScore:profile.journeyScore,complete:completed===10000,stats:RushProgress.stats(profile),evolution:true,genesis});current=rush.board;engine=rush.engine;shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);
  total=rush.total;best=0;shots=0;aim=null;angle=0;power=1;toastUntil=0;$('clearToast').hidden=true;busy=false;outcome=false;acc=0;particles=[];ripples=[];texts=[];trail=[];shake=0;$('overlay').hidden=true;
  counters();status('Tap the shot label to change shot type.');updateHeader();if(rush.complete)finishRush();
 }
 function restart(){if(activeRush())return startRush();init(layout);updateHeader();}
 function haptic(ms){if(sound&&!reducedMotion.matches)try{navigator.vibrate?.(ms);}catch{}}
 function fire(a,p){
- if(activeRush()){if(paused()||!rush.fire(a,p,shotKind))return false;aim=null;tone(390,.12);haptic(12);counters();return true;}
+ if(activeRush()){if(paused()||!rush.fire(a,p,shotKind))return false;shotHint=null;aim=null;tone(390,.12);haptic(12);counters();return true;}
  if(paused()||mode!=='play'||busy||outcome||!shots||p<.1)return false;engine.startShot(a,p);shots--;busy=true;shotState='active';rest=0;acc=0;trail=[];aim=null;status('Striker launched!');tone(390,.12);counters();return true;}
 function failRush(){outcome=true;$('overlay').hidden=false;$('stars').textContent='◇ ◇ ◇';$('resultTitle').textContent='Out of ammunition';$('resultText').textContent=rush.engine.remaining+' targets left · Retry this level with full ammo. Your saved energy and upgrades are safe.';$('resultAction').textContent='Retry';$('retry').hidden=true;status('Out of ammunition. Retry your saved checkpoint.');updateAmmo();}
 function finishRush(){outcome=true;$('overlay').hidden=false;$('stars').textContent='✦ ✦ ✦';$('resultTitle').textContent=rush.genesis?'Genesis Champion!':'Rushshot Champion!';$('resultText').textContent=rush.genesis?'Genesis cleared · '+profile.genesisScore.toLocaleString()+' points':'All 10,000 levels cleared · Genesis unlocked';$('resultAction').textContent=rush.genesis?'Play Campaign':'Enter Genesis';$('retry').textContent='Practice final level';$('retry').hidden=false;status('Your 10,000-level journey is complete!');}
@@ -236,6 +279,7 @@ if(mode!=='build'&&ready()){let a=angle,p=power,puck={...origin};if(aim){const d
  const path=activeRush()?RushProgress.railPath(a,RushProgress.stats(profile).guide):aim?aimPath(a,p):Array.from({length:8},(_,i)=>({x:origin.x+Math.cos(a)*(i+1)*20,y:origin.y+Math.sin(a)*(i+1)*20}));path.forEach((pt,i)=>circle(pt.x,pt.y,i===path.length-1?5:3,activeRush()&&shotKind==='heavy'?'#ffd277':activeRush()&&shotKind==='pierce'?'#ffb870':activeRush()&&shotKind==='pulse'?'#8df6de':'#e7ffffb8'));if(activeRush()&&shotKind==='split'){for(const offset of [-.055,.055])RushProgress.railPath(a+offset,RushProgress.stats(profile).guide).forEach(pt=>circle(pt.x,pt.y,2,'#9ffbea'));}
  c.strokeStyle=aim?(p>.85?'#f9d66c':'#77eafb'):'#76e0e5';c.lineWidth=aim?4:2;c.beginPath();c.arc(origin.x,origin.y,aim?39:23+Math.sin(time*4)*2,-Math.PI/2,-Math.PI/2+(aim?p:1)*Math.PI*2);c.stroke();body({type:'striker',...puck,r:15});}
 let striker=engine.bodies.find(b=>b.type==='striker');if(striker&&(busy||activeRush())){trail.push({x:striker.x,y:striker.y});if(trail.length>18)trail.shift();trail.forEach((p,i)=>circle(p.x,p.y,2+i*.45,'rgba(91,224,243,'+(i/trail.length*.34)+')'));}
+if(activeRush()&&shotHint&&!rush.engine.shot){const a=shotHint.angle;for(const pt of shotHint.path)circle(pt.x,pt.y,4,'#ffd86a');line(origin.x,origin.y,origin.x+Math.cos(a)*80,origin.y+Math.sin(a)*80,'#ffd86a',4);text('FULL POWER',origin.x+Math.cos(a)*100,origin.y+Math.sin(a)*100-18,'#fff1ad',12);}
 for(let b of engine.bodies)body(b);
  if(activeRush()){for(const shot of engine.bodies.filter(b=>b.type==='striker')){c.save();c.globalCompositeOperation='lighter';const speed=Math.hypot(shot.vx,shot.vy);if(speed>40){const g=c.createLinearGradient(shot.x,shot.y,shot.x-shot.vx*.065,shot.y-shot.vy*.065);g.addColorStop(0,profile.skinEquipped?'#fff3a0ff':'#8ef9ffff');g.addColorStop(1,profile.skinEquipped?'#ffb33600':'#26a9ff00');line(shot.x,shot.y,shot.x-shot.vx*.065,shot.y-shot.vy*.065,g,shot.special==='heavy'?16:shot.special==='split'?7:10);}c.restore();}}
 
@@ -243,9 +287,10 @@ for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt
 c.globalAlpha=1;for(let r of ripples){r.life-=dt;r.r+=dt*220;c.globalAlpha=Math.max(0,r.life/r.max);c.strokeStyle=r.color;c.lineWidth=4;c.beginPath();c.arc(r.x,r.y,r.r,0,Math.PI*2);c.stroke();}ripples=ripples.filter(r=>r.life>0);c.globalAlpha=1;for(let t of texts){t.life-=dt;t.y-=dt*45;c.globalAlpha=clamp(t.life*2,0,1);text(t.text,t.x,t.y-15,t.color,17);}texts=texts.filter(t=>t.life>0);c.restore();}
 function tick(now){let dt=Math.min(.15,(now-last)/1000);last=now;time+=dt;if(activeRush()&&!paused()){
  acc+=dt*1.25;while(acc>=1/120){rush.step();acc-=1/120;}
- const events=rush.drain();if(events.some(e=>e.kind==='wave')){aim=null;current=rush.board;updateHeader();shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);status('Level '+rush.wave.toLocaleString()+' — full ammo restored'+(rush.board.bossTarget?' · Guardian trial':'')+(rush.level===100?' · Pierce unlocked':rush.level===1000?' · Pulse unlocked':'')+'.');tone(620,.18,.07);}
- effects(events);if(events.some(e=>e.kind==='clear'))haptic([18,30,25]);if(events.length){const reward=RushProgress.earn(profile,events);if(reward.cleared.length){persist();const clear=events.filter(e=>e.kind==='clear').at(-1);const msg='✦'.repeat(clear.medals)+' · Level '+clear.level.toLocaleString()+' cleared · +'+reward.coins+' energy';status(msg);$('clearToast').textContent=msg+(clear.boss?' · Guardian defeated':'')+(!rush.genesis&&rush.level===100?' · Pierce unlocked':!rush.genesis&&rush.level===1000?' · Pulse unlocked':!$('upgradeReady').hidden?' · Upgrade ready':'');$('clearToast').hidden=false;toastUntil=time+2.1;}counters();if(rush.complete&&!outcome)finishRush();else if(rush.failed&&!outcome)failRush();} updateAmmo();
+ const events=rush.drain();if(events.some(e=>e.kind==='wave')){shotHint=null;aim=null;current=rush.board;updateHeader();shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);status('Level '+rush.wave.toLocaleString()+' — full ammo restored'+(rush.board.bossTarget?' · Guardian trial':'')+(rush.level===15?' · Pierce unlocked':rush.level===35?' · Pulse unlocked':'')+'.');tone(620,.18,.07);}
+ effects(events);if(events.some(e=>e.kind==='clear'))haptic([18,30,25]);if(events.length){const reward=RushProgress.earnEngaged(profile,events);if(reward.cleared.length){persist();const clear=events.filter(e=>e.kind==='clear').at(-1);const msg='✦'.repeat(clear.medals)+' · Level '+clear.level.toLocaleString()+' cleared · +'+reward.coins+' energy';status(msg);$('clearToast').textContent=msg+(reward.dailyBonus?' · Daily challenge complete':reward.skill?' · Perfect bonus':'')+(clear.boss?' · Guardian defeated':'')+(!rush.genesis&&rush.level===15?' · Pierce unlocked':!rush.genesis&&rush.level===35?' · Pulse unlocked':!$('upgradeReady').hidden?' · Upgrade ready':'');$('clearToast').hidden=false;toastUntil=time+2.1;}counters();if(rush.complete&&!outcome)finishRush();else if(rush.failed&&!outcome)failRush();} updateAmmo();
  }else if(mode==='play'&&busy&&!outcome&&!paused()){acc+=dt*1.25;while(acc>=1/120&&shotState==='active'){shotState=engine.advanceShot();acc-=1/120;}effects(engine.drain());if(shotState==='won'){rest+=dt;if(rest>.48)finish(true);}else if(shotState==='ready'){acc=0;busy=false;if(shots===0)finish(false);else status('Ready for your next shot.');}}if(toastUntil&&time>=toastUntil){$('clearToast').hidden=true;toastUntil=0;}render(dt);requestAnimationFrame(tick);}
 level=unlocked();persist();startRush();requestAnimationFrame(tick);
+
 
 

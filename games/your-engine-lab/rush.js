@@ -6,21 +6,58 @@ const SHOTS=Object.freeze({
  normal:Object.freeze({name:'Standard',cost:1,count:1,gate:1}),
  heavy:Object.freeze({name:'Heavy',cost:2,count:1,gate:1}),
  split:Object.freeze({name:'Split',cost:2,count:2,gate:1}),
- pierce:Object.freeze({name:'Pierce',cost:2,count:1,gate:100}),
- pulse:Object.freeze({name:'Pulse',cost:3,count:1,gate:1000})
+ pierce:Object.freeze({name:'Pierce',cost:2,count:1,gate:15}),
+ pulse:Object.freeze({name:'Pulse',cost:3,count:1,gate:35})
 });
 const bounded=(v,min,max,fallback)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
 function ammoFor(board,reserve=0){return board.shots+Math.floor((Math.round(bounded(reserve,0,10,0))+(board.id%2===0?1:0))/2);}
 const ERAS=['First strike','Patrol','Guard','Crossfire','Evasion','Fortress','Pressure','Sentinel','Overdrive','Ascension'];
 function director(n,genesis=false){
- const era=Math.floor((n-1)/1000),boss=n%(genesis?10:100)===0;
- return {era,eraName:ERAS[era],boss,patrols:genesis?3:era===0?(n>=50?1:0):Math.min(3,1+Math.floor(era/3)),patrolSpeed:12+era*5+(genesis?12:0),patrolRange:18+Math.min(era,6)*3,evasion:genesis||era>=4,horizontal:genesis||era>=7,magazine:3,unlocks:Object.keys(SHOTS).filter(k=>genesis||n>=SHOTS[k].gate)};
+ const era=Math.floor((n-1)/1000),boss=n%10===0;
+ return {era,eraName:ERAS[era],boss,patrols:genesis?3:era===0?(n>=5?1:0):Math.min(3,1+Math.floor(era/3)),patrolSpeed:(n<20&&!genesis?7:12)+era*5+(genesis?12:0),patrolRange:(n<20&&!genesis?12:18)+Math.min(era,6)*3,evasion:genesis||era>=4,horizontal:genesis||era>=7,magazine:3,unlocks:Object.keys(SHOTS).filter(k=>genesis||n>=SHOTS[k].gate)};
+}
+// Extra early cover is accepted only if the existing board's finite-ammo solution still wins.
+function earlyCover(board){
+ if(board.id===1||board.id>1000)return board;
+ const desired=board.id<=5?2:board.id<=15?3:4;
+ const count=b=>b.objects.filter(o=>o.type==='crate'||o.type==='wall').length;
+ if(count(board)>=desired)return board;
+ const route=Y.certify(board);if(!route)return board;
+ let result=board;
+ const wins=objects=>{const e=new Engine();e.reset(objects);for(const [a,p] of route){if(!e.remaining)break;Y.fireVerified(e,a,p);}return e.remaining===0;};
+ // Add cover around the arena in a deterministic rotation, not at random on reload.
+ const spots=[];for(let x=260;x<=860;x+=75)for(let y=145;y<=480;y+=65)spots.push({x,y});
+ const seed=(board.id*17+board.variant*7)%spots.length;
+ for(let i=0;i<spots.length&&count(result)<desired;i++){
+  const {x,y}=spots[(seed+i*17)%spots.length],type=board.id>=4&&count(result)%2===0?'wall':'crate';
+  if(result.objects.some(o=>Math.hypot(o.x-x,o.y-y)<Y.TYPES[o.type].r+Y.TYPES[type].r+8))continue;
+  if(result.goals.some(g=>x<g.x&&Math.abs(y-(315+(g.y-315)*(x-105)/(g.x-105)))<68))continue;
+  const objects=[...result.objects,{type,x,y}];
+  const trial={...result,objects};if(wins(objects)&&Y.certify(trial))result=trial;
+ }
+ return result;
+}
+// Introduce bank shots before the usual level-6 ricochet lesson, then repeat them.
+function earlyRicochet(board){
+ if(board.id>1000||board.id%10!==3)return board;
+ for(const goal of board.goals.filter(g=>g.bank===null&&g.type==='target').sort((a,b)=>a.y-b.y)){
+  for(const bank of [goal.y<315?115:507,goal.y<315?507:115]){
+   for(const x of [285,300,315,330,265]){
+    const y=Math.round(315+(goal.y-315)*(x-105)/(goal.x-105)),wall={type:'wall',x,y};
+    if(board.objects.some(o=>Math.hypot(o.x-x,o.y-y)<Y.TYPES[o.type].r+Y.TYPES.wall.r+3))continue;
+    const trial={...board,objects:[...board.objects,wall],goals:board.goals.map(g=>g===goal?{...g,bank}:g),name:'Ricochet challenge',hint:'Bank off the rail to bypass the steel barrier.'};
+    if(Y.certify(trial))return trial;
+   }
+  }
+ }
+ return board;
 }
 function evolvedBoard(n,genesis=false){
  const d=director(n,genesis),base=levelFor(n);
  // Genesis explores a different certified variant when one is available.
  let board=base;
  if(genesis){const alt=Y.candidate(n,(base.variant+1)%1296);if(alt&&Y.certify(alt))board=alt;}
+ board=earlyRicochet(board);
  if(d.boss){
   // Promote a real target to a shielded sentinel, retaining a certified route.
   for(const target of board.objects.filter(o=>o.type==='target').sort((a,b)=>a.x-b.x)){
@@ -33,7 +70,7 @@ function evolvedBoard(n,genesis=false){
   // Some certified boards already contain armor; mark existing armor as the guardian.
   if(!board.bossTarget){const guard=board.objects.find(o=>o.type==='armored');if(guard)board={...board,bossTarget:{x:guard.x,y:guard.y},name:n%1000===0?'Era guardian':'Sentinel trial'};}
  }
- return {...board,director:d};
+ return {...earlyCover(board),director:d};
 }
 class CombatEngine extends Engine{
  break(b,impact=0){
@@ -71,5 +108,24 @@ class Rush{
   else if(this.ammo===0&&!this.engine.shot){this.failed=true;this.events.push({kind:'failed',level:this.wave,remaining:this.engine.remaining,spent:this.spent});}}
  drain(){return this.events.splice(0)}
 }
-return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,director,evolvedBoard};
+function findHint(rush){
+ if(!rush||rush.complete||rush.failed||rush.engine.shot||!rush.canFire('normal'))return null;
+ const src=rush.engine, candidates=[],seen=new Set();
+ const add=a=>{a=Math.atan2(Math.round(Math.sin(a)*58),Math.round(Math.cos(a)*58));const k=a.toFixed(5);if(!seen.has(k)){seen.add(k);candidates.push(a);}};
+ for(const b of src.bodies.filter(b=>isTarget(b.type)||b.type==='barrel')){
+  for(const y of [b.y,230-b.y,1014-b.y]){const a=Math.atan2(y-315,b.x-105);for(const d of [0,-.035,.035,-.07,.07])add(a+d);}
+ }
+ let best=null;
+ for(const a of candidates){
+  const e=new CombatEngine();e.bodies=src.bodies.map(b=>({...b}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.weapon='normal';
+  const v=1440*rush.speed;e.launch(105,315,Math.cos(a)*v,Math.sin(a)*v).m=rush.mass;e.shot={ticks:0,settled:0};
+  const path=[];let armor=0,remaining=src.remaining;while(e.shot){e.advanceShot();const striker=e.bodies.find(b=>b.type==='striker');if(striker&&e.shot?.ticks%8===0)path.push({x:striker.x,y:striker.y});armor+=e.drain().filter(x=>x.kind==='armor').length;if(e.remaining<remaining||armor)break;}
+  const score=(remaining-e.remaining)*10+armor;
+  if(score&&(!best||score>best.score))best={angle:a,power:1,path,score};
+  if(score>=10*remaining)break;
+ }
+ return best;
+}
+return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,director,evolvedBoard,findHint,earlyCover,earlyRicochet};
 });
+
