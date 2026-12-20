@@ -115,6 +115,10 @@ test('early Rush cover retains certified finite-ammo routes and actual hint hits
  if(n<=100){const rush=new Rush({startLevel:n,evolution:true,stats:{standard:true}}),before=rush.engine.remaining,hint=findHint(rush);assert.ok(hint,'hint '+n);assert.ok(rush.fire(hint.angle,hint.power));let armor=0;while(rush.engine.shot&&rush.level===n){rush.step();armor+=rush.drain().filter(e=>e.kind==='armor').length;}assert.ok(rush.level>n||rush.engine.remaining<before||armor,'actual hint hit '+n);}}
 });
 
+test('Genesis early boards retain certified finite-ammo solutions after added cover',()=>{
+ const {evolvedBoard}=require('../games/your-engine-lab/rush.js');
+ for(let n=1;n<=1000;n++){const b=evolvedBoard(n,true),count=b.objects.filter(o=>o.type==='wall'||o.type==='crate').length;assert.ok(count>=(n===1?0:n<=5?2:n<=15?3:4),'Genesis cover '+n);assert.ok(Y.certify(b),'Genesis certificate '+n);if(n%10===0)assert.ok(b.bossTarget);}
+});
 test('early ricochet, moving targets, guardians and unlocks use live mechanics',()=>{
  const {evolvedBoard,director,findHint}=require('../games/your-engine-lab/rush.js');
  const ricochet=evolvedBoard(3);assert.equal(ricochet.name,'Ricochet challenge');assert.ok(ricochet.goals.some(g=>g.bank!==null));assert.ok(Y.certify(ricochet));
