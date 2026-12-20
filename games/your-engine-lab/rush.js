@@ -33,7 +33,7 @@ function earlyCover(board){
   if(result.objects.some(o=>Math.hypot(o.x-x,o.y-y)<Y.TYPES[o.type].r+Y.TYPES[type].r+8))continue;
   if(result.goals.some(g=>x<g.x&&Math.abs(y-(315+(g.y-315)*(x-105)/(g.x-105)))<68))continue;
   const objects=[...result.objects,{type,x,y}];
-  if(wins(objects))result={...result,objects};
+  const trial={...result,objects};if(wins(objects)&&Y.certify(trial))result=trial;
  }
  return result;
 }
