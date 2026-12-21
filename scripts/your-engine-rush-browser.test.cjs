@@ -86,6 +86,18 @@ assert.equal(await p.evaluate(()=>rush.ammo),rapidAmmo-2);
 assert.ok(await p.evaluate(id=>engine.bodies.some(b=>b.id===id&&b.type==='striker'),firstVolley.id),'previous shot still exists');
 assert.equal(await p.evaluate(()=>engine.counter?.shotId),firstVolley.attack,'rapid fire cannot reset enemy attack');
 console.log(name+' immediate overlapping boss shots passed');
+// Genesis boss clear must never update the separate Rush or Campaign checkpoints.
+await p.evaluate(()=>{const q=RushProgress.empty();q.completed=10000;q.genesisStarted=true;q.genesisCompleted=1;q.control=true;localStorage.setItem(RushProgress.KEY,JSON.stringify(q));});await p.reload();
+assert.match(await p.locator('#levelLabel').textContent(),/GENESIS 2/);assert.ok(await p.evaluate(()=>rush.genesis&&rush.board.primeBoss));
+for(let i=0;i<8&&await p.evaluate(()=>profile.genesisCompleted===1&&!rush.failed);i++){
+ await p.waitForFunction(()=>rush.ready&&!rush.engine.shot,{}, {timeout:10000});const h=await p.evaluate(()=>YRush.findHint(rush));assert.ok(h);await fling(h.angle,1);
+ await p.waitForFunction(()=>profile.genesisCompleted>=2||rush.failed||!rush.engine.shot,{}, {timeout:12000});
+}
+assert.equal(await p.evaluate(()=>profile.genesisCompleted),2);assert.equal(await p.evaluate(()=>profile.completed),10000);
+assert.equal(await p.evaluate(()=>profile.genesisPrimeBossClears),1);assert.equal(await p.evaluate(()=>profile.primeBossClears),0);
+assert.equal(await p.evaluate(()=>RushProgress.campaignCount(profile)),0);assert.equal(await p.evaluate(()=>profile.modes.daily.clears),0);assert.equal(await p.evaluate(()=>profile.modes.build.clears),0);
+console.log(name+' independent Genesis boss cleared and recorded');
+
 
 
 
