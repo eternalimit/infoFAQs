@@ -123,7 +123,7 @@ function evolvedBoard(n,genesis=false){
 }
 class CombatEngine extends Engine{
  reset(layout){super.reset(layout);this.counter=null;this.integrity=4;this.volleyResolved=false;}
- startCounter(){
+ startCounter(shotId){
   // A follow-up shot may intercept existing fire; it cannot reset the attack clock.
   if(this.counter)return;
   const b=this.bodies.find(x=>x.primeBoss&&!x.dead&&x.bossAttack);
@@ -132,7 +132,7 @@ class CombatEngine extends Engine{
    const champion=tactic?.name==='Champion'&&enraged;
    const charge=(tactic?.charge??.72)*(enraged&&tactic?.name==='Ambush'?.88:1);
    const curve=(champion?42:tactic?.curve??0)*(volley%2===0?1:-1);
-   this.counter={state:'charge',age:0,x:b.x,y:b.y,vx:0,vy:0,charge,curve,speed:(tactic?.projectile??390)+(enraged?70:0)};
+   this.counter={shotId,state:'charge',age:0,x:b.x,y:b.y,vx:0,vy:0,charge,curve,speed:(tactic?.projectile??390)+(enraged?70:0)};
   }
  }
  step(dt){
@@ -155,38 +155,48 @@ class CombatEngine extends Engine{
    const x=c.startX+(105-c.startX)*t,y=c.startY+(315-c.startY)*t+bend;
    c.vx=(x-c.x)/dt;c.vy=(y-c.y)/dt;c.x=x;c.y=y;
   }else{c.x+=c.vx*dt;c.y+=c.vy*dt;}
-  if(this.bodies.some(b=>b.type==='striker'&&Math.hypot(b.x-c.x,b.y-c.y)<b.r+(b.special==='pulse'?30:13))){
-   this.volleyResolved=true;this.counter=null;this.events.push({kind:'counterBlocked',x:c.x,y:c.y});return;
+  const interceptor=this.bodies.find(b=>b.type==='striker'&&!b.dead&&Math.hypot(b.x-c.x,b.y-c.y)<b.r+(b.special==='pulse'?30:13));
+  if(interceptor){
+   this.retireVolley(interceptor.volleyId);this.counter=null;this.events.push({kind:'counterBlocked',x:c.x,y:c.y});return;
   }
   if(Math.hypot(c.x-105,c.y-315)<25){
-   this.integrity=Math.max(0,this.integrity-1);this.volleyResolved=true;this.counter=null;this.events.push({kind:'counterHit',x:105,y:315,integrity:this.integrity});
+   this.integrity=Math.max(0,this.integrity-1);this.retireVolley(c.shotId);this.counter=null;this.events.push({kind:'counterHit',x:105,y:315,integrity:this.integrity});
   }
+ }
+ retireVolley(id){
+  for(const b of this.bodies)if(b.type==='striker'&&(b.volleyId===id||b.volleyId===undefined))b.dead=true;
  }
  advanceShot(){
-  const result=super.advanceShot();
-  // The boss is a one-volley encounter: retire spent strikers as soon as
-  // the impact or counterattack resolves, rather than waiting for friction.
-  // A missed volley has a short ceiling; an existing counter keeps flying.
-  if(this.shot&&this.bodies.some(b=>b.primeBoss)&&(this.volleyResolved||this.shot.ticks>=300)){
-   this.bodies=this.bodies.filter(b=>b.type!=='striker');
-   this.shot=null;return 'ready';
-  }
-  return result;
+  if(!this.bodies.some(b=>b.primeBoss))return super.advanceShot();
+  if(!this.shot)return this.remaining===0?'won':'ready';
+  this.step(DT);
+  if(this.remaining===0){this.shot=null;return 'won';}
+  this.shot.ticks++;
+  for(const b of this.bodies)if(b.type==='striker'&&(b.volleyAge=(b.volleyAge||0)+1)>=300)b.dead=true;
+  this.bodies=this.bodies.filter(b=>!b.dead);
+  if(!this.bodies.some(b=>b.type==='striker')){this.shot=null;return 'ready';}
+  return 'active';
  }
- break(b,impact=0){
+ break(b,impact=0,source){
   if(b.dead)return;
   const before=b.hp;
   if(b.primeBoss){
-   if(b.lastArmorShot===this.shotSerial)return;
-   this.volleyResolved=true;
-   if(bossShielded(b)&&this.weapon!=='pierce'){
-    b.lastArmorShot=this.shotSerial;this.events.push({kind:'bossShield',x:b.x,y:b.y});return;
+   // Every independent volley retains its own weapon and hit identity,
+   // even when another shot has already left the launcher.
+   const id=source?.volleyId??this.shotSerial,weapon=source?.special??this.weapon;
+   if((b.hitVolleys||[]).includes(id))return;
+   b.hitVolleys=[...(b.hitVolleys||[]),id];
+   this.retireVolley(id);
+   if(bossShielded(b)&&weapon!=='pierce'){
+    this.events.push({kind:'bossShield',x:b.x,y:b.y});return;
    }
-   super.break(b,impact);
-   const power=this.weapon==='heavy'?2:this.weapon==='pulse'&&b.bossTactic?3:1;
-   for(let i=1;i<power&&!b.dead&&b.hp<before;i++){b.lastArmorShot=-1;super.break(b,impact);}
+   const current=this.shotSerial;
+   try{
+    this.shotSerial=id;b.lastArmorShot=-1;super.break(b,impact);
+    const power=weapon==='heavy'?2:weapon==='pulse'&&b.bossTactic?3:1;
+    for(let i=1;i<power&&!b.dead&&b.hp<before;i++){b.lastArmorShot=-1;super.break(b,impact);}
+   }finally{this.shotSerial=current;}
    if(b.dead||b.hp<before){this.counter=null;this.events.push({kind:'bossDamage',x:b.x,y:b.y,hp:b.dead?0:b.hp,max:b.bossMax,enraged:!b.dead&&before>b.bossMax/2&&b.hp<=b.bossMax/2});}
-   // Piercing bypasses the timed shield; heavy deals two health for its two-ammo cost.
    return;
   }
   super.break(b,impact);
@@ -198,12 +208,13 @@ class CombatEngine extends Engine{
  }
 }
 function launchShot(engine,a,p,kind,speed,mass){
+ const boss=engine.bodies.some(b=>b.primeBoss),volleyId=engine.shotSerial+1;
  const v=(320+p*1120)*speed*(kind==='pierce'?1.12:kind==='pulse'?.92:1);
  for(const angle of kind==='split'?[a-.055,a+.055]:[a]){
   const b=engine.launch(105,315,Math.cos(angle)*v,Math.sin(angle)*v);
-  b.m=kind==='heavy'?Math.min(6,mass*1.5):kind==='split'?mass*.75:kind==='pierce'?mass*.8:mass;b.special=kind;
+  b.m=kind==='heavy'?Math.min(6,mass*1.5):kind==='split'?mass*.75:kind==='pierce'?mass*.8:mass;b.special=kind;if(boss){b.volleyId=volleyId;b.volleyAge=0;}
  }
- engine.weapon=kind;engine.shot={ticks:0,settled:0};engine.volleyResolved=false;if(engine.startCounter)engine.startCounter();
+ engine.weapon=kind;engine.shot={ticks:0,settled:0};engine.volleyResolved=false;if(engine.startCounter)engine.startCounter(volleyId);
 }
  // Preview only the selected shot's first contact, within the purchased guide distance.
  // No mutation, ammo use, auto-aim or answer to the puzzle.
@@ -233,7 +244,7 @@ class Rush{
  configure(stats={}){this.cooldown=Math.round(bounded(stats.cooldown,5,24,COOLDOWN));this.capacity=Math.round(bounded(stats.capacity,8,18,MAX_STRIKERS));this.reserve=this.capacity-8;this.speed=bounded(stats.speed,1,1.4,1);this.mass=bounded(stats.mass,2.5,4.5,2.5);this.standard=stats.standard===true;this.unlockLevel=Math.round(bounded(stats.unlockLevel,1,LEVEL_COUNT,1));if(this.board&&!this.complete&&!this.failed){this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=Math.max(0,this.ammoMax-this.spent);}}
  get availableShots(){return this.evolution?Object.keys(SHOTS).filter(k=>this.board.director.unlocks.includes(k)||this.unlockLevel>=SHOTS[k].gate):['normal','heavy','split'];}
  get reloading(){return this.evolution&&this.tick<this.reloadUntil;}
- canFire(kind='normal'){const shot=Object.hasOwn(SHOTS,kind)?SHOTS[kind]:null;return !!shot&&this.availableShots.includes(kind)&&!this.complete&&!this.failed&&this.ammo>=shot.cost&&this.tick>=this.nextLaunch&&!this.reloading&&(!this.board.primeBoss||!this.engine.shot)&&(!this.engine.shot||(!this.standard&&!['pierce','pulse'].includes(kind)&&!['pierce','pulse'].includes(this.engine.weapon)))&&this.engine.bodies.filter(b=>b.type==='striker').length+shot.count<=this.capacity;}
+ canFire(kind='normal'){const shot=Object.hasOwn(SHOTS,kind)?SHOTS[kind]:null;return !!shot&&this.availableShots.includes(kind)&&!this.complete&&!this.failed&&this.ammo>=shot.cost&&this.tick>=this.nextLaunch&&!this.reloading&&(this.board.primeBoss||!this.engine.shot||(!this.standard&&!['pierce','pulse'].includes(kind)&&!['pierce','pulse'].includes(this.engine.weapon)))&&this.engine.bodies.filter(b=>b.type==='striker'&&!b.dead).length+shot.count<=this.capacity;}
  get ready(){return this.canFire('normal');}
  get level(){return this.wave;}
  spawn(){if(this.wave>=LEVEL_COUNT){this.complete=true;this.ammo=0;return;}this.wave++;this.board=this.evolution?evolvedBoard(this.level,this.genesis):levelFor(this.level);this.engine.reset(this.board.objects);this.engine.weapon='normal';this.engine.pulseSerial=-1;this.total=this.engine.remaining;this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=this.ammoMax;this.spent=0;this.nextLaunch=this.tick;this.reloadUntil=this.tick;this.magazineUsed=0;this.lastAngle=0;
