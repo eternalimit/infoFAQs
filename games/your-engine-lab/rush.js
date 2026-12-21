@@ -57,6 +57,12 @@ function evolvedBoard(n,genesis=false){
  // Genesis explores a different certified variant when one is available.
  let board=base;
  if(genesis){const alt=Y.candidate(n,(base.variant+1)%1296);if(alt&&Y.certify(alt))board=alt;}
+ // The second board teaches the satisfying barrel combo before precision puzzles.
+ if(n===2&&!genesis){
+  const objects=[{type:'barrel',x:540,y:315},{type:'target',x:595,y:315},{type:'target',x:568,y:267},{type:'target',x:568,y:363},{type:'crate',x:390,y:205},{type:'crate',x:715,y:430}];
+  const trial={...board,objects,goals:[{type:'barrel',x:540,y:315,bank:null}],par:1,name:'Chain reaction',hint:'Hit the red barrel to clear three gold targets in one shot.'};
+  if(Y.certify(trial)?.length===1)board=trial;
+ }
  board=earlyRicochet(board);
  if(d.boss){
   // Promote a real target to a shielded sentinel, retaining a certified route.
@@ -82,6 +88,35 @@ class CombatEngine extends Engine{
   }
  }
 }
+function launchShot(engine,a,p,kind,speed,mass){
+ const v=(320+p*1120)*speed*(kind==='pierce'?1.12:kind==='pulse'?.92:1);
+ for(const angle of kind==='split'?[a-.055,a+.055]:[a]){
+  const b=engine.launch(105,315,Math.cos(angle)*v,Math.sin(angle)*v);
+  b.m=kind==='heavy'?Math.min(6,mass*1.5):kind==='split'?mass*.75:kind==='pierce'?mass*.8:mass;b.special=kind;
+ }
+ engine.weapon=kind;engine.shot={ticks:0,settled:0};
+}
+ // Preview only the selected shot's first contact, within the purchased guide distance.
+ // No mutation, ammo use, auto-aim or answer to the puzzle.
+ function previewShot(rush,a,p,kind,range){
+  if(!rush||!rush.canFire(kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1||!Number.isFinite(range)||range<=0)return [];
+  const src=rush.engine,e=new CombatEngine();
+  e.bodies=src.bodies.map(b=>({...b}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.pulseSerial=src.pulseSerial;
+  launchShot(e,a,p,kind,rush.speed,rush.mass);
+  const paths=e.bodies.filter(b=>b.type==='striker'&&b.id>=src.nextId).map(b=>({id:b.id,x:b.x,y:b.y,d:0,points:[],done:false}));
+  for(let tick=1;tick<=180&&paths.some(x=>!x.done);tick++){
+   e.step(DT);const contact=e.drain().some(x=>['hit','break','armor','blast'].includes(x.kind));
+   for(const entry of paths){
+    if(entry.done)continue;const b=e.bodies.find(b=>b.id===entry.id);if(!b){entry.done=true;continue;}
+    const dist=Math.hypot(b.x-entry.x,b.y-entry.y);
+    if(entry.d+dist>=range){const t=dist?(range-entry.d)/dist:0;entry.points.push({x:entry.x+(b.x-entry.x)*t,y:entry.y+(b.y-entry.y)*t});entry.done=true;continue;}
+    entry.d+=dist;entry.x=b.x;entry.y=b.y;
+    if(tick%3===0||contact)entry.points.push({x:b.x,y:b.y});
+    if(contact||Math.hypot(b.vx,b.vy)<3)entry.done=true;
+   }
+  }
+  return paths.map(x=>x.points);
+ }
 class Rush{
  constructor({startLevel=1,points=0,complete=false,stats={},evolution=false,genesis=false}={}){
   if(!Number.isInteger(startLevel)||startLevel<1||startLevel>LEVEL_COUNT)throw Error('Invalid Rush level');
@@ -96,9 +131,8 @@ class Rush{
   if(this.evolution){const {director:d,bossTarget}=this.board;const guard=this.engine.bodies.find(b=>bossTarget&&b.x===bossTarget.x&&b.y===bossTarget.y);if(guard)guard.guardian=true;const patrols=this.engine.bodies.filter(b=>b.type==='target').sort((a,b)=>a.x-b.x).slice(0,d.patrols);for(const b of patrols){b.patrol=true;b.patrolAxis=d.horizontal&&b.id%2===0?'x':'y';b.patrolOrigin=b[b.patrolAxis];b.patrolDir=b.id%2?1:-1;}}
   this.events.push({kind:'wave',wave:this.wave,ammo:this.ammo,boss:!!this.board.bossTarget});}
  fire(a,p,kind='normal'){if(!this.canFire(kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1)return false;
-  const v=(320+p*1120)*this.speed*(kind==='pierce'?1.12:kind==='pulse'?.92:1);const angles=kind==='split'?[a-.055,a+.055]:[a];
-  for(const angle of angles){const b=this.engine.launch(105,315,Math.cos(angle)*v,Math.sin(angle)*v);b.m=kind==='heavy'?Math.min(6,this.mass*1.5):kind==='split'?this.mass*.75:kind==='pierce'?this.mass*.8:this.mass;b.special=kind;}
-  this.lastAngle=a;this.engine.weapon=kind;this.engine.shot={ticks:0,settled:0};this.spent+=SHOTS[kind].cost;this.ammo-=SHOTS[kind].cost;this.nextLaunch=this.tick+this.cooldown;this.launches++;
+  launchShot(this.engine,a,p,kind,this.speed,this.mass);
+  this.lastAngle=a;this.spent+=SHOTS[kind].cost;this.ammo-=SHOTS[kind].cost;this.nextLaunch=this.tick+this.cooldown;this.launches++;
   if(this.evolution&&++this.magazineUsed>=this.board.director.magazine){this.magazineUsed=0;if(this.ammo>0){this.reloadUntil=this.tick+Math.max(30,54-(24-this.cooldown));this.events.push({kind:'reload'});}}
   return true;}
  patrol(){if(!this.evolution||this.standard||this.engine.shot)return;for(const b of this.engine.bodies){if(!b.patrol||b.dead)continue;const axis=b.patrolAxis||'y',d=b.patrolDir*this.board.director.patrolSpeed*DT,x=b.x+(axis==='x'?d:0),y=b.y+(axis==='y'?d:0);if(Math.abs((axis==='x'?x:y)-b.patrolOrigin)>this.board.director.patrolRange||x<240||x>931-b.r||y<100+b.r||y>522-b.r||this.engine.bodies.some(a=>a!==b&&!a.dead&&Math.hypot(a.x-x,a.y-y)<a.r+b.r+2)){b.patrolDir*=-1;continue;}b.x=x;b.y=y;}}
@@ -126,6 +160,6 @@ function findHint(rush){
  }
  return best;
 }
-return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,director,evolvedBoard,findHint,earlyCover,earlyRicochet};
+return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,director,evolvedBoard,findHint,earlyCover,earlyRicochet,previewShot};
 });
 
