@@ -146,3 +146,6 @@ test('Campaign progress unlocks shared gear while mode checkpoints remain isolat
  const ids=new Set();for(let day=21000;day<21365;day++){const id=P.dailyBoardId(day);assert.ok(id>=2&&id<=100);ids.add(id);assert.ok(Y.certify(Y.levelFor(id)));}
  assert.ok(ids.size>=80);
 });
+
+// Gameplay feel regression: real early combo and physics-based aim preview.
+require('./rushshot-fun.test.cjs');

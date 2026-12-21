@@ -50,6 +50,14 @@ await p.evaluate(()=>{const p=RushProgress.empty();p.completed=1;p.coins=30;p.hi
 await p.locator('#menuOpen').click();assert.match(await p.locator('#hintBuy').textContent(),/5 Energy/);await p.locator('#hintBuy').click();assert.equal(await p.evaluate(()=>profile.coins),25);assert.equal(await p.evaluate(()=>profile.hintsUsed),2);assert.ok(await p.evaluate(()=>shotHint.path.length));await p.reload();await p.locator('#menuOpen').click();assert.match(await p.locator('#hintBuy').textContent(),/10 Energy/);await p.locator('#menuClose').click();assert.equal(await p.evaluate(()=>profile.coins),25);console.log(name+' hint pricing and save passed');
 await p.evaluate(()=>{const p=RushProgress.empty(),d=RushProgress.dailyStatus(p);p.daily.day=d.day;p.daily.progress=d.goal-1;localStorage.setItem(RushProgress.KEY,JSON.stringify(p));});await p.reload();await fling(0,1);await p.waitForFunction(()=>JSON.parse(localStorage.getItem(RushProgress.KEY)).daily.claimed,{}, {timeout:12000});assert.equal(await p.evaluate(()=>profile.coins),37);await p.locator('#shopOpen').click();await p.locator('[data-shop-tab=rewards]').click();assert.match(await p.locator('[data-daily=true]').textContent(),/Reward claimed/);assert.match(await p.locator('[data-daily=true]').textContent(),/1 day streak/);await p.locator('#upgradeClose').click();await p.reload();assert.equal(await p.evaluate(()=>profile.daily.streak),1);
 console.log(name+' daily challenge real clear and persistence passed');
+await p.evaluate(()=>{const p=RushProgress.empty();p.completed=1;p.coins=12;p.levels.guide=1;localStorage.setItem(RushProgress.KEY,JSON.stringify(p));});await p.reload();
+assert.match(await p.locator('#title').textContent(),/Chain reaction/);assert.equal(await p.locator('#targets').textContent(),'3');
+assert.ok(await p.evaluate(()=>YRush.previewShot(rush,0,1,'normal',RushProgress.stats(profile).guide)[0].at(-1).x<540));
+await fling(0,1);await p.waitForFunction(()=>profile.completed===2,{}, {timeout:12000});
+assert.match(await p.locator('#clearToast').textContent(),/CHAIN ×4/);assert.equal(await p.evaluate(()=>rush.launches),1);
+assert.equal(await p.evaluate(()=>profile.medals),3);assert.deepEqual(errors,[]);
+console.log(name+' real early combo and physics guide passed');
+
 
 console.log(name+' '+(mobile?'mobile':'desktop')+' passed: run, upgrades, persistence, campaign, map, editor, sound and restart');await ctx.close();}
 await b.close();}server.close();
