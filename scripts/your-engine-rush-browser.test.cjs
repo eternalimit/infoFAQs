@@ -51,9 +51,20 @@ await p.locator('#menuOpen').click();assert.match(await p.locator('#hintBuy').te
 await p.evaluate(()=>{const p=RushProgress.empty(),d=RushProgress.dailyStatus(p);p.daily.day=d.day;p.daily.progress=d.goal-1;localStorage.setItem(RushProgress.KEY,JSON.stringify(p));});await p.reload();await fling(0,1);await p.waitForFunction(()=>JSON.parse(localStorage.getItem(RushProgress.KEY)).daily.claimed,{}, {timeout:12000});assert.equal(await p.evaluate(()=>profile.coins),37);await p.locator('#shopOpen').click();await p.locator('[data-shop-tab=rewards]').click();assert.match(await p.locator('[data-daily=true]').textContent(),/Reward claimed/);assert.match(await p.locator('[data-daily=true]').textContent(),/1 day streak/);await p.locator('#upgradeClose').click();await p.reload();assert.equal(await p.evaluate(()=>profile.daily.streak),1);
 console.log(name+' daily challenge real clear and persistence passed');
 await p.evaluate(()=>{const p=RushProgress.empty();p.completed=1;p.coins=12;p.levels.guide=1;localStorage.setItem(RushProgress.KEY,JSON.stringify(p));});await p.reload();
+assert.match(await p.locator('#title').textContent(),/Boss battle/);assert.equal(await p.locator('#targets').textContent(),'1');
+const bossStart=await p.evaluate(()=>{const b=engine.bodies.find(b=>b.primeBoss);return {x:b.x,y:b.y,hp:b.hp};});await p.waitForTimeout(450);
+assert.ok(await p.evaluate(start=>{const b=engine.bodies.find(b=>b.primeBoss);return Math.hypot(b.x-start.x,b.y-start.y)>5;},bossStart));
+await p.locator('#menuOpen').click();const frozen=await p.evaluate(()=>engine.bodies.find(b=>b.primeBoss).bossPhase);await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>engine.bodies.find(b=>b.primeBoss).bossPhase),frozen);await p.locator('#menuClose').click();
+for(let i=0;i<6&&await p.evaluate(()=>profile.completed===1);i++){
+ await p.waitForFunction(()=>rush.ready&&!rush.engine.shot,{}, {timeout:10000});const h=await p.evaluate(()=>YRush.findHint(rush));assert.ok(h);await fling(h.angle,1);
+ await p.waitForFunction(()=>profile.completed>=2||(!rush.engine.shot&&rush.ready)||rush.failed,{}, {timeout:12000});
+}
+assert.equal(await p.evaluate(()=>profile.completed),2);assert.equal(await p.evaluate(()=>profile.primeBossClears),1);
+await p.reload();assert.equal(await p.evaluate(()=>profile.primeBossClears),1);
+await p.evaluate(()=>{const p=RushProgress.empty();p.completed=3;p.coins=12;p.levels.guide=1;localStorage.setItem(RushProgress.KEY,JSON.stringify(p));});await p.reload();
 assert.match(await p.locator('#title').textContent(),/Chain reaction/);assert.equal(await p.locator('#targets').textContent(),'3');
 assert.ok(await p.evaluate(()=>YRush.previewShot(rush,0,1,'normal',RushProgress.stats(profile).guide)[0].at(-1).x<540));
-await fling(0,1);await p.waitForFunction(()=>profile.completed===2,{}, {timeout:12000});
+await fling(0,1);await p.waitForFunction(()=>profile.completed===4,{}, {timeout:12000});
 assert.match(await p.locator('#clearToast').textContent(),/CHAIN ×4/);assert.equal(await p.evaluate(()=>rush.launches),1);
 assert.equal(await p.evaluate(()=>profile.medals),3);assert.deepEqual(errors,[]);
 console.log(name+' real early combo and physics guide passed');
