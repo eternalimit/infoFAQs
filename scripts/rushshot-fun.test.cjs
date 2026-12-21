@@ -54,3 +54,28 @@ test('Build validation, eight independent save slots and old saves persist witho
  p.modes.build.saved=legacy;p.modes.build.draft=modern;p.modes.build.slots[7]={yard:modern,settings:{ammo:30,integrity:8}};p.modes.build.settings={ammo:30,integrity:8};p.modes.build.slot=7;P.buildResult(p,true,3);
  const clean=P.normalize(p);assert.equal(JSON.stringify(clean.modes.build.slots[0].yard),JSON.stringify(legacy));assert.deepEqual(JSON.parse(JSON.stringify(clean.modes.build.slots[7].yard)),modern);assert.equal(clean.modes.build.slots[7].settings.ammo,30);assert.equal(clean.modes.build.settings.integrity,8);assert.equal(clean.modes.build.slot,7);assert.equal(clean.modes.build.clears,1);assert.equal(clean.coins,0);assert.equal(clean.completed,0);assert.equal(clean.genesisCompleted,0);assert.equal(P.campaignCount(clean),0);assert.equal(clean.modes.daily.clears,0);assert.equal(P.validYard([modern[0],modern[0]]),null);assert.equal(P.validYard([{type:'boss',x:500,y:350,health:999}]),null);assert.equal(P.validYard([...modern,modern[1]]),null);
 });
+
+test('Build studio arena codes preserve named rules and reject invalid content',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),box={module:{exports:{}}};vm.createContext(box);vm.runInContext(fs.readFileSync(require.resolve('../games/your-engine-lab/app.js'),'utf8').split('/* RUSH application */')[0],box);const P=box.module.exports,R=require('../games/your-engine-lab/rush.js');
+ const yard=[{type:'target',x:450,y:315}],settings={name:'My stadium',ammo:4,integrity:7,grid:20,theme:3,goal:'timed',seconds:10};
+ const code=P.arenaCode(yard,settings);assert.deepEqual(JSON.parse(JSON.stringify(P.parseArenaCode(code))),{yard,settings});
+ assert.equal(P.parseArenaCode('{"format":"rushshot-arena-1","yard":[{"type":"bad","x":450,"y":315}]}'),null);
+ assert.equal(P.parseArenaCode('not json'),null);
+ const timed=new R.ArenaSession(yard,settings);for(let i=0;i<1200;i++)timed.step();assert.equal(timed.failed,true);
+ const solved=new R.ArenaSession(yard,settings);assert.ok(solved.fire(0,1));for(let i=0;i<1200&&!solved.complete&&!solved.failed;i++)solved.step();assert.equal(solved.complete,true);
+ const boss=[{type:'boss',x:650,y:315,attack:true,health:20}];
+ const survive=new R.ArenaSession(boss,{goal:'survive',seconds:10,integrity:12});for(let i=0;i<1200;i++)survive.step();assert.equal(survive.complete,true);assert.ok(survive.engine.integrity<12);
+ const fail=new R.ArenaSession(boss,{goal:'survive',seconds:10,integrity:1});for(let i=0;i<1200;i++)fail.step();assert.equal(fail.failed,true);assert.equal(fail.complete,false);
+});
+
+test('Build switches unlock only matching gates and four bosses can fight independently',()=>{
+ const R=require('../games/your-engine-lab/rush.js');
+ const r=new R.ArenaSession([{type:'target',x:740,y:315},{type:'switch',x:310,y:315,channel:2},{type:'gate',x:510,y:315,channel:2},{type:'gate',x:510,y:200,channel:1}]);
+ assert.ok(r.fire(0,1));for(let i=0;i<500&&!r.complete&&!r.failed;i++)r.step();
+ assert.ok(r.complete);assert.ok(r.engine.bodies.some(b=>b.buildType==='gate'&&b.channel===1));assert.ok(!r.engine.bodies.some(b=>b.buildType==='gate'&&b.channel===2));
+ const b=new R.ArenaSession([{type:'boss',x:610,y:215,health:1,shield:false,attack:true},{type:'boss',x:700,y:395,health:1,shield:false,attack:true}],{ammo:30,integrity:12});
+ const first=b.engine.bodies[0];assert.ok(b.fire(0,1));assert.equal(b.engine.counter.bossId,first.id);
+ // Shoot both bosses via actual physics, using the same aim helper as the browser.
+ for(let n=0;n<15&&!b.complete&&!b.failed;n++){for(let i=0;i<320&&b.engine.shot;i++)b.step();if(b.complete||b.failed)break;const h=R.findHint(b);if(h)b.fire(h.angle,h.power);else for(let i=0;i<60;i++)b.step();}
+ for(let i=0;i<500&&!b.complete&&!b.failed;i++)b.step();assert.ok(b.complete);
+});
