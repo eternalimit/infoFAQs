@@ -20,12 +20,12 @@ let last=0;for(let i=0;i<gates.length;i++){const gate=gates[i],u=upgrades[i%upgr
 const cosmetic={id:'skin',name:'Solar striker',desc:'Gold striker and trail. Cosmetic only.',values:['Ion blue','Solar gold'],tiers:[{gate:1,cost:35}]};
 const all=[...upgrades,cosmetic];
 const LOADOUT=Object.freeze({normal:{name:'Standard',desc:'Reliable all-round shot.',gate:1,cost:1},heavy:{name:'Heavy',desc:'A heavier striker for stronger impacts.',gate:1,cost:2},split:{name:'Split',desc:'Two strikers spread across the arena.',gate:1,cost:2},pierce:{name:'Pierce',desc:'Break armor with one impact.',gate:15,cost:2},pulse:{name:'Pulse',desc:'Send a shockwave through nearby targets.',gate:35,cost:3}});
-const modeDefaults=()=>({active:'rush',campaign:{records:{},checkpoint:1},build:{draft:[],saved:null,tests:0,clears:0,bestStars:0},daily:{lastWin:-1,streak:0,clears:0,bestStars:0,totalStars:0}});
+const modeDefaults=()=>({active:'rush',campaign:{records:{},bossRecords:{},checkpoint:1},build:{draft:[],saved:null,tests:0,clears:0,bestStars:0},daily:{lastWin:-1,streak:0,clears:0,bestStars:0,totalStars:0}});
 function validYard(raw){if(!Array.isArray(raw)||raw.length>65||raw.some(b=>!b||!['target','armored','crate','wall','barrel'].includes(b.type)||!Number.isFinite(b.x)||!Number.isFinite(b.y)||b.x<205||b.x>905||b.y<128||b.y>498))return null;return raw.map(({type,x,y})=>({type,x,y}));}
 function validRecords(raw){const out={};if(!raw||typeof raw!=='object')return out;for(let n=1;n<=LIMIT;n++){if(!Number.isInteger(raw[n])||raw[n]<1||raw[n]>3)break;out[n]=raw[n];}return out;}
 function normalizeModes(raw){const m=modeDefaults();if(!raw||typeof raw!=='object')return m;
  if(['rush','campaign','build','daily'].includes(raw.active))m.active=raw.active;
- m.campaign.records=validRecords(raw.campaign?.records);const cap=Math.min(LIMIT,Object.keys(m.campaign.records).length+1);m.campaign.checkpoint=Math.max(1,Math.min(cap,int(raw.campaign?.checkpoint)||cap));
+ m.campaign.records=validRecords(raw.campaign?.records);for(const [k,v] of Object.entries(raw.campaign?.bossRecords||{})){const n=Number(k);if(m.campaign.records[n]&&bossReward(n)&&Number.isInteger(v)&&v>=1&&v<=3)m.campaign.bossRecords[n]=v;}const cap=Math.min(LIMIT,Object.keys(m.campaign.records).length+1);m.campaign.checkpoint=Math.max(1,Math.min(cap,int(raw.campaign?.checkpoint)||cap));
  const b=raw.build||{};m.build.draft=validYard(b.draft)||[];m.build.saved=validYard(b.saved);m.build.tests=int(b.tests);m.build.clears=int(b.clears,m.build.tests);m.build.bestStars=int(b.bestStars,3);
  const d=raw.daily||{};m.daily.lastWin=dayIndex(d.lastWin);m.daily.streak=int(d.streak,20000);m.daily.clears=int(d.clears);m.daily.bestStars=int(d.bestStars,3);m.daily.totalStars=int(d.totalStars);
  return m;
@@ -46,6 +46,7 @@ function buyHint(p){const cost=hintCost(p);if(p.coins<cost)return false;p.coins-
 function campaignCount(p){return Object.keys(p.modes.campaign.records).length;}
 function accessLevel(p){return Math.max(p.completed,campaignCount(p));}
 function campaignClear(p,n,stars){const c=p.modes.campaign,cap=Math.min(LIMIT,campaignCount(p)+1);if(!Number.isInteger(n)||n<1||n>cap||!Number.isInteger(stars)||stars<1||stars>3)return 0;const first=!c.records[n];c.records[n]=Math.max(c.records[n]||0,stars);c.checkpoint=Math.min(LIMIT,campaignCount(p)+1);const reward=first?8+stars:0;p.coins+=reward;return reward;}
+function campaignBossClear(p,n,stars){const c=p.modes.campaign;if(!bossReward(n)||!Number.isInteger(stars)||stars<1||stars>3||n>Math.min(LIMIT,campaignCount(p)+1))return 0;const base=campaignClear(p,n,stars),first=!c.bossRecords[n];c.bossRecords[n]=Math.max(c.bossRecords[n]||0,stars);const bonus=first?bossReward(n):0;p.coins+=bonus;return base+bonus;}
 function dailyBoardId(day=utcDay()){return 2+(Math.imul(Math.max(0,day),2654435761)>>>0)%99;}
 function dailyBoardStatus(p,day=utcDay()){const d=p.modes.daily,valid=dayIndex(day)>=0,claimed=valid&&d.lastWin===day;return {day,board:dailyBoardId(day),claimed,blocked:!valid||day<d.lastWin,streak:d.lastWin===day||d.lastWin===day-1?d.streak:0,best:claimed?d.bestStars:0,reward:30+5*Math.min(7,d.lastWin===day-1?d.streak:0)};}
 function dailyBoardClear(p,day,stars){const d=p.modes.daily,m=dailyBoardStatus(p,day);if(m.blocked||!Number.isInteger(stars)||stars<1||stars>3)return 0;if(m.claimed){if(stars>d.bestStars){d.totalStars+=stars-d.bestStars;d.bestStars=stars;}return 0;}d.streak=d.lastWin===day-1?d.streak+1:1;d.lastWin=day;d.clears++;d.bestStars=stars;d.totalStars+=stars;p.coins+=m.reward;return m.reward;}
@@ -89,7 +90,7 @@ function earnEngaged(p,events,day=utcDay()){
 function stats(p){const at=(id)=>tracks.find(x=>x.id===id).stats[p.levels[id]];return {guide:at('guide'),cooldown:at('charge'),speed:p.control?1:at('force')/100,capacity:at('capacity'),mass:p.control?2.5:at('mass')/100,standard:p.control};}
 function milestones(p){const completed=p.genesisStarted?p.genesisCompleted:p.completed;return [10,100,1000].map(step=>{const goal=Math.min(LIMIT,(Math.floor(completed/step)+1)*step);return {label:step===10?'10-level milestone':step===100?'Chapter milestone':'World milestone',goal,reward:baseReward(goal)*(step===10?1:step===100?5:20),done:completed===LIMIT};});}
 function railPath(a,d){let x=105,y=315,dx=Math.cos(a),dy=Math.sin(a),out=[];for(let q=20;q<=d;q+=20){let remaining=20;while(remaining>1e-8){const xf=dx>0?(916-x)/dx:dx<0?(44-x)/dx:Infinity,yf=dy>0?(507-y)/dy:dy<0?(115-y)/dy:Infinity;const run=Math.min(remaining,Math.max(0,xf),Math.max(0,yf));x+=dx*run;y+=dy*run;remaining-=run;if(xf<=run+1e-8)dx=-dx;if(yf<=run+1e-8)dy=-dy;}out.push({x,y});}return out;}
-return {KEY,LEGACY_KEY,CAMPAIGN_KEY,YARD_KEY,LIMIT,validYard,campaignCount,accessLevel,campaignClear,dailyBoardId,dailyBoardStatus,dailyBoardClear,buildResult,utcDay,dailyStatus,earnEngaged,HINT_COSTS,hintCost,buyHint,upgrades,cosmetic,all,gates,payout,bossReward,cumulative,empty,normalize,load,save,next,buy,earnedPower,nextGate,earn,stats,milestones,railPath,LOADOUT,isUnlocked,equipShot,equipSkin,startingShot};
+return {KEY,LEGACY_KEY,CAMPAIGN_KEY,YARD_KEY,LIMIT,validYard,campaignCount,accessLevel,campaignClear,campaignBossClear,dailyBoardId,dailyBoardStatus,dailyBoardClear,buildResult,utcDay,dailyStatus,earnEngaged,HINT_COSTS,hintCost,buyHint,upgrades,cosmetic,all,gates,payout,bossReward,cumulative,empty,normalize,load,save,next,buy,earnedPower,nextGate,earn,stats,milestones,railPath,LOADOUT,isUnlocked,equipShot,equipSkin,startingShot};
 });
 
 /* RUSH application */
@@ -110,11 +111,13 @@ const activeRush=()=>mode==='rush';
 const activeBuild=()=>mode==='build'||(mode==='play'&&custom);
 const activeDaily=()=>mode==='daily';
 const activeCampaign=()=>mode==='play'&&!custom;
+const activeCampaignBoss=()=>activeCampaign()&&!!rush?.singleLevel;
+const activeCombat=()=>activeRush()||activeCampaignBoss();
 const rushStats=()=>({...RushProgress.stats(profile),unlockLevel:RushProgress.accessLevel(profile)+1});
-const ready=()=>!paused()&&(activeRush()?rush.canFire(shotKind):!busy&&!outcome);
-function updateHintButton(){updateProgress();const b=$('hintBuy'),cost=RushProgress.hintCost(profile);b.hidden=!activeRush();b.textContent=shotHint?'Show current hint':cost?'Shooting hint · '+cost+' Energy':'Shooting hint · Free';b.disabled=!activeRush()||!rush||!rush.canFire('normal')||!!rush.engine.shot||(!shotHint&&profile.coins<cost);$('hintFeedback').textContent=!b.hidden&&b.disabled&&profile.coins<cost?'Not enough Energy for another hint.':'';}
+const ready=()=>!paused()&&(activeCombat()?(!outcome&&rush.canFire(shotKind)):!busy&&!outcome);
+function updateHintButton(){updateProgress();const b=$('hintBuy'),cost=RushProgress.hintCost(profile);b.hidden=!activeCombat();b.textContent=shotHint?'Show current hint':cost?'Shooting hint · '+cost+' Energy':'Shooting hint · Free';b.disabled=!activeCombat()||!rush||!rush.canFire('normal')||!!rush.engine.shot||(!shotHint&&profile.coins<cost);$('hintFeedback').textContent=!b.hidden&&b.disabled&&profile.coins<cost?'Not enough Energy for another hint.':'';}
 $('hintBuy').onclick=()=>{
- if(!activeRush()||!rush)return;if(shotHint){closeMenu();return;}if(profile.coins<RushProgress.hintCost(profile))return;
+ if(!activeCombat()||!rush)return;if(shotHint){closeMenu();return;}if(profile.coins<RushProgress.hintCost(profile))return;
  const recommendation=YRush.findHint(rush);
  if(!recommendation){$('hintFeedback').textContent='No reliable angle found yet. No Energy spent.';return;}
  if(!RushProgress.buyHint(profile))return;
@@ -185,7 +188,7 @@ function renderShop(){
    const compare=element('div','gearCompare');const current=element('div','gearValue');current.append(element('small','','Current'),element('strong','',meta.measure(n,u)));compare.append(current);if(tier){const next=element('div','gearValue nextValue');next.append(element('small','','Next'),element('strong','',meta.measure(n+1,u)));compare.append(next);}card.append(compare);
    const b=shopButton(!tier?'Max level':locked?'Level '+tier.gate.toLocaleString()+' · '+tier.cost.toLocaleString()+' Energy':!affordable?tier.cost.toLocaleString()+' Energy needed':'Upgrade · '+tier.cost.toLocaleString()+' Energy',!tier||locked||!affordable);b.dataset.upgrade=u.id;
    if(!tier)card.dataset.state='max';else if(locked)card.dataset.state='locked';else if(affordable)card.dataset.state='ready';
-   b.onclick=()=>{const y=upgradeDialog.scrollTop;if(RushProgress.buy(profile,u.id)){if(rush){rush.configure(rushStats());shotHint=null;}persist();updateAmmo();renderShop();upgradeDialog.scrollTop=y;setShopStatus(meta.name+' upgraded!');tone(850,.12,.08);}};card.append(b);list.append(card);
+   b.onclick=()=>{const y=upgradeDialog.scrollTop;if(RushProgress.buy(profile,u.id)){if(activeRush()&&rush){rush.configure(rushStats());shotHint=null;}persist();updateAmmo();renderShop();upgradeDialog.scrollTop=y;setShopStatus(meta.name+' upgraded!');tone(850,.12,.08);}};card.append(b);list.append(card);
   }
  }else if(shopTab==='gear'){
   for(const [id,item] of Object.entries(RushProgress.LOADOUT)){
@@ -213,7 +216,7 @@ function renderShop(){
 for(const b of $('shopTabs').querySelectorAll('button'))b.onclick=()=>selectShopTab(b.dataset.shopTab);
 function openShop(){aim=null;closeMenu();shopTab='power';$('upgradeStatus').textContent='';renderShop();upgradeDialog.showModal();upgradeDialog.scrollTop=0;}
 $('shopOpen').onclick=openShop;$('upgradeClose').onclick=()=>upgradeDialog.close();
-$('controlMode').onclick=()=>{profile.control=!profile.control;if(rush){rush.configure(rushStats());shotHint=null;}persist();status(profile.control?'Standard striker: shots settle before the next launch.':'Upgraded striker: overlapping shots.');updateAmmo();};
+$('controlMode').onclick=()=>{profile.control=!profile.control;if(activeRush()&&rush){rush.configure(rushStats());shotHint=null;}persist();status(profile.control?'Standard striker: shots settle before the next launch.':'Upgraded striker: overlapping shots.');updateAmmo();};
 const shotNames=Object.fromEntries(Object.entries(YRush.SHOTS).map(([k,s])=>[k,s.name]));
 function cycleShot(){if(!activeRush()||paused()||rush.failed||rush.complete)return;const next=rush.availableShots.filter(k=>rush.ammo>=YRush.SHOTS[k].cost);if(!next.length)return;shotKind=next[(next.indexOf(shotKind)+1)%next.length];shotHint=null;updateAmmo();}
 $('shotCycle').onclick=cycleShot;
@@ -229,7 +232,7 @@ function counters(){
  $('shots').textContent=activeRush()?rush.ammo:shots;if(activeRush())updateAmmo();
  $('combo').textContent='×'+Math.max(1,best);
 }
-function init(data){toastUntil=0;$('clearToast').hidden=true;engine.reset(data);total=engine.remaining;shots=custom?6:current.shots;best=0;aim=null;angle=0;power=1;busy=false;shotState="ready";rest=0;outcome=false;acc=0;particles=[];ripples=[];texts=[];trail=[];shake=0;$('overlay').hidden=true;counters();status(mode==='build'?'Tap a clear tile to place an object.':'Ready to launch.');}
+function init(data,reset=true){toastUntil=0;$('clearToast').hidden=true;if(reset)engine.reset(data);total=engine.remaining;shots=custom?6:current.shots;best=0;aim=null;angle=0;power=1;busy=false;shotState="ready";rest=0;outcome=false;acc=0;particles=[];ripples=[];texts=[];trail=[];shake=0;$('overlay').hidden=true;counters();status(mode==='build'?'Tap a clear tile to place an object.':'Ready to launch.');}
 function updateHeader(){document.body?.setAttribute('data-mode',mode);$('modeName').textContent=activeRush()?'RUSHSHOT':activeBuild()?'BUILD':activeDaily()?'DAILY':'CAMPAIGN';syncOrientation();
  $('menuHelp').textContent=activeRush()?'Pull back and release to launch. Tap the striker or shot label to cycle shot types. Tap your energy balance to buy upgrades. Get a shooting hint in the pause menu. Pierce breaks armor; Pulse sends a shockwave. The standard striker waits for each shot to settle.':mode==='build'?'Open Tools to place, save or test your yard.':activeDaily()?'A new certified puzzle each UTC day. Fixed standard shots; earn Energy once per day.':'Pull back and release to launch a standard striker. Clear all targets using fixed standard shots. Practice levels do not unlock campaign progress.';
  $('saveNote').textContent=activeRush()?'Level checkpoints, upgrades and energy saved on this device':'Progress saved on this device';
@@ -248,16 +251,19 @@ function updateHeader(){document.body?.setAttribute('data-mode',mode);$('modeNam
  $('play').setAttribute('aria-pressed',activeCampaign());$('build').setAttribute('aria-pressed',activeBuild());$('playTools').hidden=mode==='build';$('editorTools').hidden=false;
  $('title').textContent=mode==='build'?'World editor':custom?'Custom yard':current.name;
  $('levelLabel').textContent=activeDaily()?'DAILY CHALLENGE · '+new Date(dailyDay*86400000).toISOString().slice(0,10):mode==='build'?'BUILD MODE':custom?'YOUR CREATION':(practice?'PRACTICE · ':'')+'LEVEL '+level.toLocaleString()+' / 10,000';
- $('hint').textContent=mode==='build'?'Place objects, then test your world.':custom?'Clear every gold and armored crate.':current.hint;
+ $('hint').textContent=mode==='build'?'Place objects, then test your world.':custom?'Clear every gold and armored crate.':activeCampaignBoss()?'Lead the moving boss. Time shots for the open shield and intercept counterfire.':current.hint;
  $('sceneTip').textContent=mode==='build'?'TAP TO PLACE':'PULL • AIM • RELEASE';
  canvas.dataset.ready=String(mode==='build'||ready());
  $('previous').disabled=custom||level<=1;$('next').disabled=custom||level>=LEVEL_COUNT||(!practice&&level>=unlocked());
  $('chapterLabel').textContent=activeDaily()?'Daily board · fixed rules · UTC reset':activeBuild()?'Your saved creation':current.title+' · Chapter '+current.chapter+' / 100 · '+Object.keys(records).length.toLocaleString()+' cleared';updateProgress();
 }
-function playLevel(n,p=false){if(!Number.isInteger(n)||n<1||n>LEVEL_COUNT||(!p&&n>unlocked()))return;rush=null;engine=new Engine(W,H);level=n;practice=p;current=levelFor(n);mode='play';custom=false;testing=false;layout=clone(current.objects);if(!p)profile.modes.campaign.checkpoint=n;profile.modes.active='campaign';init(layout);updateHeader();persist();}
+function playLevel(n,p=false){if(!Number.isInteger(n)||n<1||n>LEVEL_COUNT||(!p&&n>unlocked()))return;rush=null;shotHint=null;shotKind='normal';lastAmmoUI='';level=n;practice=p;mode='play';custom=false;testing=false;
+ if(YRush.isPrime(n)){rush=new YRush.Rush({startLevel:n,singleLevel:true,stats:{standard:true}});current=rush.board;engine=rush.engine;}else{engine=new Engine(W,H);current=levelFor(n);}
+ layout=clone(current.objects);if(!p)profile.modes.campaign.checkpoint=n;profile.modes.active='campaign';init(layout,!rush);updateHeader();persist();}
+
 const modal=$('levelMap'), chapter=$('chapter'), practiceToggle=$('practiceMode');
 for(let i=1;i<=100;i++){let opt=document.createElement('option');opt.value=i;opt.textContent='Chapter '+i+' · '+THEMES[Math.floor((i-1)/10)][0];chapter.append(opt);}
-function renderMap(){let first=(Number(chapter.value)-1)*100+1;let grid=$('mapGrid');grid.replaceChildren();for(let n=first;n<first+100;n++){let b=document.createElement('button');b.className='levelTile';b.textContent=n.toLocaleString();b.title=levelFor(n).name;if(n%10===0)b.classList.add('mastery');b.disabled=!practiceToggle.checked&&n>unlocked();if(records[n]){b.classList.add('cleared');b.textContent+=' ✦'.repeat(records[n]);}if(n===level)b.setAttribute('aria-current','true');b.onclick=()=>{modal.close();playLevel(n,practiceToggle.checked);};grid.append(b);} $('mapProgress').textContent=Object.keys(records).length.toLocaleString()+' / 10,000 completed';}
+function renderMap(){let first=(Number(chapter.value)-1)*100+1;let grid=$('mapGrid');grid.replaceChildren();for(let n=first;n<first+100;n++){let b=document.createElement('button');b.className='levelTile';b.textContent=n.toLocaleString();b.title=YRush.isPrime(n)?'Boss battle':levelFor(n).name;if(n%10===0)b.classList.add('mastery');b.disabled=!practiceToggle.checked&&n>unlocked();if(records[n]){b.classList.add('cleared');b.textContent+=' ✦'.repeat(records[n]);}if(n===level)b.setAttribute('aria-current','true');b.onclick=()=>{modal.close();playLevel(n,practiceToggle.checked);};grid.append(b);} $('mapProgress').textContent=Object.keys(records).length.toLocaleString()+' / 10,000 completed';}
 $('mapOpen').onclick=()=>{chapter.value=current.chapter;practiceToggle.checked=practice;renderMap();modal.showModal();};$('mapClose').onclick=()=>modal.close();chapter.onchange=renderMap;practiceToggle.onchange=renderMap;
 function startCampaign(){playLevel(profile.modes.campaign.checkpoint,false);}
 function saveBuildDraft(){profile.modes.build.draft=clone(layout);persist();}
@@ -272,17 +278,17 @@ function startRush(){
  total=rush.total;best=0;shots=0;aim=null;angle=0;power=1;toastUntil=0;$('clearToast').hidden=true;busy=false;outcome=false;acc=0;particles=[];ripples=[];texts=[];trail=[];shake=0;$('overlay').hidden=true;
  counters();status('Tap the shot label to change shot type.');updateHeader();persist();if(rush.complete)finishRush();
 }
-function restart(){if(activeRush())return startRush();if(activeDaily())return startDaily();init(layout);updateHeader();}
+function restart(){if(activeRush())return startRush();if(activeDaily())return startDaily();if(activeCampaignBoss())return playLevel(level,practice);init(layout);updateHeader();}
 function haptic(ms){if(sound&&!reducedMotion.matches)try{navigator.vibrate?.(ms);}catch{}}
 function fire(a,p){
- if(activeRush()){if(paused()||!rush.fire(a,p,shotKind))return false;shotHint=null;aim=null;tone(390,.12);haptic(12);counters();return true;}
+ if(activeCombat()){if(paused()||outcome||!rush.fire(a,p,shotKind))return false;shotHint=null;aim=null;if(activeCampaignBoss()){shots=rush.ammo;status('Striker launched!');}tone(390,.12);haptic(12);counters();return true;}
  if(paused()||!(mode==='play'||mode==='daily')||busy||outcome||!shots||p<.1)return false;engine.startShot(a,p);shots--;busy=true;shotState='active';rest=0;acc=0;trail=[];aim=null;status('Striker launched!');tone(390,.12);counters();return true;}
 function failRush(){outcome=true;$('overlay').hidden=false;$('stars').textContent='◇ ◇ ◇';$('resultTitle').textContent=rush.engine.integrity===0?'Launcher disabled':'Out of ammunition';$('resultText').textContent=(rush.engine.integrity===0?'Your launcher took four hits. Interrupt counterattacks by hitting the boss.':rush.engine.remaining+' targets left.')+' · Retry with full ammo. Your saved energy and upgrades are safe.';$('resultAction').textContent='Retry';$('retry').hidden=true;status(rush.engine.integrity===0?'Launcher disabled. Retry your saved checkpoint.':'Out of ammunition. Retry your saved checkpoint.');updateAmmo();}
 function finishRush(){outcome=true;$('overlay').hidden=false;$('stars').textContent='✦ ✦ ✦';$('resultTitle').textContent=rush.genesis?'Genesis Champion!':'Rushshot Champion!';$('resultText').textContent=rush.genesis?'Genesis cleared · '+profile.genesisScore.toLocaleString()+' points':'All 10,000 levels cleared · Genesis unlocked';$('resultAction').textContent=rush.genesis?'Play Campaign':'Enter Genesis';$('retry').textContent='Practice final level';$('retry').hidden=false;status('Your 10,000-level journey is complete!');}
 function finish(won){$('retry').hidden=false;$('retry').textContent='Replay';outcome=true;busy=false;let used=(custom?6:current.shots)-shots,stars=won?(used<=current.par?3:shots>=1?2:1):0;
- let extra=0;if(activeDaily()){if(won)extra=RushProgress.dailyBoardClear(profile,dailyDay,stars);persist();}else if(custom){RushProgress.buildResult(profile,won,stars);persist();}else if(won&&!practice&&level<=unlocked()){extra=RushProgress.campaignClear(profile,level,stars);persist();}
+ let extra=0;if(activeDaily()){if(won)extra=RushProgress.dailyBoardClear(profile,dailyDay,stars);persist();}else if(custom){RushProgress.buildResult(profile,won,stars);persist();}else if(won&&!practice&&level<=unlocked()){extra=activeCampaignBoss()?RushProgress.campaignBossClear(profile,level,stars):RushProgress.campaignClear(profile,level,stars);persist();}
  $('overlay').hidden=false;$('stars').textContent=won?'✦ '.repeat(stars)+'◇ '.repeat(3-stars):'◇ ◇ ◇';
- $('resultTitle').textContent=won?(activeDaily()?'Daily challenge cleared!':level===LEVEL_COUNT&&!custom&&!practice?'Campaign complete!':!custom&&level%100===0?'Chapter complete!':!custom&&level%10===0?'Mastery cleared!':'Yard cleared!'):'Out of shots';
+ $('resultTitle').textContent=won?(activeDaily()?'Daily challenge cleared!':level===LEVEL_COUNT&&!custom&&!practice?'Campaign complete!':!custom&&level%100===0?'Chapter complete!':!custom&&level%10===0?'Mastery cleared!':activeCampaignBoss()?'Boss defeated!':'Yard cleared!'):(activeCampaignBoss()&&engine.integrity===0?'Launcher disabled':'Out of shots');
  $('resultText').textContent=won?'Cleared '+total+' targets · best chain ×'+Math.max(1,best)+(practice?' · practice only':'')+(extra?' · +'+extra+' Energy':''):engine.score+' of '+total+' targets cleared. Try a different angle.';
  $('resultAction').textContent=activeDaily()?'Play again':custom?'Back to editor':won&&level<LEVEL_COUNT?'Next yard':won?'Play again':'Retry yard';status(won?'Yard cleared!':'Try a different angle.');updateHeader();if(won)tone(700,.25,.1);}
 function pos(e){const r=canvas.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;return portrait?{x:(1-v)*W,y:u*H}:{x:u*W,y:v*H};}
@@ -305,7 +311,7 @@ function text(s,x,y,color='#fff',size=14,align='center'){c.save();c.translate(x,
 function circle(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
 function background(){YArt.arena(c,current.theme,W,H,portrait);}
 function body(b){
- if(activeRush()&&b.primeBoss){
+ if(activeCombat()&&b.primeBoss){
   c.save();const {x,y,r}=b;const enraged=b.hp<=b.bossMax/2;
   circle(x,y,r+9,enraged?'#fc6d5038':'#a58aff40');circle(x,y,r+3,'#161329');
   c.save();c.translate(x,y);c.rotate(b.bossPhase);
@@ -319,7 +325,7 @@ function body(b){
  YArt.body(c,b,profile.skinEquipped);if(activeRush()&&(b.guardian||b.patrol)){c.save();c.strokeStyle=b.guardian?'#ffb870':'#8df6de';c.lineWidth=b.guardian?3:2;c.beginPath();c.arc(b.x,b.y,b.r+5,0,Math.PI*2);c.stroke();if(b.guardian){for(let i=0;i<b.hp;i++)circle(b.x+(i-(b.hp-1)/2)*9,b.y-b.r-11,3,'#ffb870');}c.restore();}}
 function effects(events){for(let e of events){if(e.kind==='hit'){if(time-lastHit>.055){tone(180+e.impact*.28,.055,.035);lastHit=time;}shake=Math.max(shake,Math.min(3,e.impact/180));for(let i=0;i<4;i++)particle(e.x,e.y,'#e9ead1',100,.3);}
 if(e.kind==='break'){best=Math.max(best,e.chain);for(let i=0;i<24;i++)particle(e.x,e.y,TYPES[e.type].color,170+Math.random()*150,.75);ripples.push({x:e.x,y:e.y,r:12,life:.35,max:.35,color:'#ffe2a0'});if(isTarget(e.type))texts.push({x:e.x,y:e.y,text:e.chain>1?'CHAIN ×'+e.chain:'CLEARED!',life:1.0,color:'#fff1a6'});tone(330+Math.min(e.chain,12)*75,.09,.065);if(activeRush()&&isTarget(e.type)&&e.chain>=2)haptic(20);shake=Math.max(shake,4);counters();}
-if(e.kind==='armor'){shake=6;texts.push({x:e.x,y:e.y,text:activeRush()&&rush.board.primeBoss?'CORE HIT!':'SHIELD BROKEN!',life:1.2,color:'#c7efff'});for(let i=0;i<19;i++)particle(e.x,e.y,'#b3d9eb',180,.65);tone(500,.16,.07);}
+if(e.kind==='armor'){shake=6;texts.push({x:e.x,y:e.y,text:activeCombat()&&rush.board.primeBoss?'CORE HIT!':'SHIELD BROKEN!',life:1.2,color:'#c7efff'});for(let i=0;i<19;i++)particle(e.x,e.y,'#b3d9eb',180,.65);tone(500,.16,.07);}
 if(e.kind==='bossDamage'&&e.enraged){texts.push({x:e.x,y:e.y-24,text:'ENRAGED!',life:1.15,color:'#ffba76'});tone(260,.2,.075);}
 if(e.kind==='bossShield'){texts.push({x:e.x,y:e.y,text:'SHIELDED',life:.8,color:'#77e9ff'});tone(190,.12,.06);}
 if(e.kind==='counterLaunch'){ripples.push({x:e.x,y:e.y,r:12,life:.35,max:.35,color:'#ff6b61'});tone(140,.18,.075);}
@@ -339,12 +345,12 @@ function rushAimPath(a,p){
 function aimPath(a,p){const key=level+':'+shots+':'+a.toFixed(3)+':'+p.toFixed(2)+':'+engine.bodies.map(b=>b.id+','+b.x.toFixed(1)+','+b.y.toFixed(1)+','+b.hp).join(';');if(key===previewKey)return previewPoints;previewKey=key;previewPoints=[];const probe=new Engine();probe.bodies=engine.bodies.map(b=>({...b}));probe.nextId=engine.nextId;probe.shotSerial=engine.shotSerial;probe.startShot(a,p);for(let i=0;i<180;i++){probe.step(1/120);const b=probe.bodies.find(o=>o.type==='striker');if(!b)break;if(i%4===0)previewPoints.push({x:b.x,y:b.y});if(probe.drain().some(e=>e.kind==='hit'||e.kind==='break'||e.kind==='armor')){previewPoints.push({x:b.x,y:b.y});break;}}return previewPoints;}
 function render(dt){syncOrientation();const active=String(engine.bodies.filter(b=>b.type==='striker').length);if(canvas.dataset.activeStrikers!==active)canvas.dataset.activeStrikers=active;c.save();if(portrait){c.translate(0,W);c.rotate(-Math.PI/2);}if(shake>.1&&!reducedMotion.matches){c.translate((Math.random()-.5)*Math.min(shake,6),(Math.random()-.5)*Math.min(shake,6));shake*=.86;}background();if(mode==='build'){c.globalAlpha=.55;line(205,125,205,H-61,'#e4edbb',2);c.globalAlpha=1;}
 if(mode!=='build'&&ready()){let a=angle,p=power,puck={...origin};if(aim){const dx=aim.start.x-aim.x,dy=aim.start.y-aim.y,d=Math.hypot(dx,dy);a=Math.atan2(dy,dx);p=clamp(d/85,.1,1);const pull=Math.min(d*.48,42);if(d>0){puck.x-=dx/d*pull;puck.y-=dy/d*pull;}line(origin.x,origin.y,puck.x,puck.y,'#7ae6ef',5);}
- const paths=activeRush()?rushAimPath(a,p):[aim?aimPath(a,p):RushProgress.railPath(a,160+80*profile.levels.guide)];for(const path of paths)path.forEach((pt,i)=>circle(pt.x,pt.y,i===path.length-1?5:3,activeRush()&&shotKind==='heavy'?'#ffd277':activeRush()&&shotKind==='pierce'?'#ffb870':activeRush()&&shotKind==='pulse'?'#8df6de':'#e7ffffb8'));
+ const paths=activeCombat()?rushAimPath(a,p):[aim?aimPath(a,p):RushProgress.railPath(a,160+80*profile.levels.guide)];for(const path of paths)path.forEach((pt,i)=>circle(pt.x,pt.y,i===path.length-1?5:3,activeRush()&&shotKind==='heavy'?'#ffd277':activeRush()&&shotKind==='pierce'?'#ffb870':activeRush()&&shotKind==='pulse'?'#8df6de':'#e7ffffb8'));
  c.strokeStyle=aim?(p>.85?'#f9d66c':'#77eafb'):'#76e0e5';c.lineWidth=aim?4:2;c.beginPath();c.arc(origin.x,origin.y,aim?39:23+Math.sin(time*4)*2,-Math.PI/2,-Math.PI/2+(aim?p:1)*Math.PI*2);c.stroke();body({type:'striker',...puck,r:15});}
-let striker=engine.bodies.find(b=>b.type==='striker');if(striker&&(busy||activeRush())){trail.push({x:striker.x,y:striker.y});if(trail.length>18)trail.shift();trail.forEach((p,i)=>circle(p.x,p.y,2+i*.45,'rgba(91,224,243,'+(i/trail.length*.34)+')'));}
-if(activeRush()&&shotHint&&!rush.engine.shot){if(rush.board.primeBoss&&rush.tick-(shotHint.tick??-100)>12){const h=YRush.findHint(rush);if(h)shotHint={...h,tick:rush.tick};else shotHint={...shotHint,path:[],tick:rush.tick,waiting:true};}const a=shotHint.angle;if(shotHint.waiting){text('WAIT FOR OPEN SHIELD',origin.x+95,origin.y-33,'#fff1ad',12);}else{for(const pt of shotHint.path)circle(pt.x,pt.y,4,'#ffd86a');line(origin.x,origin.y,origin.x+Math.cos(a)*80,origin.y+Math.sin(a)*80,'#ffd86a',4);text('FULL POWER',origin.x+Math.cos(a)*100,origin.y+Math.sin(a)*100-18,'#fff1ad',12);}}
+let striker=engine.bodies.find(b=>b.type==='striker');if(striker&&(busy||activeCombat())){trail.push({x:striker.x,y:striker.y});if(trail.length>18)trail.shift();trail.forEach((p,i)=>circle(p.x,p.y,2+i*.45,'rgba(91,224,243,'+(i/trail.length*.34)+')'));}
+if(activeCombat()&&shotHint&&!rush.engine.shot){if(rush.board.primeBoss&&rush.tick-(shotHint.tick??-100)>12){const h=YRush.findHint(rush);if(h)shotHint={...h,tick:rush.tick};else shotHint={...shotHint,path:[],tick:rush.tick,waiting:true};}const a=shotHint.angle;if(shotHint.waiting){text('WAIT FOR OPEN SHIELD',origin.x+95,origin.y-33,'#fff1ad',12);}else{for(const pt of shotHint.path)circle(pt.x,pt.y,4,'#ffd86a');line(origin.x,origin.y,origin.x+Math.cos(a)*80,origin.y+Math.sin(a)*80,'#ffd86a',4);text('FULL POWER',origin.x+Math.cos(a)*100,origin.y+Math.sin(a)*100-18,'#fff1ad',12);}}
 for(let b of engine.bodies)body(b);
-if(activeRush()&&rush.board.primeBoss){
+if(activeCombat()&&rush.board.primeBoss){
  const counter=engine.counter;
  if(counter?.state==='charge'){c.save();c.setLineDash([7,7]);line(counter.x,counter.y,105,315,'#ff706da0',3);c.restore();circle(counter.x,counter.y,9+Math.min(1,counter.age/(counter.charge||.72))*11,'#ff754b91');}
  else if(counter?.state==='flight'){line(counter.x,counter.y,counter.x-counter.vx*.07,counter.y-counter.vy*.07,'#ff7666',9);circle(counter.x,counter.y,13,'#ff4b5b');circle(counter.x,counter.y,6,'#fff3c2');}
@@ -358,6 +364,9 @@ function tick(now){let dt=Math.min(.15,(now-last)/1000);last=now;time+=dt;if(act
  acc+=dt*1.25;while(acc>=1/120){rush.step();acc-=1/120;}
  const events=rush.drain();if(events.some(e=>e.kind==='wave')){shotHint=null;aim=null;current=rush.board;updateHeader();shotKind=RushProgress.startingShot(profile,rush.ammo,rush.availableShots);status('Level '+rush.wave.toLocaleString()+' — full ammo restored'+(rush.board.primeBoss?' · Boss battle':rush.board.bossTarget?' · Guardian trial':'')+(rush.level===15?' · Pierce unlocked':rush.level===35?' · Pulse unlocked':'')+'.');tone(620,.18,.07);}
  effects(events);if(events.some(e=>e.kind==='clear'))haptic([18,30,25]);if(events.length){const reward=RushProgress.earnEngaged(profile,events);if(reward.cleared.length){persist();const clear=events.filter(e=>e.kind==='clear').at(-1);const combo=Math.max(0,...events.filter(e=>e.kind==='break'&&isTarget(e.type)).map(e=>e.chain));const msg=(combo>=3?'CHAIN ×'+combo+' · ':'')+'✦'.repeat(clear.medals)+' · Level '+clear.level.toLocaleString()+' cleared · +'+reward.coins+' energy';status(msg);$('clearToast').textContent=msg+(reward.dailyBonus?' · Daily challenge complete':reward.skill?' · Perfect bonus':'')+(clear.primeBoss?' · Boss bounty +'+reward.bossBonus:clear.boss?' · Guardian defeated':'')+(!rush.genesis&&rush.level===15?' · Pierce unlocked':!rush.genesis&&rush.level===35?' · Pulse unlocked':!$('upgradeReady').hidden?' · Upgrade ready':'');$('clearToast').hidden=false;toastUntil=time+2.1;}counters();if(rush.complete&&!outcome)finishRush();else if(rush.failed&&!outcome)failRush();} updateAmmo();
+ }else if(activeCampaignBoss()&&!paused()&&!outcome){
+ acc+=dt*1.25;while(acc>=1/120){rush.step();acc-=1/120;}shots=rush.ammo;const events=rush.drain();effects(events);counters();
+ if(rush.complete)finish(true);else if(rush.failed)finish(false);else{const boss=engine.bodies.find(b=>b.primeBoss);const message=engine.counter?.state==='flight'?'Counterattack incoming · fire to intercept':engine.counter?.state==='charge'?'Counterattack charging · fire now':YRush.bossShielded(boss)?'Shield active · time your shot':'Lead the moving boss';if($('status').textContent!==message)status(message);else canvas.dataset.ready=String(ready());}
  }else if((mode==='play'||mode==='daily')&&busy&&!outcome&&!paused()){acc+=dt*1.25;while(acc>=1/120&&shotState==='active'){shotState=engine.advanceShot();acc-=1/120;}effects(engine.drain());if(shotState==='won'){rest+=dt;if(rest>.48)finish(true);}else if(shotState==='ready'){acc=0;busy=false;if(shots===0)finish(false);else status('Ready for your next shot.');}}if(toastUntil&&time>=toastUntil){$('clearToast').hidden=true;toastUntil=0;}render(dt);requestAnimationFrame(tick);}
 level=profile.modes.campaign.checkpoint;persist();({rush:startRush,campaign:startCampaign,build:buildMode,daily:startDaily}[profile.modes.active]||startRush)();requestAnimationFrame(tick);
 
