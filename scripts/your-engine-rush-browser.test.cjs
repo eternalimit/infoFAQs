@@ -97,6 +97,22 @@ assert.equal(await p.evaluate(()=>profile.genesisCompleted),2);assert.equal(awai
 assert.equal(await p.evaluate(()=>profile.genesisPrimeBossClears),1);assert.equal(await p.evaluate(()=>profile.primeBossClears),0);
 assert.equal(await p.evaluate(()=>RushProgress.campaignCount(profile)),0);assert.equal(await p.evaluate(()=>profile.modes.daily.clears),0);assert.equal(await p.evaluate(()=>profile.modes.build.clears),0);
 console.log(name+' independent Genesis boss cleared and recorded');
+for(const genesis of [false,true]){
+ await p.evaluate(genesis=>{const q=RushProgress.empty();q.completed=genesis?10000:11;q.genesisStarted=genesis;q.genesisCompleted=genesis?11:0;localStorage.setItem(RushProgress.KEY,JSON.stringify(q));},genesis);
+ await p.reload();assert.match(await p.locator('#title').textContent(),/Mastery/);
+ const route=await p.evaluate(()=>rush.board.masteryRoute);
+ for(const [a,power] of route){
+  if(await p.evaluate(()=>rush.level!==12))break;
+  await p.waitForFunction(()=>rush.ready&&!engine.shot,{}, {timeout:12000});
+  const before=await p.evaluate(()=>rush.launches);await fling(a,power);
+  assert.equal(await p.evaluate(()=>rush.launches),before+1);
+  await p.waitForFunction(()=>rush.level!==12||!engine.shot||rush.failed,{}, {timeout:15000});
+ }
+ assert.ok(await p.evaluate(genesis=>rush.level===13&&engine===rush.engine&&rush.board.primeBoss&&!engine.devices&&(genesis?profile.genesisCompleted===12&&profile.completed===10000:profile.completed===12&&profile.genesisCompleted===0)&&RushProgress.campaignCount(profile)===0,genesis));
+ console.log(name,mobile?'mobile':'desktop',genesis?'Genesis':'Rush','mastery 12 cleared with real drag; next boss loaded');
+}
+assert.deepEqual(errors,[]);
+
 
 
 
@@ -105,5 +121,6 @@ console.log(name+' independent Genesis boss cleared and recorded');
 console.log(name+' '+(mobile?'mobile':'desktop')+' passed: run, upgrades, persistence, campaign, map, editor, sound and restart');await ctx.close();}
 await b.close();}server.close();
 })().catch(e=>{console.error(e);server.close();process.exit(1)})
+
 
 
