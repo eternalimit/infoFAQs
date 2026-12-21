@@ -33,7 +33,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  if(touch){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-dx,y:y-dy}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
  else{await page.mouse.move(x-dx,y-dy,{steps:h?1:8});await page.mouse.up();}
  await page.waitForFunction(()=>document.querySelector('#status').textContent!=='Striker launched!',{},{timeout:15000});assert.equal(Number(await page.locator('#shots').innerText()),before-1,'gesture fired');return true;};
- const playLevel=async(n)=>{let l=isMastery(n)?masteryBoard(n,false,true):levelFor(n),sol=isPrime(n)?null:certifyBoard(l);assert.ok(isPrime(n)||sol);assert.match(await page.locator('#levelLabel').innerText(),new RegExp('LEVEL '+n.toLocaleString()+' / 10,000'));
+ const playLevel=async(n)=>{const original=await page.evaluate(n=>RushProgress.campaignBoardId(profile,n),n);let l=isMastery(n)?masteryBoard(n,false,true):levelFor(original),sol=isPrime(n)?null:certifyBoard(l);if(!isPrime(n)&&!isMastery(n))assert.equal(await page.evaluate(()=>current.id),original);assert.ok(isPrime(n)||sol);assert.match(await page.locator('#levelLabel').innerText(),new RegExp('LEVEL '+n.toLocaleString()+' / 10,000'));
   if(viewport.width===1200&&[1,2,3,4,5,6,7,8,9,10,1006,5007,10000].includes(n)){fs.mkdirSync('engine-playtest',{recursive:true});await page.screenshot({path:'engine-playtest/'+name+'-'+n+'.png'});}
   const start=Date.now();
   if(isPrime(n)){
@@ -100,7 +100,3 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await page.locator('#menuOpen').click();await page.locator('#play').click();await page.reload();await page.locator("#menuOpen").click();await page.locator("#play").click();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.close();console.log(name,viewport.width,'PASS: launch, unlock, reload, map, practice, restart, editor save/load/test');
  }
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
-
-
-
-

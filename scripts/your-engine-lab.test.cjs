@@ -32,3 +32,21 @@ test('all 10,000 unique levels replay to a win; every chapter contains ten mecha
  assert.ok(bands[9].targets>bands[0].targets*3);assert.ok(bands[9].shotsUsed>bands[0].shotsUsed);
  assert.deepEqual(levelFor(10000),levelFor(10000));assert.throws(()=>levelFor(0));assert.throws(()=>levelFor(10001));console.log('Campaign audit: '+JSON.stringify(bands));
 });
+
+test('PDMS v2 exact guarded campaign permutation preserves prime/mastery/milestones and chapter boundaries',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),R=require('../games/your-engine-lab/rush.js'),box={module:{exports:{}}};
+ vm.createContext(box);vm.runInContext(fs.readFileSync(require.resolve('../games/your-engine-lab/app.js'),'utf8').split('/* RUSH application */')[0],box);
+ const P=box.module.exports,p=P.empty(),ids=Array.from({length:10000},(_,i)=>P.campaignBoardId(p,i+1));
+ assert.equal(crypto.createHash('sha256').update(JSON.stringify(ids)).digest('hex'),'b47251c3ce0bbfc2dcee7f605d737c1bd6be6cf8475fd3803b9f577b862a2eff');
+ assert.equal(new Set(ids).size,10000);
+ for(let n=1;n<=10000;n++){const id=ids[n-1];assert.equal(Math.ceil(id/100),Math.ceil(n/100));if(n===1||R.isPrime(n)||R.isMastery(n)||n%10===0)assert.equal(id,n);else assert.ok(!R.isPrime(id)&&!R.isMastery(id));}
+ const storage={data:{},getItem(k){return this.data[k]||null;},setItem(k,v){this.data[k]=v;}};
+ for(const count of [0,1,10,63,99,100,101,999,1000,4999,9998,9999,10000]){
+  const old=P.empty();delete old.modes.campaign.orderThrough;for(let n=1;n<=count;n++)old.modes.campaign.records[n]=3;old.modes.campaign.checkpoint=Math.min(count+1,10000);old.coins=1234;old.completed=5;
+  storage.data[P.KEY]=JSON.stringify(old);const migrated=P.load(storage),through=Math.min(count+1,10000);assert.equal(migrated.modes.campaign.orderThrough,through);assert.equal(P.campaignCount(migrated),count);assert.equal(migrated.coins,1234);assert.equal(migrated.completed,5);
+  const expected=Array.from({length:10000},(_,i)=>P.campaignBoardId(migrated,i+1));assert.equal(new Set(expected).size,10000);
+  for(let n=1;n<=10000;n++){const id=expected[n-1];assert.equal(Math.ceil(id/100),Math.ceil(n/100));if(n<=through||R.isPrime(n)||R.isMastery(n)||n%10===0)assert.equal(id,n);}
+  P.save(storage,migrated);const restored=P.load(storage);assert.equal(restored.modes.campaign.orderThrough,through);assert.deepEqual(Array.from({length:10000},(_,i)=>P.campaignBoardId(restored,i+1)),expected);
+ }
+ delete storage.data[P.KEY];storage.data[P.CAMPAIGN_KEY]=JSON.stringify({1:3,2:2,3:1});const legacy=P.load(storage);assert.equal(legacy.modes.campaign.orderThrough,4);assert.equal(P.campaignCount(legacy),3);assert.equal(P.campaignBoardId(legacy,4),4);
+});
