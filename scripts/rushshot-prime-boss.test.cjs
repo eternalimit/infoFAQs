@@ -99,3 +99,24 @@ test('curved counterfire actually moves off the direct line and reaches launcher
  p.engine.break(b,1000);assert.equal(b.hp,3);
  assert.equal(p.engine.counter,null);
 });
+
+
+test('boss follow-ups are ready on impact without magazine or cooldown delay',()=>{
+ const R=require('../games/your-engine-lab/rush.js'),r=new Rush({startLevel:31,evolution:true});
+ const boss=r.engine.bodies.find(b=>b.primeBoss);
+ for(let hit=0;hit<3;hit++){
+  let hint=null;for(let i=0;i<1000&&!hint;i++){if(r.ready&&i%12===0)hint=R.findHint(r);if(!hint)r.step();}
+  assert.ok(hint);const ammo=r.ammo,hp=boss.hp;assert.ok(r.fire(hint.angle,hint.power));
+  for(let i=0;i<300&&boss.hp===hp;i++)r.step();
+  assert.equal(boss.hp,hp-1);assert.equal(r.ammo,ammo-1);
+  assert.equal(r.engine.shot,null);assert.equal(r.reloading,false);assert.equal(r.ready,true);
+ }
+ assert.ok(!r.drain().some(e=>e.kind==='reload'));
+});
+test('follow-up while shield counterfire is active does not cancel or restart the attack',()=>{
+ const r=new Rush({startLevel:31,evolution:true}),boss=r.engine.bodies.find(b=>b.primeBoss);
+ assert.ok(r.fire(0,1));const counter=r.engine.counter;boss.bossAge=boss.bossShieldPeriod-1;
+ r.engine.break(boss,1000);assert.ok(r.engine.drain().some(e=>e.kind==='bossShield'));
+ r.step();assert.equal(r.ready,true);assert.equal(r.engine.counter,counter);
+ const age=counter.age,ammo=r.ammo;assert.ok(r.fire(0,1));assert.equal(r.engine.counter,counter);assert.equal(counter.age,age);assert.equal(r.ammo,ammo-1);
+});
