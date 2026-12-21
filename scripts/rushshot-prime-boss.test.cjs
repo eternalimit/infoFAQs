@@ -159,3 +159,19 @@ test('every boss supports two overlapping real shots and resolves combat without
  assert.equal(battles,2458);assert.equal(shots,4916);
  console.log(battles+' boss arenas; '+shots+' real overlapping shots');
 });
+
+
+test('Campaign has a single-level independent boss at all 1229 prime levels; real standard-shot clears',()=>{
+ const R=require('../games/your-engine-lab/rush.js'),fs=require('node:fs'),vm=require('node:vm'),box={module:{exports:{}}};vm.createContext(box);vm.runInContext(fs.readFileSync(require.resolve('../games/your-engine-lab/app.js'),'utf8').split('/* RUSH application */')[0],box);const P=box.module.exports,p=P.empty();let clears=0,shots=0;
+ for(let n=1;n<=10000;n++){
+  if(!primes[n]){assert.equal(Y.levelFor(n).primeBoss,undefined);P.campaignClear(p,n,3);continue;}
+  const r=new Rush({startLevel:n,singleLevel:true,stats:{standard:true}});assert.ok(r.board.primeBoss);assert.deepEqual(r.availableShots,['normal']);assert.ok(!r.canFire('heavy'));
+  while(!r.complete&&!r.failed){let h;for(let t=0;t<1000&&!h;t++){if(r.ready&&t%12===0)h=R.findHint(r);if(!h)r.step();}assert.ok(h,'Campaign hint '+n);assert.ok(r.fire(h.angle,h.power));shots++;while(r.engine.shot&&!r.complete&&!r.failed)r.step();}
+  assert.ok(r.complete&&!r.failed,'Campaign clear '+n);assert.equal(r.level,n);assert.equal(r.engine.remaining,0);
+  const clear=r.drain().find(e=>e.kind==='clear');assert.equal(clear.level,n);assert.ok(clear.primeBoss);const before=p.coins;assert.ok(P.campaignBossClear(p,n,clear.medals)>0);assert.equal(P.campaignBossClear(p,n,clear.medals),0);assert.ok(p.coins>before);clears++;
+ }
+ assert.equal(clears,1229);assert.equal(P.campaignCount(p),10000);assert.equal(Object.keys(p.modes.campaign.bossRecords).length,1229);assert.equal(p.completed,0);assert.equal(p.genesisCompleted,0);assert.equal(p.primeBossClears,0);assert.equal(p.modes.daily.clears,0);assert.equal(p.modes.build.clears,0);console.log(clears+' Campaign boss wins; '+shots+' real standard shots');
+});
+test('existing Campaign saves preserve progress; boss rewards are independent and cannot be farmed',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),box={module:{exports:{}}};vm.createContext(box);vm.runInContext(fs.readFileSync(require.resolve('../games/your-engine-lab/app.js'),'utf8').split('/* RUSH application */')[0],box);const P=box.module.exports,p=P.empty();P.campaignClear(p,1,3);P.campaignClear(p,2,3);const clean=P.normalize(p);assert.equal(clean.modes.campaign.records[2],3);assert.equal(Object.keys(clean.modes.campaign.bossRecords).length,0);assert.equal(P.campaignBossClear(clean,2,3),P.bossReward(2));assert.equal(P.campaignBossClear(clean,2,3),0);assert.equal(P.campaignBossClear(clean,7,3),0);assert.equal(P.normalize(clean).modes.campaign.bossRecords[2],3);assert.equal(clean.completed,0);assert.equal(clean.genesisCompleted,0);assert.equal(clean.modes.daily.clears,0);assert.equal(clean.modes.build.clears,0);
+});
