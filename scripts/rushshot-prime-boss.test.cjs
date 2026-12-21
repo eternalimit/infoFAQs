@@ -68,6 +68,34 @@ test('boss bounties scale and are credited once per accepted first clear',()=>{
  const fs=require('node:fs'),vm=require('node:vm'),sandbox={module:{exports:{}}};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(require.resolve('../games/your-engine-lab/app.js'),'utf8').split('/* RUSH application */')[0],sandbox);const P=sandbox.module.exports;
  const R=require('../games/your-engine-lab/rush.js');for(let n=2;n<=10000;n++)if(R.isPrime(n)){assert.equal(P.bossReward(n),R.bossDifficulty(n).bonus);assert.equal(P.bossReward(n,true),R.bossDifficulty(n,true).bonus);}
  const p=P.empty();p.completed=66;const event={kind:'clear',level:67,medals:3,points:100,targets:1,primeBoss:true,boss:true};const result=P.earnEngaged(p,[event],21000);
- assert.equal(result.bossBonus,22);assert.equal(p.primeBossClears,1);assert.equal(p.coins,P.payout(67)+22+3);assert.equal(P.earnEngaged(p,[event],21000).coins,0);
+ assert.equal(result.bossBonus,27);assert.equal(p.primeBossClears,1);assert.equal(p.coins,P.payout(67)+27+3);assert.equal(P.earnEngaged(p,[event],21000).coins,0);
  assert.equal(P.bossReward(68),0);
+});
+
+
+test('Level 31 remains the original benchmark; first eight new encounters have distinct tactics',()=>{
+ const R=require('../games/your-engine-lab/rush.js'),a=new Rush({startLevel:31,evolution:true});
+ assert.equal(a.engine.bodies.find(b=>b.primeBoss).hp,5);
+ assert.equal(a.board.bossDifficulty.tactic,null);
+ assert.equal(a.board.shots,9);
+ assert.deepEqual([37,41,43,47,53,59,61,67].map(n=>R.bossDifficulty(n).tactic.name),
+ ['Blitz','Bulwark','Crossfire','Ambush','Rampage','Ironclad','Phantom','Champion']);
+ assert.ok(R.bossDifficulty(41).shieldClosed>R.bossDifficulty(37).shieldClosed);
+ assert.ok(R.bossDifficulty(59).shieldClosed>R.bossDifficulty(53).shieldClosed);
+ assert.ok(R.bossDifficulty(37).tactic.charge<.72);
+});
+test('curved counterfire actually moves off the direct line and reaches launcher; pulse costs three rounds',()=>{
+ const r=new Rush({startLevel:43,evolution:true,stats:{standard:true}});
+ assert.ok(r.fire(-1.39,.1));
+ for(let i=0;i<200&&r.engine.counter?.state!=='flight';i++)r.step();
+ const c=r.engine.counter;assert.equal(c.state,'flight');assert.notEqual(c.curve,0);
+ for(let i=0;i<50;i++)r.step();
+ const t=c.flightAge/c.duration;
+ assert.ok(Math.abs(c.y-(c.startY+(315-c.startY)*t))>10);
+ for(let i=0;i<400&&r.engine.integrity===4;i++)r.step();assert.equal(r.engine.integrity,3);
+ const p=new Rush({startLevel:37,evolution:true}),b=p.engine.bodies.find(b=>b.primeBoss);
+ const ammo=p.ammo;assert.ok(p.fire(0,1,'pulse'));assert.equal(p.ammo,ammo-3);
+ p.engine.break(b,1000);assert.equal(b.hp,3);
+ p.engine.break(b,1000);assert.equal(b.hp,3);
+ assert.equal(p.engine.counter,null);
 });
