@@ -32,11 +32,12 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  const practice=async(n)=>{await page.locator('#mapOpen').click();await page.locator('#chapter').selectOption(String(Math.ceil(n/100)));const buttons=page.locator('#mapGrid button');assert.equal(await buttons.count(),100);await page.locator('#practiceMode').check();await buttons.nth((n-1)%100).click();assert.match(await page.locator('#levelLabel').innerText(),/PRACTICE/);};
  for(const n of (viewport.width===1200?[101,1006,2508,5007,7504,9999,10000]:[1006,5007,10000])){await practice(n);await playLevel(n);}
  await page.locator('#retry').click();assert.equal(await page.locator('#shots').innerText(),String(levelFor(10000).shots));
- await page.locator('#menuOpen').click();await page.locator('#build').click();await page.locator('#clear').click();assert.equal(await page.locator('#targets').innerText(),'0 / 0');
- const r=await page.locator('#arena').boundingBox();await page.mouse.click(r.x+r.width*450/960,r.y+r.height*315/560);assert.equal(await page.locator('#targets').innerText(),'0 / 1');
- await page.locator('#save').click();await page.locator('#clear').click();await page.locator('#load').click();assert.equal(await page.locator('#targets').innerText(),'0 / 1');await page.locator('#testPlay').click();await shot([0,1]);await page.locator('#resultTitle').filter({hasText:'Yard cleared!'}).waitFor();
+ await page.locator('#menuOpen').click();await page.locator('#build').click();const editor=async(id)=>{await page.locator('#editorOpen').click();await page.locator(id).click();};await editor('#clear');assert.equal(await page.locator('#targets').innerText(),'0 / 0');
+ const r=await page.locator('#arena').boundingBox();const rot=await page.locator('#arena').getAttribute('data-orientation')==='portrait';await page.mouse.click(rot?r.x+r.width*315/560:r.x+r.width*450/960,rot?r.y+r.height*(1-450/960):r.y+r.height*315/560);assert.equal(await page.locator('#targets').innerText(),'0 / 1');
+ await editor('#save');await editor('#clear');await editor('#load');assert.equal(await page.locator('#targets').innerText(),'0 / 1');await editor('#testPlay');await shot([0,1]);await page.locator('#resultTitle').filter({hasText:'Yard cleared!'}).waitFor();
  await page.locator('#resultAction').click();await page.locator('#menuOpen').click();await page.locator('#play').click();await page.reload();await page.locator("#menuOpen").click();await page.locator("#play").click();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.close();console.log(name,viewport.width,'PASS: launch, unlock, reload, map, practice, restart, editor save/load/test');
  }
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+
 
 

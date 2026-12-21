@@ -132,3 +132,17 @@ test('daily objective rewards, perfect bonuses and consecutive-day streaks persi
  assert.equal(P.earnEngaged(p,[clear(4),clear(5)],21001).dailyBonus,30);assert.equal(P.earnEngaged(p,[clear(6),clear(7)],21002).dailyBonus,35);assert.equal(p.daily.streak,3);
  const restored=P.normalize(JSON.parse(JSON.stringify(p)));assert.equal(restored.daily.streak,3);assert.equal(P.earnEngaged(restored,[clear(8)],21001).dailyBonus,0);assert.equal(P.earnEngaged(restored,[clear(9),clear(10)],21005).dailyBonus,25);assert.equal(restored.daily.streak,1);assert.equal(restored.guardianClears,1);assert.equal(P.normalize({version:2,completed:120}).guardianClears,1);
 });
+
+test('shared profile migrates legacy Rush, Campaign and Build saves without resetting any progress',()=>{
+ const raw={version:2,completed:12,coins:100,levels:{guide:1,skin:1}},yard=[{type:'target',x:560,y:315}],data={[P.KEY]:JSON.stringify(raw),[P.CAMPAIGN_KEY]:JSON.stringify({1:3,2:2}),[P.YARD_KEY]:JSON.stringify(yard)};
+ const storage={getItem:k=>data[k],setItem:(k,v)=>data[k]=v};const p=P.load(storage);
+ assert.equal(p.completed,12);assert.equal(p.coins,100);assert.equal(p.levels.guide,1);assert.equal(p.skinEquipped,true);assert.equal(P.campaignCount(p),2);assert.equal(p.modes.campaign.checkpoint,3);assert.equal(JSON.stringify(p.modes.build.draft),JSON.stringify(yard));assert.equal(JSON.stringify(p.modes.build.saved),JSON.stringify(yard));
+ assert.equal(P.campaignClear(p,3,3),11);assert.equal(P.campaignClear(p,3,3),0);assert.equal(p.completed,12);assert.equal(P.dailyBoardClear(p,21000,2),30);assert.equal(P.dailyBoardClear(p,21000,3),0);assert.equal(P.dailyBoardClear(p,21001,3),35);assert.equal(P.dailyBoardClear(p,21000,3),0);assert.equal(p.modes.daily.streak,2);assert.equal(P.campaignCount(p),3);P.buildResult(p,true,3);assert.equal(p.modes.build.clears,1);assert.equal(p.coins,176);
+ p.modes.active='build';P.save(storage,p);assert.equal(JSON.stringify(P.load(storage)),JSON.stringify(p));assert.equal(P.load(storage).modes.active,'build');
+});
+test('Campaign progress unlocks shared gear while mode checkpoints remain isolated; daily boards are certified',()=>{
+ const p=P.empty();for(let n=1;n<=34;n++)assert.equal(P.campaignClear(p,n,3),11);assert.equal(p.completed,0);assert.equal(P.accessLevel(p),34);assert.ok(P.isUnlocked(p,'pulse'));assert.ok(P.buy(p,'guide'));assert.ok(P.equipShot(p,'pulse'));
+ const r=new Rush({evolution:true,stats:{...P.stats(p),unlockLevel:P.accessLevel(p)+1}});assert.ok(r.availableShots.includes('pulse'));assert.equal(r.level,1);assert.equal(P.campaignCount(p),34);
+ const ids=new Set();for(let day=21000;day<21365;day++){const id=P.dailyBoardId(day);assert.ok(id>=2&&id<=100);ids.add(id);assert.ok(Y.certify(Y.levelFor(id)));}
+ assert.ok(ids.size>=80);
+});
