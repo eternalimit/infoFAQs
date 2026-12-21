@@ -3,9 +3,9 @@ const Y=require('../games/your-engine-lab/engine.js'),{Rush,director,evolvedBoar
 const app=fs.readFileSync(require('node:path').join(__dirname,'../games/your-engine-lab/app.js'),'utf8');
 const s={module:{exports:{}}};vm.createContext(s);vm.runInContext(app.split('/* RUSH application */')[0],s);const P=s.module.exports;
 function wait(r,predicate,limit=1000){let n=0;while(!predicate()&&n++<limit)r.step();assert.ok(predicate(),'timed out at '+r.level);}
-test('equipment gates, reload consumes no extra ammo, and no advanced shot overlap',()=>{
+test('equipment gates, no forced magazine reload, and no advanced shot overlap',()=>{
  const early=new Rush({evolution:true});assert.ok(!early.canFire('pierce'));assert.ok(!early.canFire('pulse'));
- const r=new Rush({startLevel:1000,evolution:true,stats:{capacity:18}});assert.ok(r.availableShots.includes('pulse'));assert.ok(r.fire(-1.5,0.1,'pierce'));assert.ok(!r.canFire('normal'));wait(r,()=>!r.engine.shot);assert.ok(r.canFire('normal'));assert.ok(r.fire(-1.5,.1));wait(r,()=>r.canFire('normal'));assert.ok(r.fire(-1.5,.1));assert.ok(r.reloading);const ammo=r.ammo;wait(r,()=>!r.reloading);assert.equal(r.ammo,ammo);
+ const r=new Rush({startLevel:1000,evolution:true,stats:{capacity:18}});assert.ok(r.availableShots.includes('pulse'));assert.ok(r.fire(-1.5,0.1,'pierce'));assert.ok(!r.canFire('normal'));wait(r,()=>!r.engine.shot);assert.ok(r.canFire('normal'));assert.ok(r.fire(-1.5,.1));wait(r,()=>r.canFire('normal'));assert.ok(r.fire(-1.5,.1));assert.equal(r.reloading,false);assert.equal(r.engine.shot!==null,true);assert.ok(!r.drain().some(e=>e.kind==='reload'));
 });
 test('pierce removes armor in one impact; pulse affects nearby real targets once per shot',()=>{
  const r=new Rush({evolution:true,startLevel:1000});r.engine.reset([{type:'armored',x:400,y:315},{type:'target',x:850,y:475}]);assert.ok(r.fire(0,1,'pierce'));wait(r,()=>!r.engine.bodies.some(b=>b.type==='armored'));assert.equal(r.ammo,r.ammoMax-SHOTS.pierce.cost);

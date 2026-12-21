@@ -71,10 +71,22 @@ console.log(name+' real early combo and physics guide passed');
 await p.evaluate(()=>{const p=RushProgress.empty();p.completed=66;p.control=true;localStorage.setItem(RushProgress.KEY,JSON.stringify(p));});await p.reload();
 assert.match(await p.locator('#levelLabel').textContent(),/LEVEL 67/);assert.equal(await p.evaluate(()=>engine.bodies.find(b=>b.primeBoss).hp),7);
 await fling(-.9,.2);await p.waitForFunction(()=>engine.integrity<4,{}, {timeout:12000});assert.equal(await p.evaluate(()=>engine.integrity),3);assert.equal(await p.evaluate(()=>profile.completed),66);
+assert.ok(await p.evaluate(()=>rush.ready&&!rush.reloading&&!engine.shot),'counter-hit resolves volley without an artificial reload');
+const followupAmmo=await p.evaluate(()=>rush.ammo);await fling(-.9,.2);
+assert.equal(await p.evaluate(()=>rush.ammo),followupAmmo-1,'immediate follow-up drag consumes exactly one round');
 await menu('#restart');assert.equal(await p.evaluate(()=>engine.integrity),4);assert.equal(await p.evaluate(()=>engine.bodies.find(b=>b.primeBoss).hp),7);
 assert.ok(await p.evaluate(()=>rush.board.bossDifficulty.bonus>0));
 await p.screenshot({path:'engine-playtest/'+name+'-boss67-'+(mobile?'mobile':'desktop')+'.png',fullPage:true});
 console.log(name+' level 67 real counterfire and retry passed');
+const rapidAmmo=await p.evaluate(()=>rush.ammo);await fling(-.9,.2);
+const firstVolley=await p.evaluate(()=>({id:engine.bodies.find(b=>b.type==='striker').id,ready:rush.ready,attack:engine.counter?.shotId}));
+assert.equal(firstVolley.ready,true,'can aim while previous shot flies');
+await fling(.9,.2);
+assert.equal(await p.evaluate(()=>rush.ammo),rapidAmmo-2);
+assert.ok(await p.evaluate(id=>engine.bodies.some(b=>b.id===id&&b.type==='striker'),firstVolley.id),'previous shot still exists');
+assert.equal(await p.evaluate(()=>engine.counter?.shotId),firstVolley.attack,'rapid fire cannot reset enemy attack');
+console.log(name+' immediate overlapping boss shots passed');
+
 
 
 
