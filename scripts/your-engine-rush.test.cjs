@@ -112,7 +112,7 @@ test('actual finite-ammo RUSH replay clears every one of the 10,000 boards using
 test('early Rush cover retains certified finite-ammo routes and actual hint hits',()=>{
  const {evolvedBoard,findHint}=require('../games/your-engine-lab/rush.js');
  for(let n=1;n<=1000;n++){const board=evolvedBoard(n),count=board.objects.filter(o=>o.type==='wall'||o.type==='crate').length;assert.ok(count>=(n===1?0:n<=5?2:n<=15?3:4),'early cover '+n);assert.ok(Y.certify(board),'solvable '+n);
- if(n<=100){const rush=new Rush({startLevel:n,evolution:true,stats:{standard:true}}),before=rush.engine.remaining,hint=findHint(rush);assert.ok(hint,'hint '+n);assert.ok(rush.fire(hint.angle,hint.power));let armor=0;while(rush.engine.shot&&rush.level===n){rush.step();armor+=rush.drain().filter(e=>e.kind==='armor').length;}assert.ok(rush.level>n||rush.engine.remaining<before||armor,'actual hint hit '+n);}}
+ if(n<=100){const rush=new Rush({startLevel:n,evolution:true,stats:{standard:true}}),before=rush.engine.remaining;let hint=null;for(let t=0;t<1000&&!hint;t++){if(rush.ready&&t%12===0)hint=findHint(rush);if(!hint)rush.step();}assert.ok(hint,'hint '+n);assert.ok(rush.fire(hint.angle,hint.power));let armor=0;while(rush.engine.shot&&rush.level===n){rush.step();armor+=rush.drain().filter(e=>e.kind==='armor').length;}assert.ok(rush.level>n||rush.engine.remaining<before||armor,'actual hint hit '+n);}}
 });
 
 test('Genesis early boards retain certified finite-ammo solutions after added cover',()=>{

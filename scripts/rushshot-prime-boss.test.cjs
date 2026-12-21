@@ -13,8 +13,8 @@ test('independent sieve agrees on all level classifications; every prime clears 
    for(let t=0;t<60+n%180;t++)r.step();
    assert.ok(Math.hypot(b.x-pos.x,b.y-pos.y)>1);
    while(r.level===n&&!r.failed){
-    for(let t=0;!r.ready&&t<700;t++)r.step();
-    const snapshot=JSON.stringify(r),h=findHint(r);assert.ok(h,'hint '+n);assert.equal(JSON.stringify(r),snapshot);
+    let h=null;for(let t=0;t<1000&&!h;t++){if(r.ready&&t%12===0){const before=JSON.stringify(r);h=findHint(r);assert.equal(JSON.stringify(r),before);}if(!h)r.step();}
+    const snapshot=JSON.stringify(r);assert.ok(h,'hint '+n);
     assert.ok(previewShot(r,h.angle,h.power,'normal',1200).length);assert.equal(JSON.stringify(r),snapshot);
     const phase=b.bossPhase;assert.ok(r.fire(h.angle,h.power));r.step();assert.notEqual(b.bossPhase,phase,'moves during shot');shots++;
     while(r.engine.shot&&r.level===n&&!r.failed)r.step();
@@ -32,4 +32,42 @@ test('boss cannot be cleared by waiting, retry starts fresh, and repeated misses
  assert.equal(r.ammo,0);assert.equal(r.level,2);
  const retry=new Rush({startLevel:2,evolution:true});assert.equal(retry.engine.bodies.find(b=>b.primeBoss).hp,2);assert.equal(retry.ammo,retry.ammoMax);
  assert.equal(Y.levelFor(2).name,'Split shot');
+});
+test('boss 67 has seven health, real shields, counterfire, enrage and a protected retry',()=>{
+ const R=require('../games/your-engine-lab/rush.js'),r=new Rush({startLevel:67,evolution:true,stats:{standard:true}});
+ const b=r.engine.bodies.find(b=>b.primeBoss);assert.equal(b.hp,7);
+ assert.ok(R.bossDifficulty(67).health>R.bossDifficulty(23).health);
+ // Prove shield and piercing rules through actual engine damage handling.
+ b.bossAge=b.bossShieldPeriod-1;assert.ok(R.bossShielded(b));
+ r.engine.launch(105,315,1440,0);r.engine.weapon='normal';r.engine.break(b,1000);assert.equal(b.hp,7);
+ assert.ok(r.engine.drain().some(e=>e.kind==='bossShield'));
+ r.engine.launch(105,315,1440,0);r.engine.weapon='pierce';r.engine.break(b,1000);assert.equal(b.hp,6);
+ r.engine.break(b,1000);assert.equal(b.hp,6,'pierce cannot double hit the boss');
+ b.bossAge=0;r.engine.launch(105,315,1440,0);r.engine.weapon='heavy';r.engine.break(b,1000);assert.equal(b.hp,4,'heavy uses two ammo for two health');
+ r.engine.break(b,1000);assert.equal(b.hp,4,'heavy cannot repeatedly damage on one volley');
+ // A real missed shot launches counterfire; idling without firing never injures the player.
+ const miss=new Rush({startLevel:67,evolution:true,stats:{standard:true}});for(let i=0;i<600;i++)miss.step();assert.equal(miss.engine.integrity,4);
+ for(let expected=3;expected>=0;expected--){
+  for(let i=0;!miss.ready&&i<1000;i++)miss.step();assert.ok(miss.fire(-1.39,.1));
+  for(let i=0;i<1000&&miss.engine.integrity>expected;i++)miss.step();
+  assert.equal(miss.engine.integrity,expected);assert.ok(miss.drain().some(e=>e.kind==='counterHit'));
+ }
+ assert.equal(miss.failed,true);assert.ok(miss.ammo>0,'counterfire can actually defeat the player before ammo runs out');
+ const intercepted=new Rush({startLevel:67,evolution:true,stats:{standard:true}});for(let i=0;i<600;i++)intercepted.step();assert.ok(intercepted.fire(Math.PI,.1));for(let i=0;i<1000&&(intercepted.engine.shot||intercepted.engine.counter);i++)intercepted.step();assert.equal(intercepted.engine.integrity,4);assert.ok(intercepted.drain().some(e=>e.kind==='counterBlocked'));
+ const retry=new Rush({startLevel:67,evolution:true,stats:{standard:true}});assert.equal(retry.engine.integrity,4);
+ let shots=0,previous=retry.engine.bodies[0].hp;
+ while(retry.level===67&&!retry.failed){
+  let h=null;for(let t=0;t<1000&&!h;t++){if(retry.ready&&t%12===0)h=findHint(retry);if(!h)retry.step();}assert.ok(h);
+  const boss=retry.engine.bodies[0],before=boss.bossPhase;assert.ok(retry.fire(h.angle,1));retry.step();
+  if(previous<=3)assert.ok(boss.bossPhase<before,'direction reverses during enrage');
+  while(retry.engine.shot&&retry.level===67&&!retry.failed)retry.step();shots++;previous--;
+ }
+ assert.equal(retry.level,68);assert.equal(shots,7);assert.equal(retry.failed,false);
+});
+test('boss bounties scale and are credited once per accepted first clear',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),sandbox={module:{exports:{}}};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(require.resolve('../games/your-engine-lab/app.js'),'utf8').split('/* RUSH application */')[0],sandbox);const P=sandbox.module.exports;
+ const R=require('../games/your-engine-lab/rush.js');for(let n=2;n<=10000;n++)if(R.isPrime(n)){assert.equal(P.bossReward(n),R.bossDifficulty(n).bonus);assert.equal(P.bossReward(n,true),R.bossDifficulty(n,true).bonus);}
+ const p=P.empty();p.completed=66;const event={kind:'clear',level:67,medals:3,points:100,targets:1,primeBoss:true,boss:true};const result=P.earnEngaged(p,[event],21000);
+ assert.equal(result.bossBonus,22);assert.equal(p.primeBossClears,1);assert.equal(p.coins,P.payout(67)+22+3);assert.equal(P.earnEngaged(p,[event],21000).coins,0);
+ assert.equal(P.bossReward(68),0);
 });

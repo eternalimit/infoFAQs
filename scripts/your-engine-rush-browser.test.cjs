@@ -68,6 +68,14 @@ await fling(0,1);await p.waitForFunction(()=>profile.completed===4,{}, {timeout:
 assert.match(await p.locator('#clearToast').textContent(),/CHAIN ×4/);assert.equal(await p.evaluate(()=>rush.launches),1);
 assert.equal(await p.evaluate(()=>profile.medals),3);assert.deepEqual(errors,[]);
 console.log(name+' real early combo and physics guide passed');
+await p.evaluate(()=>{const p=RushProgress.empty();p.completed=66;p.control=true;localStorage.setItem(RushProgress.KEY,JSON.stringify(p));});await p.reload();
+assert.match(await p.locator('#levelLabel').textContent(),/LEVEL 67/);assert.equal(await p.evaluate(()=>engine.bodies.find(b=>b.primeBoss).hp),7);
+await fling(-.9,.2);await p.waitForFunction(()=>engine.integrity<4,{}, {timeout:12000});assert.equal(await p.evaluate(()=>engine.integrity),3);assert.equal(await p.evaluate(()=>profile.completed),66);
+await menu('#restart');assert.equal(await p.evaluate(()=>engine.integrity),4);assert.equal(await p.evaluate(()=>engine.bodies.find(b=>b.primeBoss).hp),7);
+assert.ok(await p.evaluate(()=>rush.board.bossDifficulty.bonus>0));
+await p.screenshot({path:'engine-playtest/'+name+'-boss67-'+(mobile?'mobile':'desktop')+'.png',fullPage:true});
+console.log(name+' level 67 real counterfire and retry passed');
+
 
 
 console.log(name+' '+(mobile?'mobile':'desktop')+' passed: run, upgrades, persistence, campaign, map, editor, sound and restart');await ctx.close();}
