@@ -54,16 +54,29 @@ function earlyRicochet(board){
  return board;
 }
 const BOSS_NAMES=['Vanguard','Wraith','Titan','Specter','Overlord'];
-function bossPosition(b,t=b.bossTick){
- const phase=b.bossPhase+t*b.bossSpeed*DT*(b.hp<=b.bossMax/2?1.3:1);
+// Early progression is deliberate: level 67 is already a seven-hit combat encounter.
+function bossDifficulty(n,genesis=false){
+ const health=n<5?2:n<11?3:n<31?4:n<51?5:n<101?7:n<251?9:n<1001?10:Math.min(16,11+Math.floor((n-1001)/1800));
+ const shield=n>=11,attack=n>=31,reverse=n>=51;
+ return {health:health+(genesis?1:0),shield,attack,reverse,speed:(n<11?.40:n<31?.65:n<51?.82:n<101?1.0:n<251?1.18:1.25+Math.floor((n-1)/1000)*.045)+(genesis?.08:0),shieldClosed:n<51?52:n<251?66:78,shieldPeriod:300,integrity:4,bonus:Math.ceil(health*3+n/100)+(genesis?4:0)};
+}
+function bossMotion(b){const enraged=b.hp<=b.bossMax/2;return b.bossSpeed*(enraged?1.30:1)*(enraged&&b.bossReverse?-1:1);}
+function bossPosition(b,t=0){
+ const phase=b.bossPhase+t*bossMotion(b)*DT;
  return {x:b.bossX+Math.cos(phase)*b.bossRX,y:315+Math.sin(phase*(b.bossPattern===2?2:1))*b.bossRY};
 }
+function bossShielded(b,t=0){
+ if(!b?.bossShield)return false;
+ const closed=b.bossShieldClosed+(b.hp<=b.bossMax/2?12:0);
+ return (b.bossAge+t)%b.bossShieldPeriod>=b.bossShieldPeriod-closed;
+}
 function primeArena(base,d,genesis){
- const n=base.id,pattern=(n+(genesis?1:0))%3,health=2+Math.floor(d.era/3)+(genesis?1:0);
- const spec={bossTick:0,bossPhase:0,bossSpeed:(n<10?.38:.50)+d.era*.065+(genesis?.10:0),bossX:650,bossRX:n<10?75:100+pattern*20,bossRY:n<10?65:85+pattern*12,bossPattern:pattern,bossMax:health,hp:health};
+ const n=base.id,pattern=(n+(genesis?1:0))%3,difficulty=bossDifficulty(n,genesis),health=difficulty.health;
+ const spec={bossAge:0,bossPhase:0,bossSpeed:difficulty.speed,bossX:650,bossRX:n<10?75:100+pattern*20,bossRY:n<10?65:85+pattern*12,bossPattern:pattern,bossMax:health,hp:health,bossShield:difficulty.shield,bossShieldClosed:difficulty.shieldClosed,bossShieldPeriod:difficulty.shieldPeriod,bossAttack:difficulty.attack,bossReverse:difficulty.reverse};
  const start=bossPosition(spec),objects=[{type:'armored',...start},{type:'wall',x:300,y:146},{type:'wall',x:350,y:478}];
  if(n>5)objects.push({type:'wall',x:470,y:146});if(n>15)objects.push({type:'wall',x:485,y:478});
- return {...base,objects,goals:[{type:'armored',...start,bank:null}],name:'Boss battle · '+BOSS_NAMES[Math.floor(d.era/2)],hint:'Lead the moving boss. Hit its core repeatedly; it speeds up at half health.',shots:health+4,par:health,bossTarget:start,primeBoss:spec,director:d};
+ const hint=n<11?'Lead the moving boss and hit its core.':n<31?'Wait for the blue shield to open, then strike.':'Shield open? Strike fast. Hit or intercept the red counterattack to protect your launcher.';
+ return {...base,objects,goals:[{type:'armored',...start,bank:null}],name:'Boss battle · '+BOSS_NAMES[Math.floor(d.era/2)],hint,shots:health+Math.max(4,Math.ceil(health*.6)),par:health,bossTarget:start,primeBoss:spec,bossDifficulty:difficulty,director:d};
 }
 function evolvedBoard(n,genesis=false){
  const d=director(n,genesis),base=levelFor(n);
@@ -93,16 +106,49 @@ function evolvedBoard(n,genesis=false){
  return {...earlyCover(board),director:d};
 }
 class CombatEngine extends Engine{
+ reset(layout){super.reset(layout);this.counter=null;this.integrity=4;}
+ startCounter(){
+  const b=this.bodies.find(x=>x.primeBoss&&!x.dead&&x.bossAttack);
+  if(b)this.counter={state:'charge',age:0,x:b.x,y:b.y,vx:0,vy:0};
+ }
  step(dt){
   for(const b of this.bodies){if(!b.primeBoss||b.dead)continue;
-   // Advance phase continuously, including while projectiles are in flight.
-   b.bossPhase+=b.bossSpeed*dt*(b.hp<=b.bossMax/2?1.3:1);const pos=bossPosition(b,0);
+   b.bossAge++;b.bossPhase+=bossMotion(b)*dt;const pos=bossPosition(b);
    b.x=pos.x;b.y=pos.y;
   }
   super.step(dt);
+  const c=this.counter;if(!c)return;
+  const boss=this.bodies.find(x=>x.primeBoss&&!x.dead);
+  if(!boss){this.counter=null;return;}
+  c.age+=dt;
+  if(c.state==='charge'){
+   c.x=boss.x;c.y=boss.y;
+   if(c.age>=.72){c.state='flight';const dx=105-c.x,dy=315-c.y,len=Math.hypot(dx,dy),speed=boss.hp<=boss.bossMax/2?460:390;c.vx=dx/len*speed;c.vy=dy/len*speed;this.events.push({kind:'counterLaunch',x:c.x,y:c.y});}
+   return;
+  }
+  c.x+=c.vx*dt;c.y+=c.vy*dt;
+  if(this.bodies.some(b=>b.type==='striker'&&Math.hypot(b.x-c.x,b.y-c.y)<b.r+(b.special==='pulse'?30:13))){
+   this.counter=null;this.events.push({kind:'counterBlocked',x:c.x,y:c.y});return;
+  }
+  if(Math.hypot(c.x-105,c.y-315)<25){
+   this.integrity=Math.max(0,this.integrity-1);this.counter=null;this.events.push({kind:'counterHit',x:105,y:315,integrity:this.integrity});
+  }
  }
  break(b,impact=0){
-  if(b.dead)return;const before=b.hp;super.break(b,impact);
+  if(b.dead)return;
+  const before=b.hp;
+  if(b.primeBoss){
+   if(b.lastArmorShot===this.shotSerial)return;
+   if(bossShielded(b)&&this.weapon!=='pierce'){
+    b.lastArmorShot=this.shotSerial;this.events.push({kind:'bossShield',x:b.x,y:b.y});return;
+   }
+   super.break(b,impact);
+   if(this.weapon==='heavy'&&!b.dead&&b.hp<before){b.lastArmorShot=-1;super.break(b,impact);}
+   if(b.dead||b.hp<before){this.counter=null;this.events.push({kind:'bossDamage',x:b.x,y:b.y,hp:b.dead?0:b.hp,max:b.bossMax,enraged:!b.dead&&before>b.bossMax/2&&b.hp<=b.bossMax/2});}
+   // Piercing bypasses the timed shield; heavy deals two health for its two-ammo cost.
+   return;
+  }
+  super.break(b,impact);
   if(this.weapon==='pierce'&&b.type==='armored'&&!b.dead&&b.hp<before){b.lastArmorShot=-1;super.break(b,impact);}
   if(this.weapon==='pulse'&&b.dead&&isTarget(b.type)&&this.pulseSerial!==this.shotSerial){
    this.pulseSerial=this.shotSerial;this.events.push({kind:'pulse',x:b.x,y:b.y});
@@ -116,14 +162,14 @@ function launchShot(engine,a,p,kind,speed,mass){
   const b=engine.launch(105,315,Math.cos(angle)*v,Math.sin(angle)*v);
   b.m=kind==='heavy'?Math.min(6,mass*1.5):kind==='split'?mass*.75:kind==='pierce'?mass*.8:mass;b.special=kind;
  }
- engine.weapon=kind;engine.shot={ticks:0,settled:0};
+ engine.weapon=kind;engine.shot={ticks:0,settled:0};if(engine.startCounter)engine.startCounter();
 }
  // Preview only the selected shot's first contact, within the purchased guide distance.
  // No mutation, ammo use, auto-aim or answer to the puzzle.
  function previewShot(rush,a,p,kind,range){
   if(!rush||!rush.canFire(kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1||!Number.isFinite(range)||range<=0)return [];
   const src=rush.engine,e=new CombatEngine();
-  e.bodies=src.bodies.map(b=>({...b}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.pulseSerial=src.pulseSerial;
+  e.bodies=src.bodies.map(b=>({...b}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.pulseSerial=src.pulseSerial;e.integrity=src.integrity;e.counter=src.counter?{...src.counter}:null;
   launchShot(e,a,p,kind,rush.speed,rush.mass);
   const paths=e.bodies.filter(b=>b.type==='striker'&&b.id>=src.nextId).map(b=>({id:b.id,x:b.x,y:b.y,d:0,points:[],done:false}));
   for(let tick=1;tick<=180&&paths.some(x=>!x.done);tick++){
@@ -146,7 +192,7 @@ class Rush{
  configure(stats={}){this.cooldown=Math.round(bounded(stats.cooldown,5,24,COOLDOWN));this.capacity=Math.round(bounded(stats.capacity,8,18,MAX_STRIKERS));this.reserve=this.capacity-8;this.speed=bounded(stats.speed,1,1.4,1);this.mass=bounded(stats.mass,2.5,4.5,2.5);this.standard=stats.standard===true;this.unlockLevel=Math.round(bounded(stats.unlockLevel,1,LEVEL_COUNT,1));if(this.board&&!this.complete&&!this.failed){this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=Math.max(0,this.ammoMax-this.spent);}}
  get availableShots(){return this.evolution?Object.keys(SHOTS).filter(k=>this.board.director.unlocks.includes(k)||this.unlockLevel>=SHOTS[k].gate):['normal','heavy','split'];}
  get reloading(){return this.evolution&&this.tick<this.reloadUntil;}
- canFire(kind='normal'){const shot=Object.hasOwn(SHOTS,kind)?SHOTS[kind]:null;return !!shot&&this.availableShots.includes(kind)&&!this.complete&&!this.failed&&this.ammo>=shot.cost&&this.tick>=this.nextLaunch&&!this.reloading&&(!this.engine.shot||(!this.standard&&!['pierce','pulse'].includes(kind)&&!['pierce','pulse'].includes(this.engine.weapon)))&&this.engine.bodies.filter(b=>b.type==='striker').length+shot.count<=this.capacity;}
+ canFire(kind='normal'){const shot=Object.hasOwn(SHOTS,kind)?SHOTS[kind]:null;return !!shot&&this.availableShots.includes(kind)&&!this.complete&&!this.failed&&this.ammo>=shot.cost&&this.tick>=this.nextLaunch&&!this.reloading&&(!this.board.primeBoss||(!this.engine.shot&&!this.engine.counter))&&(!this.engine.shot||(!this.standard&&!['pierce','pulse'].includes(kind)&&!['pierce','pulse'].includes(this.engine.weapon)))&&this.engine.bodies.filter(b=>b.type==='striker').length+shot.count<=this.capacity;}
  get ready(){return this.canFire('normal');}
  get level(){return this.wave;}
  spawn(){if(this.wave>=LEVEL_COUNT){this.complete=true;this.ammo=0;return;}this.wave++;this.board=this.evolution?evolvedBoard(this.level,this.genesis):levelFor(this.level);this.engine.reset(this.board.objects);this.engine.weapon='normal';this.engine.pulseSerial=-1;this.total=this.engine.remaining;this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=this.ammoMax;this.spent=0;this.nextLaunch=this.tick;this.reloadUntil=this.tick;this.magazineUsed=0;this.lastAngle=0;
@@ -160,13 +206,14 @@ class Rush{
  patrol(){if(!this.evolution||this.standard||this.engine.shot)return;for(const b of this.engine.bodies){if(!b.patrol||b.dead)continue;const axis=b.patrolAxis||'y',d=b.patrolDir*this.board.director.patrolSpeed*DT,x=b.x+(axis==='x'?d:0),y=b.y+(axis==='y'?d:0);if(Math.abs((axis==='x'?x:y)-b.patrolOrigin)>this.board.director.patrolRange||x<240||x>931-b.r||y<100+b.r||y>522-b.r||this.engine.bodies.some(a=>a!==b&&!a.dead&&Math.hypot(a.x-x,a.y-y)<a.r+b.r+2)){b.patrolDir*=-1;continue;}b.x=x;b.y=y;}}
  step(){if(this.complete||this.failed)return;this.tick++;if(this.engine.shot){this.engine.advanceShot();if(!this.engine.shot)for(const b of this.engine.bodies)if(b.patrol){b.patrolOrigin=b[b.patrolAxis||'y'];if(this.board.director.evasion&&b.patrolAxis==='y'&&Math.cos(this.lastAngle)>.2){const line=315+Math.tan(this.lastAngle)*(b.x-105);if(Math.abs(b.y-line)<60)b.patrolDir=b.y>=line?1:-1;}}}else{this.patrol();this.engine.step(DT);}
   for(const e of this.engine.drain()){this.events.push(e);if(e.kind==='break'&&isTarget(e.type)){this.points+=100*Math.min(12,e.chain);this.best=Math.max(this.best,e.chain);}}
-  if(this.engine.remaining===0){const medals=this.spent<=this.board.par?3:this.spent<=this.board.shots?2:1;this.events.push({kind:'clear',level:this.wave,points:this.points,targets:this.total,spent:this.spent,medals,genesis:this.genesis,boss:!!this.board.bossTarget,primeBoss:!!this.board.primeBoss});this.spawn();}
-  else if(this.ammo===0&&!this.engine.shot){this.failed=true;this.events.push({kind:'failed',level:this.wave,remaining:this.engine.remaining,spent:this.spent});}}
+  if(this.engine.remaining===0){const medals=this.spent<=this.board.par?3:this.spent<=this.board.shots?2:1;this.events.push({kind:'clear',level:this.wave,points:this.points,targets:this.total,spent:this.spent,medals,genesis:this.genesis,boss:!!this.board.bossTarget,primeBoss:!!this.board.primeBoss,integrity:this.board.primeBoss?this.engine.integrity:undefined});this.spawn();}
+  else if((this.board.primeBoss&&this.engine.integrity===0)||(this.ammo===0&&!this.engine.shot&&!this.engine.counter)){this.failed=true;this.events.push({kind:'failed',level:this.wave,remaining:this.engine.remaining,spent:this.spent,reason:this.engine.integrity===0?'launcher':'ammo'});}}
  drain(){return this.events.splice(0)}
 }
 function findHint(rush){
  if(!rush||rush.complete||rush.failed||rush.engine.shot||!rush.canFire('normal'))return null;
  const src=rush.engine, candidates=[],seen=new Set();
+ const boss=src.bodies.find(b=>b.primeBoss);if(boss&&[45,60,75,90,105].every(t=>bossShielded(boss,t)))return null;
  const add=a=>{a=Math.atan2(Math.round(Math.sin(a)*58),Math.round(Math.cos(a)*58));const k=a.toFixed(5);if(!seen.has(k)){seen.add(k);candidates.push(a);}};
  for(const b of src.bodies.filter(b=>isTarget(b.type)||b.type==='barrel')){
   if(b.primeBoss){for(const ticks of [55,65,75,85,95,105,45,115,0]){const pos=bossPosition(b,ticks);const a=Math.atan2(pos.y-315,pos.x-105);for(const d of [0,-.025,.025,-.05,.05])add(a+d);}}
@@ -174,15 +221,15 @@ function findHint(rush){
  }
  let best=null;
  for(const a of candidates){
-  const e=new CombatEngine();e.bodies=src.bodies.map(b=>({...b}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.weapon='normal';
-  const v=1440*rush.speed;e.launch(105,315,Math.cos(a)*v,Math.sin(a)*v).m=rush.mass;e.shot={ticks:0,settled:0};
-  const path=[];let armor=0,remaining=src.remaining;while(e.shot){e.advanceShot();const striker=e.bodies.find(b=>b.type==='striker');if(striker&&e.shot?.ticks%8===0)path.push({x:striker.x,y:striker.y});armor+=e.drain().filter(x=>x.kind==='armor').length;if(e.remaining<remaining||armor)break;}
+  const e=new CombatEngine();e.bodies=src.bodies.map(b=>({...b}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.integrity=src.integrity;e.counter=src.counter?{...src.counter}:null;
+  launchShot(e,a,1,'normal',rush.speed,rush.mass);
+  const path=[];let armor=0,remaining=src.remaining;while(e.shot){e.advanceShot();const striker=e.bodies.find(b=>b.type==='striker');if(striker&&e.shot?.ticks%8===0)path.push({x:striker.x,y:striker.y});const events=e.drain();armor+=events.filter(x=>x.kind==='armor').length;if(e.remaining<remaining||armor||events.some(x=>x.kind==='bossShield'))break;}
   const score=(remaining-e.remaining)*10+armor;
   if(score&&(!best||score>best.score))best={angle:a,power:1,path,score};
   if(score>=10*remaining||(rush.board.primeBoss&&score>0))break;
  }
  return best;
 }
-return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,isPrime,director,evolvedBoard,findHint,earlyCover,earlyRicochet,previewShot};
+return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,isPrime,bossDifficulty,bossShielded,director,evolvedBoard,findHint,earlyCover,earlyRicochet,previewShot};
 });
 

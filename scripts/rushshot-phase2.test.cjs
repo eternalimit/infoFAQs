@@ -24,7 +24,7 @@ test('all 10,000 evolved journey levels can actually clear with finite ammo, inc
   assert.equal(r.level,n);const board=r.board;assert.equal(board.director.era,Math.floor((n-1)/1000));
   if(n%100===0){assert.ok(board.bossTarget,'guardian '+n);bosses++;}
   targets+=r.engine.remaining;
-  if(board.primeBoss){while(r.level===n&&!r.failed){wait(r,()=>r.canFire('normal'));const h=findHint(r);assert.ok(h,'boss hint '+n);assert.ok(r.fire(h.angle,h.power));shots++;wait(r,()=>r.level!==n||!r.engine.shot||r.failed);}}
+  if(board.primeBoss){while(r.level===n&&!r.failed){let h=null;for(let t=0;t<1000&&!h;t++){if(r.ready&&t%12===0)h=findHint(r);if(!h)r.step();}assert.ok(h,'boss hint '+n);assert.ok(r.fire(h.angle,h.power));shots++;wait(r,()=>r.level!==n||!r.engine.shot||r.failed);}}
   const solution=board.primeBoss?[]:Y.certify(board);assert.ok(solution,'certificate '+n);
   for(const [a,p] of solution){if(r.level!==n||r.complete)break;wait(r,()=>r.canFire('normal'));assert.ok(r.fire(a,p),'launch '+n);shots++;wait(r,()=>r.level!==n||r.complete||!r.engine.shot||r.failed);assert.ok(!r.failed,'failed '+n);}
   assert.ok(r.complete||r.level===n+1,'actual clear '+n);const es=r.drain();assert.equal(es.filter(e=>e.kind==='clear').length,1);P.earn(p,es);
