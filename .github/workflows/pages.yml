@@ -37,7 +37,6 @@ jobs:
         run: |
           node --check games/your-engine-lab/app.js
           node --test scripts/your-engine-lab.test.cjs scripts/your-engine-rush.test.cjs
-          node --test scripts/rushshot-multi.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000
       - name: Prepare public allowlist only
@@ -105,10 +104,6 @@ jobs:
             test ! -L "games/your-engine-lab/$file"
             cp "games/your-engine-lab/$file" "_site/games/your-engine-lab/$file"
           done
-          mkdir -p _site/games/rushshot-multi
-          test -f games/rushshot-multi/index.html
-          test ! -L games/rushshot-multi/index.html
-          cp games/rushshot-multi/index.html _site/games/rushshot-multi/index.html
           mkdir -p _site/yci/console
           test -f yci/console/index.html
           test ! -L yci/console/index.html
@@ -128,7 +123,7 @@ jobs:
           cp yci/company/index.html _site/yci/company/index.html
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 55
+          test "$(find _site -type f | wc -l)" -eq 54
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
