@@ -11,7 +11,7 @@ const tracks=[
  {id:'mass',name:'Impact core',desc:'Increase striker mass for stronger momentum transfer.',stats:[250,270,290,310,330,350,370,390,410,430,450],unit:' mass ×.01'}
 ];
 const baseReward=n=>12+Math.floor((n-1)/100);
-function bossReward(n,genesis=false){if(!Number.isInteger(n)||n<2||n>LIMIT)return 0;for(let d=2;d*d<=n;d++)if(n%d===0)return 0;const hp=n<5?2:n<11?3:n<31?4:n<51?5:n<101?7:n<251?9:n<1001?10:Math.min(16,11+Math.floor((n-1001)/1800));return Math.ceil(hp*3+n/100)+(genesis?4:0);}
+function bossReward(n,genesis=false){if(!Number.isInteger(n)||n<2||n>LIMIT)return 0;for(let d=2;d*d<=n;d++)if(n%d===0)return 0;const hp=n<5?2:n<11?3:n<31?4:n<37?5:n<51?6:n<101?7:n<251?9:n<1001?10:Math.min(16,11+Math.floor((n-1001)/1800));return Math.ceil(hp*3+n/100)+(genesis?4:0)+(n>=37?Math.min(30,5+Math.floor(n/100)):0);}
 function payout(n){if(!Number.isInteger(n)||n<1||n>LIMIT)return 0;const base=baseReward(n);return base*(1+(n%10===0?1:0)+(n%100===0?5:0)+(n%1000===0?20:0));}
 const cumulative=[0];for(let n=1;n<=LIMIT;n++)cumulative.push(cumulative[n-1]+payout(n));
 const gates=[1,3,6,10,15,25,40,60,80,100,...Array.from({length:40},(_,i)=>100+245*(i+1))];
@@ -346,7 +346,7 @@ if(activeRush()&&shotHint&&!rush.engine.shot){if(rush.board.primeBoss&&rush.tick
 for(let b of engine.bodies)body(b);
 if(activeRush()&&rush.board.primeBoss){
  const counter=engine.counter;
- if(counter?.state==='charge'){c.save();c.setLineDash([7,7]);line(counter.x,counter.y,105,315,'#ff706da0',3);c.restore();circle(counter.x,counter.y,9+Math.min(1,counter.age/.72)*11,'#ff754b91');}
+ if(counter?.state==='charge'){c.save();c.setLineDash([7,7]);line(counter.x,counter.y,105,315,'#ff706da0',3);c.restore();circle(counter.x,counter.y,9+Math.min(1,counter.age/(counter.charge||.72))*11,'#ff754b91');}
  else if(counter?.state==='flight'){line(counter.x,counter.y,counter.x-counter.vx*.07,counter.y-counter.vy*.07,'#ff7666',9);circle(counter.x,counter.y,13,'#ff4b5b');circle(counter.x,counter.y,6,'#fff3c2');}
  if(rush.board.bossDifficulty.attack){c.save();c.translate(105,315);if(portrait)c.rotate(Math.PI/2);for(let i=0;i<4;i++){fill(-25+i*13,51,10,7,2,i<engine.integrity?'#9af6c7':'#4a3149');}c.restore();}
 }

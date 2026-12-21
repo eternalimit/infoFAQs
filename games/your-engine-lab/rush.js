@@ -54,13 +54,29 @@ function earlyRicochet(board){
  return board;
 }
 const BOSS_NAMES=['Vanguard','Wraith','Titan','Specter','Overlord'];
-// Early progression is deliberate: level 67 is already a seven-hit combat encounter.
-function bossDifficulty(n,genesis=false){
- const health=n<5?2:n<11?3:n<31?4:n<51?5:n<101?7:n<251?9:n<1001?10:Math.min(16,11+Math.floor((n-1001)/1800));
- const shield=n>=11,attack=n>=31,reverse=n>=51;
- return {health:health+(genesis?1:0),shield,attack,reverse,speed:(n<11?.40:n<31?.65:n<51?.82:n<101?1.0:n<251?1.18:1.25+Math.floor((n-1)/1000)*.045)+(genesis?.08:0),shieldClosed:n<51?52:n<251?66:78,shieldPeriod:300,integrity:4,bonus:Math.ceil(health*3+n/100)+(genesis?4:0)};
+// The first combat encounter (31) stays intact. Later primes introduce new
+// tactics one at a time; late-game encounters rotate them deterministically.
+const TACTICS=[
+ {name:'Blitz',charge:.57,projectile:430,curve:0},
+ {name:'Bulwark',charge:.72,projectile:390,curve:0},
+ {name:'Crossfire',charge:.66,projectile:410,curve:42},
+ {name:'Ambush',charge:.52,projectile:420,curve:0},
+ {name:'Rampage',charge:.66,projectile:420,curve:0},
+ {name:'Ironclad',charge:.72,projectile:400,curve:0},
+ {name:'Phantom',charge:.66,projectile:430,curve:52},
+ {name:'Champion',charge:.72,projectile:390,curve:0}
+];
+function bossTactic(n){
+ if(n<37)return null;
+ const introductions=[37,41,43,47,53,59,61,67];
+ return TACTICS[n<71?introductions.findLastIndex(x=>n>=x):(n%8)];
 }
-function bossMotion(b){const enraged=b.hp<=b.bossMax/2;return b.bossSpeed*(enraged?1.30:1)*(enraged&&b.bossReverse?-1:1);}
+function bossDifficulty(n,genesis=false){
+ const health=n<5?2:n<11?3:n<31?4:n<37?5:n<51?6:n<101?7:n<251?9:n<1001?10:Math.min(16,11+Math.floor((n-1001)/1800));
+ const shield=n>=11,attack=n>=31,reverse=n>=51,tactic=bossTactic(n);
+ return {health:health+(genesis?1:0),shield,attack,reverse,speed:(n<11?.40:n<31?.65:n<51?.82:n<101?1.0:n<251?1.18:1.25+Math.floor((n-1)/1000)*.045)+(genesis?.08:0),shieldClosed:(n<51?52:n<251?66:78)+(tactic?.name==='Bulwark'?22:tactic?.name==='Ironclad'?32:0),shieldPeriod:tactic?.name==='Bulwark'?270:300,integrity:4,tactic,bonus:Math.ceil(health*3+n/100)+(genesis?4:0)+(n>=37?Math.min(30,5+Math.floor(n/100)):0)};
+}
+function bossMotion(b){const enraged=b.hp<=b.bossMax/2;return b.bossSpeed*(enraged?(b.bossTactic?.name==='Rampage'?1.60:1.30):1)*(enraged&&b.bossReverse?-1:1);}
 function bossPosition(b,t=0){
  const phase=b.bossPhase+t*bossMotion(b)*DT;
  return {x:b.bossX+Math.cos(phase)*b.bossRX,y:315+Math.sin(phase*(b.bossPattern===2?2:1))*b.bossRY};
@@ -72,11 +88,11 @@ function bossShielded(b,t=0){
 }
 function primeArena(base,d,genesis){
  const n=base.id,pattern=(n+(genesis?1:0))%3,difficulty=bossDifficulty(n,genesis),health=difficulty.health;
- const spec={bossAge:0,bossPhase:0,bossSpeed:difficulty.speed,bossX:650,bossRX:n<10?75:100+pattern*20,bossRY:n<10?65:85+pattern*12,bossPattern:pattern,bossMax:health,hp:health,bossShield:difficulty.shield,bossShieldClosed:difficulty.shieldClosed,bossShieldPeriod:difficulty.shieldPeriod,bossAttack:difficulty.attack,bossReverse:difficulty.reverse};
+ const spec={bossAge:0,bossPhase:0,bossSpeed:difficulty.speed,bossX:650,bossRX:n<10?75:100+pattern*20,bossRY:n<10?65:85+pattern*12,bossPattern:pattern,bossMax:health,hp:health,bossShield:difficulty.shield,bossShieldClosed:difficulty.shieldClosed,bossShieldPeriod:difficulty.shieldPeriod,bossAttack:difficulty.attack,bossReverse:difficulty.reverse,bossTactic:difficulty.tactic,bossVolley:0};
  const start=bossPosition(spec),objects=[{type:'armored',...start},{type:'wall',x:300,y:146},{type:'wall',x:350,y:478}];
  if(n>5)objects.push({type:'wall',x:470,y:146});if(n>15)objects.push({type:'wall',x:485,y:478});
- const hint=n<11?'Lead the moving boss and hit its core.':n<31?'Wait for the blue shield to open, then strike.':'Shield open? Strike fast. Hit or intercept the red counterattack to protect your launcher.';
- return {...base,objects,goals:[{type:'armored',...start,bank:null}],name:'Boss battle · '+BOSS_NAMES[Math.floor(d.era/2)],hint,shots:health+Math.max(4,Math.ceil(health*.6)),par:health,bossTarget:start,primeBoss:spec,bossDifficulty:difficulty,director:d};
+ const hint=difficulty.tactic?({Blitz:'Fast counterfire: land your shot before the boss fires.',Bulwark:'The shield recharges quickly. Time your shot or use Pierce.',Crossfire:'Curving counterattacks: strike the core before they reach you.',Ambush:'Quick charging attacks punish missed shots.',Rampage:'At half health the boss accelerates. Lead its new path.',Ironclad:'Heavy shield coverage: find the opening or use Pierce.',Phantom:'Alternating curved counterattacks: hit the core to cancel.',Champion:'Survive changing attacks as the Champion enrages.'}[difficulty.tactic.name]):n<11?'Lead the moving boss and hit its core.':n<31?'Wait for the blue shield to open, then strike.':'Shield open? Strike fast. Hit or intercept the red counterattack to protect your launcher.';
+ return {...base,objects,goals:[{type:'armored',...start,bank:null}],name:'Boss battle · '+(difficulty.tactic?.name||BOSS_NAMES[Math.floor(d.era/2)]),hint,shots:health+Math.max(4,Math.ceil(health*.6)),par:health,bossTarget:start,primeBoss:spec,bossDifficulty:difficulty,director:d};
 }
 function evolvedBoard(n,genesis=false){
  const d=director(n,genesis),base=levelFor(n);
@@ -109,7 +125,13 @@ class CombatEngine extends Engine{
  reset(layout){super.reset(layout);this.counter=null;this.integrity=4;}
  startCounter(){
   const b=this.bodies.find(x=>x.primeBoss&&!x.dead&&x.bossAttack);
-  if(b)this.counter={state:'charge',age:0,x:b.x,y:b.y,vx:0,vy:0};
+  if(b){
+   const tactic=b.bossTactic,enraged=b.hp<=b.bossMax/2,volley=b.bossVolley++;
+   const champion=tactic?.name==='Champion'&&enraged;
+   const charge=(tactic?.charge??.72)*(enraged&&tactic?.name==='Ambush'?.88:1);
+   const curve=(champion?42:tactic?.curve??0)*(volley%2===0?1:-1);
+   this.counter={state:'charge',age:0,x:b.x,y:b.y,vx:0,vy:0,charge,curve,speed:(tactic?.projectile??390)+(enraged?70:0)};
+  }
  }
  step(dt){
   for(const b of this.bodies){if(!b.primeBoss||b.dead)continue;
@@ -123,10 +145,14 @@ class CombatEngine extends Engine{
   c.age+=dt;
   if(c.state==='charge'){
    c.x=boss.x;c.y=boss.y;
-   if(c.age>=.72){c.state='flight';const dx=105-c.x,dy=315-c.y,len=Math.hypot(dx,dy),speed=boss.hp<=boss.bossMax/2?460:390;c.vx=dx/len*speed;c.vy=dy/len*speed;this.events.push({kind:'counterLaunch',x:c.x,y:c.y});}
+   if(c.age>=c.charge){c.state='flight';const dx=105-c.x,dy=315-c.y,len=Math.hypot(dx,dy),speed=c.speed;c.vx=dx/len*speed;c.vy=dy/len*speed;c.startX=c.x;c.startY=c.y;c.duration=len/speed;c.flightAge=0;this.events.push({kind:'counterLaunch',x:c.x,y:c.y});}
    return;
   }
-  c.x+=c.vx*dt;c.y+=c.vy*dt;
+  if(c.curve){
+   c.flightAge+=dt;const t=Math.min(1,c.flightAge/c.duration),bend=Math.sin(Math.PI*t)*c.curve;
+   const x=c.startX+(105-c.startX)*t,y=c.startY+(315-c.startY)*t+bend;
+   c.vx=(x-c.x)/dt;c.vy=(y-c.y)/dt;c.x=x;c.y=y;
+  }else{c.x+=c.vx*dt;c.y+=c.vy*dt;}
   if(this.bodies.some(b=>b.type==='striker'&&Math.hypot(b.x-c.x,b.y-c.y)<b.r+(b.special==='pulse'?30:13))){
    this.counter=null;this.events.push({kind:'counterBlocked',x:c.x,y:c.y});return;
   }
@@ -143,7 +169,8 @@ class CombatEngine extends Engine{
     b.lastArmorShot=this.shotSerial;this.events.push({kind:'bossShield',x:b.x,y:b.y});return;
    }
    super.break(b,impact);
-   if(this.weapon==='heavy'&&!b.dead&&b.hp<before){b.lastArmorShot=-1;super.break(b,impact);}
+   const power=this.weapon==='heavy'?2:this.weapon==='pulse'&&b.bossTactic?3:1;
+   for(let i=1;i<power&&!b.dead&&b.hp<before;i++){b.lastArmorShot=-1;super.break(b,impact);}
    if(b.dead||b.hp<before){this.counter=null;this.events.push({kind:'bossDamage',x:b.x,y:b.y,hp:b.dead?0:b.hp,max:b.bossMax,enraged:!b.dead&&before>b.bossMax/2&&b.hp<=b.bossMax/2});}
    // Piercing bypasses the timed shield; heavy deals two health for its two-ammo cost.
    return;
