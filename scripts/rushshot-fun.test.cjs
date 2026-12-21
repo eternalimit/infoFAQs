@@ -79,3 +79,29 @@ test('Build switches unlock only matching gates and four bosses can fight indepe
  for(let n=0;n<15&&!b.complete&&!b.failed;n++){for(let i=0;i<320&&b.engine.shot;i++)b.step();if(b.complete||b.failed)break;const h=R.findHint(b);if(h)b.fire(h.angle,h.power);else for(let i=0;i<60;i++)b.step();}
  for(let i=0;i<500&&!b.complete&&!b.failed;i++)b.step();assert.ok(b.complete);
 });
+
+test('all 667 mastery levels in each journey clear using real device physics, finite ammo and standard shots',()=>{
+ const {isMastery,isPrime,masteryBoard,certifyBoard,ArenaEngine}=require('../games/your-engine-lab/rush.js');
+ let count=0,shots=0,last=0;
+ for(let n=1;n<=10000;n++){
+  if(!isMastery(n))continue;
+  assert.ok(!isPrime(n)&&n%10!==0);assert.ok(n-last<=24);last=n;
+  for(let m=0;m<3;m++){
+   const r=new Rush({startLevel:n,evolution:true,genesis:m===1,singleLevel:m===2,stats:{standard:true}}),route=certifyBoard(r.board);
+   assert.ok(route&&route.length<=r.ammo);assert.ok(r.engine instanceof ArenaEngine);
+   const events=[];
+   for(const [a,p] of route){
+    if(r.complete||r.level!==n)break;
+    for(let i=0;i<1000&&!r.ready;i++)r.step();
+    assert.ok(r.fire(a,p));shots++;
+    for(let i=0;i<1000&&r.engine.shot&&!r.complete&&r.level===n&&!r.failed;i++){r.step();events.push(...r.drain());}
+   }
+   events.push(...r.drain());assert.ok(!r.failed&&(r.complete||r.level===n+1),n+' mode '+m);
+   assert.ok(events.some(e=>e.kind==='device'&&['switch','portal'].includes(e.type)));
+   assert.ok(events.some(e=>e.kind==='clear'&&e.level===n&&e.medals===3));
+   if(m!==2)assert.ok(!(r.engine instanceof ArenaEngine));count++;
+  }
+ }
+ assert.equal(count,2001);assert.equal(shots,5982);assert.ok(10000-last<=24);
+ console.log('ACTUAL mastery:',count,'clears,',shots,'standard physics shots, switch/gate and portal mechanics');
+});
