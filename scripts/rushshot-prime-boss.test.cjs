@@ -120,3 +120,42 @@ test('follow-up while shield counterfire is active does not cancel or restart th
  r.step();assert.equal(r.ready,true);assert.equal(r.engine.counter,counter);
  const age=counter.age,ammo=r.ammo;assert.ok(r.fire(0,1));assert.equal(r.engine.counter,counter);assert.equal(counter.age,age);assert.equal(r.ammo,ammo-1);
 });
+
+
+test('every prime in both journeys accepts immediate overlapping shots without resetting counterfire',()=>{
+ let fights=0;
+ for(let n=2;n<=10000;n++)if(primes[n])for(const genesis of [false,true]){
+  const r=new Rush({startLevel:n,evolution:true,genesis,stats:{standard:true}}),ammo=r.ammo,tick=r.tick;
+  assert.ok(r.fire(-.9,.2),'first launch '+n);
+  const c=r.engine.counter,first=r.engine.bodies.find(b=>b.type==='striker');
+  assert.equal(r.ready,true,'ready during first flight '+n);assert.ok(r.fire(.9,.2),'follow-up '+n);
+  const active=r.engine.bodies.filter(b=>b.type==='striker'&&!b.dead);
+  assert.equal(active.length,2);assert.ok(active.includes(first));assert.notEqual(active[0].volleyId,active[1].volleyId);
+  assert.equal(r.ammo,ammo-2);assert.equal(r.tick,tick);assert.equal(r.engine.counter,c);assert.equal(r.reloading,false);
+  fights++;
+ }
+ assert.equal(fights,2458);console.log(fights+' boss arenas passed immediate overlapping fire');
+});
+test('overlapping heavy and standard volleys retain their own damage and retire independently',()=>{
+ const r=new Rush({startLevel:67,evolution:true}),boss=r.engine.bodies.find(b=>b.primeBoss);
+ assert.ok(r.fire(0,1,'heavy'));const heavy=r.engine.bodies.find(b=>b.type==='striker');
+ assert.ok(r.fire(.1,1));const normal=r.engine.bodies.find(b=>b.type==='striker'&&b!==heavy);
+ const hp=boss.hp;r.engine.break(boss,1000,heavy);assert.equal(boss.hp,hp-2);assert.equal(heavy.dead,true);assert.equal(normal.dead,false);
+ r.engine.break(boss,1000,heavy);assert.equal(boss.hp,hp-2);
+ r.engine.break(boss,1000,normal);assert.equal(boss.hp,hp-3);assert.equal(normal.dead,true);
+});
+
+test('every boss supports two overlapping real shots and resolves combat without extra ammo or damage leaks',()=>{
+ let battles=0,shots=0;
+ for(let n=2;n<=10000;n++)if(primes[n])for(const genesis of [false,true]){
+  const r=new Rush({startLevel:n,evolution:true,genesis,stats:{standard:true}});
+  assert.ok(r.fire(-.9,.2));shots++;for(let i=0;i<12;i++)r.step();assert.ok(r.ready);
+  const first=r.engine.bodies.find(b=>b.type==='striker');assert.ok(first);
+  assert.ok(r.fire(.9,.2));shots++;assert.ok(r.engine.bodies.includes(first));
+  for(let i=0;i<400&&(r.engine.shot||r.engine.counter)&&!r.failed;i++)r.step();
+  assert.ok(r.engine.integrity>=0&&r.engine.integrity<=4);assert.equal(r.ammo,r.ammoMax-2);
+  assert.ok(!r.failed);assert.ok(r.ready);battles++;
+ }
+ assert.equal(battles,2458);assert.equal(shots,4916);
+ console.log(battles+' boss arenas; '+shots+' real overlapping shots');
+});
