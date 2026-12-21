@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),{levelFor,certify}=require('../games/your-engine-lab/engine.js');
 const {chromium,webkit}=require('playwright');
+const {isPrime}=require('../games/your-engine-lab/rush.js');
 const root=path.resolve(__dirname,'../games/your-engine-lab');
 const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;const file=pathname.startsWith('/yci/')||pathname.startsWith('/games/')?path.join(root,'../..',pathname):path.join(root,pathname==='/'?'index.html':pathname);try{const body=fs.readFileSync(file);res.writeHead(200,{'Content-Type':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});res.end(body);}catch{res.writeHead(404);res.end();}});
 (async()=>{let browser;try{
@@ -8,26 +9,51 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  for(const viewport of [{width:1200,height:850},{width:390,height:844}]){
  const page=await browser.newPage({viewport,hasTouch:viewport.width<500});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.locator("#menuOpen").click();await page.locator("#play").click();await page.locator('#levelLabel').filter({hasText:'LEVEL 1 / 10,000'}).waitFor();assert.ok(await page.locator('#next').isDisabled());
- const shot=async([a,p])=>{const r=await page.locator('#arena').boundingBox();const portrait=await page.locator('#arena').getAttribute('data-orientation')==='portrait';const point=(x,y)=>portrait?{x:r.x+y*r.width/560,y:r.y+(1-x/960)*r.height}:{x:r.x+x*r.width/960,y:r.y+y*r.height/560};const start=point(240,315);const x=Math.round(start.x),y=Math.round(start.y);
- // Certified solutions encode integer directions on a 58-unit vector. Extend the pull
- // past full power and keep integer screen coordinates so WebKit rounding cannot
- // reduce power or change the intended direction. All shots still use real gestures.
+ const shot=async(solution)=>{const r=await page.locator('#arena').boundingBox();const portrait=await page.locator('#arena').getAttribute('data-orientation')==='portrait';const point=(x,y)=>portrait?{x:r.x+y*r.width/560,y:r.y+(1-x/960)*r.height}:{x:r.x+x*r.width/960,y:r.y+y*r.height/560};const start=point(240,315);const x=Math.round(start.x),y=Math.round(start.y);
+ const before=Number(await page.locator('#shots').innerText()),touch=name==='chromium'&&viewport.width<500;
+ const cdp=touch?await page.context().newCDPSession(page):null;
+ if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+ else{await page.mouse.move(x,y);await page.mouse.down();}
+ // Moving bosses require the current trajectory at release, not a stale angle
+ // sampled before pointer-down, browser queries and an eight-frame drag.
+ // Hold a real pointer while waiting for a viable opening, then release it.
+ let h=null;
+ if(!solution){
+  const handle=await page.waitForFunction(()=>outcome?{done:true}:YRush.findHint(rush),{}, {polling:'raf',timeout:10000});
+  h=await handle.jsonValue();await handle.dispose();
+  if(h.done){if(touch){await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await cdp.detach();}else await page.mouse.up();return false;}
+  solution=[h.angle,h.power];
+ }
+ const [a,p]=solution;
+ // Certified directions use a 58-unit integer vector; retain full pull power.
  const k=Math.max(1,Math.ceil(105*(portrait?r.width/560:r.width/960)/58));
  const vx=p===1?Math.round(Math.cos(a)*58)*k:Math.cos(a)*85*p*(portrait?r.height/960:r.width/960);
  const vy=p===1?Math.round(Math.sin(a)*58)*k:Math.sin(a)*85*p*(portrait?r.width/560:r.height/560);
- const dx=Math.round(portrait?vy:vx),dy=Math.round(portrait?-vx:vy);const before=Number(await page.locator('#shots').innerText());
- if(name==='chromium'&&viewport.width<500){const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-dx,y:y-dy}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
- else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-dx,y-dy,{steps:8});await page.mouse.up();}
- await page.waitForFunction(()=>document.querySelector('#status').textContent!=='Striker launched!',{},{timeout:15000});assert.equal(Number(await page.locator('#shots').innerText()),before-1,'gesture fired');};
- const playLevel=async(n)=>{let l=levelFor(n),sol=certify(l);assert.ok(sol);assert.match(await page.locator('#levelLabel').innerText(),new RegExp('LEVEL '+n.toLocaleString()+' / 10,000'));
+ const dx=Math.round(portrait?vy:vx),dy=Math.round(portrait?-vx:vy);
+ if(touch){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-dx,y:y-dy}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}
+ else{await page.mouse.move(x-dx,y-dy,{steps:h?1:8});await page.mouse.up();}
+ await page.waitForFunction(()=>document.querySelector('#status').textContent!=='Striker launched!',{},{timeout:15000});assert.equal(Number(await page.locator('#shots').innerText()),before-1,'gesture fired');return true;};
+ const playLevel=async(n)=>{let l=levelFor(n),sol=isPrime(n)?null:certify(l);assert.ok(isPrime(n)||sol);assert.match(await page.locator('#levelLabel').innerText(),new RegExp('LEVEL '+n.toLocaleString()+' / 10,000'));
   if(viewport.width===1200&&[1,2,3,4,5,6,7,8,9,10,1006,5007,10000].includes(n)){fs.mkdirSync('engine-playtest',{recursive:true});await page.screenshot({path:'engine-playtest/'+name+'-'+n+'.png'});}
-  const start=Date.now();for(const [i,s] of sol.entries()){if(await page.locator('#overlay').isVisible())break;await shot(s);if(n===4&&i===0){assert.ok(!(await page.locator('#overlay').isVisible()),'armor must survive first launch');assert.equal(await page.locator('#targets').innerText(),'0 / 2','first shot must break shield without clearing target');}}
+  const start=Date.now();
+  if(isPrime(n)){
+   assert.ok(await page.evaluate(()=>activeCampaignBoss()&&rush.singleLevel&&rush.availableShots.length===1));
+   assert.match(await page.locator('#title').innerText(),/Boss battle/);
+   let attempts=0;while(!(await page.locator('#overlay').isVisible())&&attempts++<30){
+    await page.waitForFunction(()=>outcome||(!rush.engine.shot&&rush.ready),{}, {timeout:12000});
+    if(await page.locator('#overlay').isVisible())break;
+    if(!await shot(null))break;await page.waitForFunction(()=>outcome||!rush.engine.shot,{}, {timeout:12000});
+   }
+   await page.locator('#overlay').waitFor({state:'visible',timeout:15000});assert.match(await page.locator('#resultTitle').innerText(),/Boss defeated!/,JSON.stringify(await page.evaluate(()=>({level:rush.level,ammo:rush.ammo,integrity:rush.engine.integrity,hp:rush.engine.bodies.find(b=>b.primeBoss)?.hp,launches:rush.launches}))));assert.equal(await page.locator('#targets').innerText(),'1 / 1');
+   assert.equal(await page.evaluate(()=>rush.level),n);console.log('PLAYED',name,viewport.width,'Campaign boss',n,'real clear, independent checkpoint');return;
+  }
+  for(const [i,s] of sol.entries()){if(await page.locator('#overlay').isVisible())break;await shot(s);if(n===4&&i===0){assert.ok(!(await page.locator('#overlay').isVisible()),'armor must survive first launch');assert.equal(await page.locator('#targets').innerText(),'0 / 2','first shot must break shield without clearing target');}}
   await page.locator('#overlay').waitFor({state:'visible',timeout:15000});const result=await page.locator('#resultTitle').innerText();assert.ok(/cleared!|complete!/i.test(result),'level '+n+' failed: '+result);const count=await page.locator('#targets').innerText();const [cleared,total]=count.split(' / ').map(Number);assert.equal(cleared,total);console.log('PLAYED',name,viewport.width,'level',n,l.name,'targets',count,'shots used',l.shots-Number(await page.locator('#shots').innerText()),'ms',Date.now()-start);
  };
  // A deliberately wrong, low-power launch must not win. Restart and play from level 1.
  await shot([-.8,.15]);assert.equal(await page.locator('#targets').innerText(),'0 / 1');await page.locator('#menuOpen').click();await page.locator('#restart').click();
  for(let n=1;n<=10;n++){await playLevel(n);await page.locator('#resultAction').click();}
- assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);
+ assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);assert.ok(await page.evaluate(()=>[2,3,5,7].every(n=>profile.modes.campaign.bossRecords[n]===3||profile.modes.campaign.bossRecords[n]>0)&&profile.completed===0&&profile.primeBossClears===0));
  await page.reload();await page.locator("#menuOpen").click();await page.locator("#play").click();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);
  const practice=async(n)=>{await page.locator('#mapOpen').click();await page.locator('#chapter').selectOption(String(Math.ceil(n/100)));const buttons=page.locator('#mapGrid button');assert.equal(await buttons.count(),100);await page.locator('#practiceMode').check();await buttons.nth((n-1)%100).click();assert.match(await page.locator('#levelLabel').innerText(),/PRACTICE/);};
  for(const n of (viewport.width===1200?[101,1006,2508,5007,7504,9999,10000]:[1006,5007,10000])){await practice(n);await playLevel(n);}
@@ -38,6 +64,7 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  await page.locator('#resultAction').click();await page.locator('#menuOpen').click();await page.locator('#play').click();await page.reload();await page.locator("#menuOpen").click();await page.locator("#play").click();assert.match(await page.locator('#levelLabel').innerText(),/LEVEL 11 /);assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.close();console.log(name,viewport.width,'PASS: launch, unlock, reload, map, practice, restart, editor save/load/test');
  }
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+
 
 
 
