@@ -65,7 +65,21 @@ const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http:
  // Place every expanded inventory item with the actual editor and save it in a second slot.
  const placeAt=async(x,y)=>{const box=await page.locator('#arena').boundingBox(),rot=await page.locator('#arena').getAttribute('data-orientation')==='portrait';await page.mouse.click(rot?box.x+box.width*y/560:box.x+box.width*x/960,rot?box.y+box.height*(1-x/960):box.y+box.height*y/560);};
  const openDetails=async(id)=>{if(!await page.locator(id).evaluate(el=>el.open))await page.locator(id+' summary').click();};
- const choose=async(type)=>{await page.locator('#editorOpen').click();if(!['target','armored','crate','barrel','wall','erase'].includes(type))await openDetails('#buildInventory');await page.locator('[data-tool='+type+']').click();};
+ const choose=async(type)=>{await page.locator('#editorOpen').click();await page.locator('[data-tool='+type+']').click();};
+ await page.locator('#editorOpen').click();
+ assert.equal(await page.locator('#buildInventory button canvas').count(),20);
+ assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#buildInventory canvas')].every(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0))));
+ const checkEditor=()=>page.evaluate(()=>{const d=document.querySelector('#editorDialog'),h=d.querySelector('.mapHeader').getBoundingClientRect(),f=d.querySelector('.buildFooter').getBoundingClientRect(),r=d.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&h.top>=r.top&&f.bottom<=r.bottom+1&&d.scrollWidth<=d.clientWidth+1;});
+ assert.ok(await checkEditor(),'Build header and footer visible');
+ await page.locator('#editorTools').evaluate(el=>el.scrollTop=el.scrollHeight);assert.ok(await checkEditor(),'Build header and footer remain visible after scroll');
+ const oldView=page.viewportSize();for(const size of [{width:320,height:568},{width:844,height:390}]){await page.setViewportSize(size);assert.ok(await checkEditor(),'Build dialog fits '+size.width+'x'+size.height);}await page.setViewportSize(oldView);
+ await page.locator('#editorClose').click();
+ await editor('#clear');
+ await choose('target');await placeAt(450,315);await choose('duplicate');await placeAt(450,315);await placeAt(650,315);assert.equal(await page.evaluate(()=>layout.length),2);
+ await choose('move');await placeAt(650,315);await placeAt(740,315);assert.equal(await page.evaluate(()=>layout[1].x),740);
+ await editor('#undo');assert.equal(await page.evaluate(()=>layout[1].x),650);await editor('#redo');assert.equal(await page.evaluate(()=>layout[1].x),740);
+ await page.locator('#editorOpen').click();await openDetails('#buildSharing');await page.locator('#exportBuild').click();const share=await page.locator('#buildCode').inputValue();await page.locator('#clear').click();
+ await page.locator('#editorOpen').click();await openDetails('#buildSharing');await page.locator('#buildCode').fill(share);await page.locator('#importBuild').click();assert.equal(await page.evaluate(()=>layout.length),2);
  await editor('#clear');
  const inventory=['moving','guardian','boss','movingWall','angled','rotating','bumper','portal','trap','mine','power','health','ammo','portal'];
  for(let i=0;i<inventory.length;i++){await choose(inventory[i]);await placeAt(260+(i%5)*130,170+Math.floor(i/5)*145);}
