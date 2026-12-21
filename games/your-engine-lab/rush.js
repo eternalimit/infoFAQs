@@ -12,9 +12,10 @@ const SHOTS=Object.freeze({
 const bounded=(v,min,max,fallback)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
 function ammoFor(board,reserve=0){return board.shots+Math.floor((Math.round(bounded(reserve,0,10,0))+(board.id%2===0?1:0))/2);}
 const ERAS=['First strike','Patrol','Guard','Crossfire','Evasion','Fortress','Pressure','Sentinel','Overdrive','Ascension'];
+function isPrime(n){if(!Number.isInteger(n)||n<2)return false;for(let d=2;d*d<=n;d++)if(n%d===0)return false;return true;}
 function director(n,genesis=false){
- const era=Math.floor((n-1)/1000),boss=n%10===0;
- return {era,eraName:ERAS[era],boss,patrols:genesis?3:era===0?(n>=5?1:0):Math.min(3,1+Math.floor(era/3)),patrolSpeed:(n<20&&!genesis?7:12)+era*5+(genesis?12:0),patrolRange:(n<20&&!genesis?12:18)+Math.min(era,6)*3,evasion:genesis||era>=4,horizontal:genesis||era>=7,magazine:3,unlocks:Object.keys(SHOTS).filter(k=>genesis||n>=SHOTS[k].gate)};
+ const era=Math.floor((n-1)/1000),boss=n%10===0||isPrime(n),primeBoss=isPrime(n);
+ return {era,eraName:ERAS[era],boss,primeBoss,patrols:genesis?3:era===0?(n>=5?1:0):Math.min(3,1+Math.floor(era/3)),patrolSpeed:(n<20&&!genesis?7:12)+era*5+(genesis?12:0),patrolRange:(n<20&&!genesis?12:18)+Math.min(era,6)*3,evasion:genesis||era>=4,horizontal:genesis||era>=7,magazine:3,unlocks:Object.keys(SHOTS).filter(k=>genesis||n>=SHOTS[k].gate)};
 }
 // Extra early cover is accepted only if the existing board's finite-ammo solution still wins.
 function earlyCover(board){
@@ -52,13 +53,26 @@ function earlyRicochet(board){
  }
  return board;
 }
+const BOSS_NAMES=['Vanguard','Wraith','Titan','Specter','Overlord'];
+function bossPosition(b,t=b.bossTick){
+ const phase=b.bossPhase+t*b.bossSpeed*DT*(b.hp<=b.bossMax/2?1.3:1);
+ return {x:b.bossX+Math.cos(phase)*b.bossRX,y:315+Math.sin(phase*(b.bossPattern===2?2:1))*b.bossRY};
+}
+function primeArena(base,d,genesis){
+ const n=base.id,pattern=(n+(genesis?1:0))%3,health=2+Math.floor(d.era/3)+(genesis?1:0);
+ const spec={bossTick:0,bossPhase:0,bossSpeed:(n<10?.38:.50)+d.era*.065+(genesis?.10:0),bossX:650,bossRX:n<10?75:100+pattern*20,bossRY:n<10?65:85+pattern*12,bossPattern:pattern,bossMax:health,hp:health};
+ const start=bossPosition(spec),objects=[{type:'armored',...start},{type:'wall',x:300,y:146},{type:'wall',x:350,y:478}];
+ if(n>5)objects.push({type:'wall',x:470,y:146});if(n>15)objects.push({type:'wall',x:485,y:478});
+ return {...base,objects,goals:[{type:'armored',...start,bank:null}],name:'Boss battle · '+BOSS_NAMES[Math.floor(d.era/2)],hint:'Lead the moving boss. Hit its core repeatedly; it speeds up at half health.',shots:health+4,par:health,bossTarget:start,primeBoss:spec,director:d};
+}
 function evolvedBoard(n,genesis=false){
  const d=director(n,genesis),base=levelFor(n);
+ if(d.primeBoss)return primeArena(base,d,genesis);
  // Genesis explores a different certified variant when one is available.
  let board=base;
  if(genesis){const alt=Y.candidate(n,(base.variant+1)%1296);if(alt&&Y.certify(alt))board=alt;}
- // The second board teaches the satisfying barrel combo before precision puzzles.
- if(n===2&&!genesis){
+ // The fourth board teaches the satisfying barrel combo before precision puzzles.
+ if(n===4&&!genesis){
   const objects=[{type:'barrel',x:540,y:315},{type:'target',x:595,y:315},{type:'target',x:568,y:267},{type:'target',x:568,y:363},{type:'crate',x:390,y:205},{type:'crate',x:715,y:430}];
   const trial={...board,objects,goals:[{type:'barrel',x:540,y:315,bank:null}],par:1,name:'Chain reaction',hint:'Hit the red barrel to clear three gold targets in one shot.'};
   if(Y.certify(trial)?.length===1)board=trial;
@@ -79,6 +93,14 @@ function evolvedBoard(n,genesis=false){
  return {...earlyCover(board),director:d};
 }
 class CombatEngine extends Engine{
+ step(dt){
+  for(const b of this.bodies){if(!b.primeBoss||b.dead)continue;
+   // Advance phase continuously, including while projectiles are in flight.
+   b.bossPhase+=b.bossSpeed*dt*(b.hp<=b.bossMax/2?1.3:1);const pos=bossPosition(b,0);
+   b.x=pos.x;b.y=pos.y;
+  }
+  super.step(dt);
+ }
  break(b,impact=0){
   if(b.dead)return;const before=b.hp;super.break(b,impact);
   if(this.weapon==='pierce'&&b.type==='armored'&&!b.dead&&b.hp<before){b.lastArmorShot=-1;super.break(b,impact);}
@@ -128,8 +150,8 @@ class Rush{
  get ready(){return this.canFire('normal');}
  get level(){return this.wave;}
  spawn(){if(this.wave>=LEVEL_COUNT){this.complete=true;this.ammo=0;return;}this.wave++;this.board=this.evolution?evolvedBoard(this.level,this.genesis):levelFor(this.level);this.engine.reset(this.board.objects);this.engine.weapon='normal';this.engine.pulseSerial=-1;this.total=this.engine.remaining;this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=this.ammoMax;this.spent=0;this.nextLaunch=this.tick;this.reloadUntil=this.tick;this.magazineUsed=0;this.lastAngle=0;
-  if(this.evolution){const {director:d,bossTarget}=this.board;const guard=this.engine.bodies.find(b=>bossTarget&&b.x===bossTarget.x&&b.y===bossTarget.y);if(guard)guard.guardian=true;const patrols=this.engine.bodies.filter(b=>b.type==='target').sort((a,b)=>a.x-b.x).slice(0,d.patrols);for(const b of patrols){b.patrol=true;b.patrolAxis=d.horizontal&&b.id%2===0?'x':'y';b.patrolOrigin=b[b.patrolAxis];b.patrolDir=b.id%2?1:-1;}}
-  this.events.push({kind:'wave',wave:this.wave,ammo:this.ammo,boss:!!this.board.bossTarget});}
+  if(this.evolution){const {director:d,bossTarget}=this.board;const guard=this.engine.bodies.find(b=>bossTarget&&b.x===bossTarget.x&&b.y===bossTarget.y);if(guard){guard.guardian=true;if(this.board.primeBoss)Object.assign(guard,this.board.primeBoss,{primeBoss:true,m:0,r:34});}const patrols=this.engine.bodies.filter(b=>b.type==='target').sort((a,b)=>a.x-b.x).slice(0,d.patrols);for(const b of patrols){b.patrol=true;b.patrolAxis=d.horizontal&&b.id%2===0?'x':'y';b.patrolOrigin=b[b.patrolAxis];b.patrolDir=b.id%2?1:-1;}}
+  this.events.push({kind:'wave',wave:this.wave,ammo:this.ammo,boss:!!this.board.bossTarget,primeBoss:!!this.board.primeBoss});}
  fire(a,p,kind='normal'){if(!this.canFire(kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1)return false;
   launchShot(this.engine,a,p,kind,this.speed,this.mass);
   this.lastAngle=a;this.spent+=SHOTS[kind].cost;this.ammo-=SHOTS[kind].cost;this.nextLaunch=this.tick+this.cooldown;this.launches++;
@@ -138,7 +160,7 @@ class Rush{
  patrol(){if(!this.evolution||this.standard||this.engine.shot)return;for(const b of this.engine.bodies){if(!b.patrol||b.dead)continue;const axis=b.patrolAxis||'y',d=b.patrolDir*this.board.director.patrolSpeed*DT,x=b.x+(axis==='x'?d:0),y=b.y+(axis==='y'?d:0);if(Math.abs((axis==='x'?x:y)-b.patrolOrigin)>this.board.director.patrolRange||x<240||x>931-b.r||y<100+b.r||y>522-b.r||this.engine.bodies.some(a=>a!==b&&!a.dead&&Math.hypot(a.x-x,a.y-y)<a.r+b.r+2)){b.patrolDir*=-1;continue;}b.x=x;b.y=y;}}
  step(){if(this.complete||this.failed)return;this.tick++;if(this.engine.shot){this.engine.advanceShot();if(!this.engine.shot)for(const b of this.engine.bodies)if(b.patrol){b.patrolOrigin=b[b.patrolAxis||'y'];if(this.board.director.evasion&&b.patrolAxis==='y'&&Math.cos(this.lastAngle)>.2){const line=315+Math.tan(this.lastAngle)*(b.x-105);if(Math.abs(b.y-line)<60)b.patrolDir=b.y>=line?1:-1;}}}else{this.patrol();this.engine.step(DT);}
   for(const e of this.engine.drain()){this.events.push(e);if(e.kind==='break'&&isTarget(e.type)){this.points+=100*Math.min(12,e.chain);this.best=Math.max(this.best,e.chain);}}
-  if(this.engine.remaining===0){const medals=this.spent<=this.board.par?3:this.spent<=this.board.shots?2:1;this.events.push({kind:'clear',level:this.wave,points:this.points,targets:this.total,spent:this.spent,medals,genesis:this.genesis,boss:!!this.board.bossTarget});this.spawn();}
+  if(this.engine.remaining===0){const medals=this.spent<=this.board.par?3:this.spent<=this.board.shots?2:1;this.events.push({kind:'clear',level:this.wave,points:this.points,targets:this.total,spent:this.spent,medals,genesis:this.genesis,boss:!!this.board.bossTarget,primeBoss:!!this.board.primeBoss});this.spawn();}
   else if(this.ammo===0&&!this.engine.shot){this.failed=true;this.events.push({kind:'failed',level:this.wave,remaining:this.engine.remaining,spent:this.spent});}}
  drain(){return this.events.splice(0)}
 }
@@ -147,6 +169,7 @@ function findHint(rush){
  const src=rush.engine, candidates=[],seen=new Set();
  const add=a=>{a=Math.atan2(Math.round(Math.sin(a)*58),Math.round(Math.cos(a)*58));const k=a.toFixed(5);if(!seen.has(k)){seen.add(k);candidates.push(a);}};
  for(const b of src.bodies.filter(b=>isTarget(b.type)||b.type==='barrel')){
+  if(b.primeBoss){for(const ticks of [55,65,75,85,95,105,45,115,0]){const pos=bossPosition(b,ticks);const a=Math.atan2(pos.y-315,pos.x-105);for(const d of [0,-.025,.025,-.05,.05])add(a+d);}}
   for(const y of [b.y,230-b.y,1014-b.y]){const a=Math.atan2(y-315,b.x-105);for(const d of [0,-.035,.035,-.07,.07])add(a+d);}
  }
  let best=null;
@@ -156,10 +179,10 @@ function findHint(rush){
   const path=[];let armor=0,remaining=src.remaining;while(e.shot){e.advanceShot();const striker=e.bodies.find(b=>b.type==='striker');if(striker&&e.shot?.ticks%8===0)path.push({x:striker.x,y:striker.y});armor+=e.drain().filter(x=>x.kind==='armor').length;if(e.remaining<remaining||armor)break;}
   const score=(remaining-e.remaining)*10+armor;
   if(score&&(!best||score>best.score))best={angle:a,power:1,path,score};
-  if(score>=10*remaining)break;
+  if(score>=10*remaining||(rush.board.primeBoss&&score>0))break;
  }
  return best;
 }
-return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,director,evolvedBoard,findHint,earlyCover,earlyRicochet,previewShot};
+return {Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,isPrime,director,evolvedBoard,findHint,earlyCover,earlyRicochet,previewShot};
 });
 

@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const Y=require('../games/your-engine-lab/engine.js'),{Rush,director,evolvedBoard,SHOTS}=require('../games/your-engine-lab/rush.js');
+const Y=require('../games/your-engine-lab/engine.js'),{Rush,director,evolvedBoard,SHOTS,findHint}=require('../games/your-engine-lab/rush.js');
 const app=fs.readFileSync(require('node:path').join(__dirname,'../games/your-engine-lab/app.js'),'utf8');
 const s={module:{exports:{}}};vm.createContext(s);vm.runInContext(app.split('/* RUSH application */')[0],s);const P=s.module.exports;
 function wait(r,predicate,limit=1000){let n=0;while(!predicate()&&n++<limit)r.step();assert.ok(predicate(),'timed out at '+r.level);}
@@ -23,7 +23,9 @@ test('all 10,000 evolved journey levels can actually clear with finite ammo, inc
  for(let n=1;n<=10000;n++){
   assert.equal(r.level,n);const board=r.board;assert.equal(board.director.era,Math.floor((n-1)/1000));
   if(n%100===0){assert.ok(board.bossTarget,'guardian '+n);bosses++;}
-  const solution=Y.certify(board);assert.ok(solution,'certificate '+n);targets+=r.engine.remaining;
+  targets+=r.engine.remaining;
+  if(board.primeBoss){while(r.level===n&&!r.failed){wait(r,()=>r.canFire('normal'));const h=findHint(r);assert.ok(h,'boss hint '+n);assert.ok(r.fire(h.angle,h.power));shots++;wait(r,()=>r.level!==n||!r.engine.shot||r.failed);}}
+  const solution=board.primeBoss?[]:Y.certify(board);assert.ok(solution,'certificate '+n);
   for(const [a,p] of solution){if(r.level!==n||r.complete)break;wait(r,()=>r.canFire('normal'));assert.ok(r.fire(a,p),'launch '+n);shots++;wait(r,()=>r.level!==n||r.complete||!r.engine.shot||r.failed);assert.ok(!r.failed,'failed '+n);}
   assert.ok(r.complete||r.level===n+1,'actual clear '+n);const es=r.drain();assert.equal(es.filter(e=>e.kind==='clear').length,1);P.earn(p,es);
  }

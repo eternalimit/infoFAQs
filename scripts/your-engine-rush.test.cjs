@@ -121,8 +121,8 @@ test('Genesis early boards retain certified finite-ammo solutions after added co
 });
 test('early ricochet, moving targets, guardians and unlocks use live mechanics',()=>{
  const {evolvedBoard,director,findHint}=require('../games/your-engine-lab/rush.js');
- const ricochet=evolvedBoard(3);assert.equal(ricochet.name,'Ricochet challenge');assert.ok(ricochet.goals.some(g=>g.bank!==null));assert.ok(Y.certify(ricochet));
- const moving=new Rush({startLevel:5,evolution:true});const target=moving.engine.bodies.find(b=>b.patrol);assert.ok(target);const y=target.y;step(moving,120);assert.notEqual(target.y,y);
+ const ricochet=evolvedBoard(33);assert.equal(ricochet.name,'Ricochet challenge');assert.ok(ricochet.goals.some(g=>g.bank!==null));assert.ok(Y.certify(ricochet));
+ const moving=new Rush({startLevel:6,evolution:true});const target=moving.engine.bodies.find(b=>b.patrol);assert.ok(target);const y=target.y;step(moving,120);assert.notEqual(target.y,y);
  assert.ok(!director(4).patrols);for(let n=10;n<=1000;n+=10)assert.ok(evolvedBoard(n).bossTarget,'guardian '+n);
  for(const [n,kind,expected] of [[14,'pierce',false],[15,'pierce',true],[34,'pulse',false],[35,'pulse',true]]){const r=new Rush({startLevel:n,evolution:true});assert.equal(r.availableShots.includes(kind),expected);const p=P.empty();p.completed=n-1;assert.equal(P.isUnlocked(p,kind),expected);}
 });
@@ -149,3 +149,4 @@ test('Campaign progress unlocks shared gear while mode checkpoints remain isolat
 
 // Gameplay feel regression: real early combo and physics-based aim preview.
 require('./rushshot-fun.test.cjs');
+require('./rushshot-prime-boss.test.cjs');
