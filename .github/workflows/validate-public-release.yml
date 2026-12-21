@@ -25,6 +25,7 @@ jobs:
         run: |
           node --check games/your-engine-lab/app.js
           node --test scripts/your-engine-lab.test.cjs scripts/your-engine-rush.test.cjs
+          node --test scripts/rushshot-multi.test.cjs
       - name: Validate public site and crawl files
         run: |
           python3 - <<'PY'
