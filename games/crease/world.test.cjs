@@ -1,51 +1,65 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),C=require('./world.js'),R=require('./rushshot-original.js');
-function drainPrep(w){let q=[];w.request=(x,y)=>q.push([x,y]);w.pending.clear();w.plan();while(q.length){const [x,y]=q.shift();w.offer(C.generate(w.seed,x,y));w.plan();}w.request=null;assert.equal(w.pending.size,0);}
-function clear(w){w.engine.bodies=[w.player];w.deltas.clear();}
-test('cloned core retains original 10000 level surface',()=>{assert.equal(R.LEVEL_COUNT,10000);assert.ok(R.levelFor(1));assert.ok(R.levelFor(10000));assert.ok(new C.ContinuousEngine() instanceof R.Engine);});
-test('10,000 independently addressable chunks: reproducibility, IDs, separation',()=>{const ids=new Set();for(let y=-50;y<50;y++)for(let x=-50;x<50;x++){let a=C.generate('verification',x,y),b=C.generate('verification',x,y);assert.deepEqual(a,b);for(let o of a.objects){assert.ok(!ids.has(o.id));ids.add(o.id);assert.ok(o.x>=45&&o.x<=C.SIZE-45&&o.y>=45&&o.y<=C.SIZE-45);for(let p of a.objects)if(p!==o)assert.ok(Math.hypot(o.x-p.x,o.y-p.y)>=R.TYPES[o.type].r+R.TYPES[p.type].r+15);}}assert.ok(ids.size>30000);});
-test('direction-aware preparation covers 49 blocks and favors movement',()=>{const p=C.preparedOrder(10,20,100,0);assert.equal(p.length,49);const at=(x,y)=>p.findIndex(a=>a.x===x&&a.y===y);assert.ok(at(12,20)<at(8,20));const w=new C.World('prep');drainPrep(w);assert.equal(w.active.size,9);assert.equal(w.prepared.size,40);w.player.x+=C.SIZE;w.stream();assert.equal(w.stats.preparedHits,3);assert.equal(w.active.size,9);assert.ok(w.stats.recycled===3);});
-test('floating origin preserves relative positions and velocities',()=>{const w=new C.World('rebase');clear(w);w.player.x=C.SIZE-1;w.player.y=150;let t=w.engine.add('crate',C.SIZE+20,145,{id:'test',kind:'crate',vx:30});w.player.x+=5;const before=t.x-w.player.x;w.stream();assert.equal(w.ox,1);assert.equal(t.x-w.player.x,before);assert.equal(t.vx,30);assert.equal(w.player.x,4);});
-test('collision across a chunk seam strikes both bodies',()=>{const e=new C.ContinuousEngine();let a=e.add('crate',C.SIZE-17,200,{vx:180,kind:'crate'}),b=e.add('crate',C.SIZE+17,200,{vx:-120,kind:'crate'});e.step();assert.equal(e.lastContacts,1);assert.ok(a.vx<180&&b.vx>-120);});
-test('destroyed and migrated objects survive eviction, return, and save/reload',()=>{const w=new C.World('persist');let a=w.engine.bodies.find(b=>b.kind!=='player'&&b.type!=='wall'&&C.key(...w.locate(b))==='0,0');if(!a){a=w.engine.add('crate',100,100,{kind:'crate',id:'test:destroy'});}const aid=a.id;a.dead=true;w.engine.bodies=w.engine.bodies.filter(b=>!b.dead);let b=w.engine.add('crate',C.SIZE+70,100,{kind:'crate',id:'test:migrate',vx:48});w.stream();w.player.x+=C.SIZE*4;w.stream();w.player.x-=C.SIZE*4;w.stream();assert.ok(!w.engine.bodies.some(o=>o.id===aid));assert.equal(w.engine.bodies.filter(o=>o.id===b.id).length,1);assert.equal(w.engine.bodies.find(o=>o.id===b.id).vx,48);const save=JSON.parse(JSON.stringify(w.save()));let v=new C.World('persist',save);assert.deepEqual(v.save(),save);assert.equal(v.engine.bodies.filter(o=>o.id===b.id).length,1);});
-test('a projectile expires; shooting destroys a drone, earns salvage, repair works',()=>{let w=new C.World('combat');clear(w);w.player.x=190;w.player.y=190;w.engine.add('target',300,190,{id:'dummy',kind:'drone'});for(let i=0;i<95;i++){w.step({angle:0,fire:true});w.engine.drain();}assert.ok(w.salvage>0);assert.ok(!w.engine.bodies.some(b=>b.id==='dummy'));for(let i=0;i<200;i++){w.step({});w.engine.drain();}assert.ok(!w.engine.bodies.some(b=>b.kind==='projectile'));w.salvage=5;w.hull=40;assert.ok(w.repair());assert.equal(w.hull,70);assert.equal(w.salvage,0);});
-test('physics is deterministic with or without asynchronous chunk preparation',()=>{let a=new C.World('same'),b=new C.World('same');for(let i=0;i<2400;i++){if(i%120===0)drainPrep(b);const input={x:1,y:Math.sin(i/240),angle:i/500,fire:true};for(let w of [a,b]){w.step(input);w.engine.drain();if(!w.hull)w.respawn();}}assert.deepEqual(a.save(),b.save());});
-test('2,000 block shifts keep live/prepared bounds and unique active IDs',()=>{let w=new C.World('stream');let peak=0;for(let i=0;i<2000;i++){drainPrep(w);w.player.x+=C.SIZE;w.stream();peak=Math.max(peak,w.engine.bodies.length);assert.equal(w.active.size,9);assert.ok(w.prepared.size<=40);assert.ok(w.engine.bodies.length<=C.MAX_BODIES);assert.equal(new Set(w.engine.bodies.map(x=>x.id)).size,w.engine.bodies.length);}assert.equal(w.ox,2000);console.log('STREAM',JSON.stringify({peakBodies:peak,activated:w.stats.activated,preparedHits:w.stats.preparedHits,savedChunks:w.deltas.size}));});
-test('dense save respects physics budget, preserves parked entities',()=>{let w=new C.World('dense'),s=w.save();s.chunks=[['0,0',Array.from({length:400},(_,i)=>({id:'dense:'+i,type:'crate',kind:'crate',x:50+(i%20)*14,y:50+Math.floor(i/20)*14,vx:0,vy:0,angle:0,spin:0,hp:1}))]];w=new C.World('dense',s);assert.ok(w.engine.bodies.length<=C.MAX_BODIES);assert.ok(w.sleeping.size);assert.equal(w.save().chunks.find(([k])=>k==='0,0')[1].length,400);});
-test('five simulated minutes continuous physics under active budgets',()=>{let w=new C.World('marathon'),peak=0,peakPairs=0;let start=performance.now();for(let i=0;i<36000;i++){if(i%120===0)drainPrep(w);w.step({x:Math.cos(i/1440),y:Math.sin(i/1440),angle:i/170,fire:true});w.engine.drain();if(w.hull===0)w.respawn();peak=Math.max(peak,w.engine.bodies.length);peakPairs=Math.max(peakPairs,w.engine.pairs);assert.ok(Number.isFinite(w.player.x)&&Number.isFinite(w.player.y));assert.equal(w.active.size,9);assert.ok(w.engine.bodies.length<=C.MAX_BODIES);}console.log('MARATHON',JSON.stringify({simulatedSeconds:w.time,runSeconds:(performance.now()-start)/1000,peakBodies:peak,peakPairs,rebases:w.stats.rebases,preparedHits:w.stats.preparedHits,salvage:w.salvage,savedChunks:w.save().chunks.length,saveBytes:JSON.stringify(w.save()).length}));});
-// The production path uses an external indexed store; the model below independently
-// implements its key-value contract to verify streaming, backpressure and checkpointing.
-function managedPrep(w,disk){let q=[];w.request=(x,y)=>q.push([x,y]);w.pending.clear();w.plan();while(q.length){let [x,y]=q.shift(),k=C.key(x,y);w.offer(C.generate(w.seed,x,y),disk.get(k)??null);w.plan();}w.request=null;}
-function commit(w,disk){let cp=w.checkpoint();assert.ok(cp,'no partial migration may be committed');for(const [k,v] of cp.changes){if(v===null)disk.delete(k);else disk.set(k,structuredClone(v));}w.ack(cp.changes);return structuredClone(cp.meta);}
-function restore(meta,disk){let chunks=[];for(let y=meta.oy-1;y<=meta.oy+1;y++)for(let x=meta.ox-1;x<=meta.ox+1;x++){let k=C.key(x,y);if(disk.has(k))chunks.push([k,structuredClone(disk.get(k))]);}return new C.World(meta.seed,{...meta,chunks},{managed:true});}
-test('indexed streaming: 2,000 changed chunks stay outside RAM, revisit and reload',()=>{
- let disk=new Map(),w=new C.World('indexed',null,{managed:true}),maxCache=0,maxDirty=0,first=null;
- for(let i=0;i<2000;i++){
-  managedPrep(w,disk);const k=C.key(w.ox,w.oy),obj=w.engine.bodies.find(b=>b.kind!=='player'&&C.key(...w.locate(b))===k);
-  if(obj){if(!first)first={k,id:obj.id,x:w.ox};w.engine.bodies=w.engine.bodies.filter(b=>b!==obj);}
-  w.player.x+=C.SIZE;w.stream();assert.equal(w.ox,i+1);maxCache=Math.max(maxCache,w.deltas.size);maxDirty=Math.max(maxDirty,w.dirty.size);
-  const candidate=w.checkpoint();maxDirty=Math.max(maxDirty,candidate.changes.size);const m=commit(w,disk);assert.equal(w.dirty.size,0);assert.ok(w.deltas.size<=49);assert.ok(m.ox===i+1);
+const test=require('node:test'),assert=require('node:assert/strict'),W=require('./world.js'),S=require('./storage.js'),Y=require('./rushshot-original.js');
+const make=()=>new W.World(W.initial('test-seed','test-run'));
+const activate=w=>{while(w.s.phase==='approach')w.advance();};
+const hit=(w,b)=>{assert.ok(w.fire(Math.atan2(b.y-W.CENTER,b.x-W.CENTER)));const n=w.s.wave;for(let t=0;t<150&&w.s.wave===n;t++)w.advance();};
+test('all 10,000 original seeded layouts become deterministic radial wave recipes',()=>{
+ let count=0;
+ for(let i=1;i<=10000;i++){
+  const r=W.recipe('seed',i),b=Y.levelFor(i);
+  assert.equal(r.items.length,b.objects.length);assert.equal(r.items.filter(o=>o.type==='armored').length,b.objects.filter(o=>o.type==='armored').length);
+  assert.equal(new Set(r.items.map(o=>o.key)).size,r.items.length);assert.deepEqual(r,W.recipe('seed',i));
+  for(let j=0;j<r.items.length;j++){const a=r.items[j],p=W.located(a,W.RADIUS);assert.ok(Math.abs(Math.hypot(p.x-W.CENTER,p.y-W.CENTER)+a.offset-W.RADIUS)<1e-8);if(j>0){const q=W.located(r.items[j-1],W.RADIUS);assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>a.offset+r.items[j-1].offset);}}
+  count+=r.items.length;
  }
- assert.ok(disk.size>=1900);const meta=commit(w,disk);w=restore(meta,disk);assert.ok(w.deltas.size<=9);assert.equal(w.ox,2000);
- // Reverse the entire route, ensuring persisted removals aren't regenerated.
- for(let i=2000;i>first.x;i--){managedPrep(w,disk);w.player.x-=C.SIZE;w.stream();maxCache=Math.max(maxCache,w.deltas.size);commit(w,disk);}
- assert.equal(w.ox,first.x);assert.ok(!w.engine.bodies.some(b=>b.id===first.id));assert.ok(w.deltas.size<=49);console.log('INDEXED',JSON.stringify({diskChunks:disk.size,maxCache,maxDirty,shifts:4000-first.x}));
+ assert.equal(W.recipe('seed',10001).level,1);assert.equal(W.recipe('seed',10001).cycle,1);assert.notDeepEqual(W.recipe('seed',1).items,W.recipe('seed2',1).items);console.log('verified recipes: 10000, objects:',count);
 });
-test('unread modified block cannot reappear as a generated baseline',()=>{let w=new C.World('guard',null,{managed:true});w.player.x=C.SIZE+2;w.stream();assert.equal(w.ox,0);assert.ok(w.streamWaiting);const disk=new Map([['2,0',[]]]);managedPrep(w,disk);w.player.x=C.SIZE+2;w.stream();assert.equal(w.ox,1);assert.ok(!w.engine.bodies.some(b=>b.id.startsWith('2,0:')));});
-test('checkpoint ack does not erase a newer uncommitted update',()=>{let w=new C.World('ack',null,{managed:true});let b=w.engine.bodies.find(b=>b.kind!=='player'&&C.key(...w.locate(b))==='0,0');assert.ok(b);b.vx=17;let a=w.checkpoint();b.vx=31;let c=w.checkpoint();w.ack(a.changes);assert.ok(w.dirty.has('0,0'));w.ack(c.changes);assert.equal(w.dirty.size,0);});
-test('migration waits for destination and commits both sides atomically',()=>{
- let w=new C.World('edge',null,{managed:true}),disk=new Map(),source=w.engine.bodies.find(b=>b.kind!=='player'&&C.key(...w.locate(b))==='1,0');
- assert.ok(source);let id=source.id;source.x=C.SIZE*2+40;w.stream();assert.ok(source.offscreenPending);assert.equal(w.checkpoint(),null);
- managedPrep(w,disk);w.stream();assert.ok(!w.engine.bodies.some(b=>b.id===id));let cp=w.checkpoint();assert.ok(cp.changes.get('1,0').every(b=>b.id!==id));assert.ok(cp.changes.get('2,0').some(b=>b.id===id));commit(w,disk);w.player.x+=C.SIZE;w.stream();assert.equal(w.engine.bodies.filter(b=>b.id===id).length,1);
+test('outside approach has no active physics; it activates exactly at crease radius',()=>{
+ const w=make();assert.equal(w.prepared.length,W.PREPARED);assert.equal(w.engine.bodies.length,0);assert.equal(w.fire(0),false);assert.throws(()=>w.activate(),/not reached/);
+ while(w.s.radius-W.RADIUS>W.DT*185){w.advance();assert.equal(w.engine.bodies.length,0);assert.equal(w.pending.length,0);}
+ activate(w);assert.equal(w.s.radius,W.RADIUS);assert.equal(w.engine.bodies.length,1);assert.equal(w.s.wave,1);
+ for(let i=0;i<1200;i++)w.advance();assert.equal(w.s.wave,1);
 });
-test('write backlog stops block entry without losing state',()=>{let w=new C.World('backlog',null,{managed:true});managedPrep(w,new Map());for(let i=0;i<40;i++)w.dirty.set('old:'+i,[]);w.player.x=C.SIZE+2;w.stream();assert.equal(w.ox,0);assert.ok(w.streamWaiting);w.ack(new Map(w.dirty));w.player.x=C.SIZE+2;w.stream();assert.equal(w.ox,1);});
-test('managed continuous play persists changes with bounded chunk cache',()=>{
- const disk=new Map(),w=new C.World('live-indexed',null,{managed:true});let maxCache=0,maxDirty=0,peak=0,lastShift=0;
- for(let i=0;i<36000;i++){
-  if(i%60===0)managedPrep(w,disk);
-  w.step({x:Math.cos(i/1600),y:Math.sin(i/1600),angle:i/210,fire:true});w.engine.drain();if(!w.hull)w.respawn();
-  if(w.stats.rebases!==lastShift||i%600===0){lastShift=w.stats.rebases;if(w.checkpoint()){maxDirty=Math.max(maxDirty,w.dirty.size);commit(w,disk);}}
-  maxCache=Math.max(maxCache,w.deltas.size);peak=Math.max(peak,w.engine.bodies.length);
-  assert.ok(w.deltas.size<=49);assert.ok(w.dirty.size<=C.DIRTY_LIMIT);assert.equal(w.active.size,9);assert.ok(w.engine.bodies.length<=C.MAX_BODIES);
+test('real Rushshot collision destroys the diameter and releases next wave; no destroyed physical object persisted',()=>{
+ const w=make();activate(w);hit(w,w.engine.bodies[0]);assert.equal(w.s.wave,2);assert.equal(w.s.phase,'approach');assert.equal(w.snapshot().bodies.length,0);
+ const e=w.takeEvents();assert.equal(e.length,1);assert.equal(e[0].kind,'destroyed');assert.ok(e[0].impact>225);assert.equal(e[0].entity,'1:0');assert.ok(!('x' in e[0]));assert.equal(w.prepared[0].wave,2);assert.ok(w.s.radius>W.RADIUS);
+ const restored=new W.World(w.snapshot());assert.deepEqual(restored.snapshot(),w.snapshot());assert.equal(restored.pending.length,0);
+});
+test('actual collisions on 300 continuous waves, no arbitrary clear, conservation of source IDs',()=>{
+ const w=make();let destroyed=0,shots=0;const ids=new Set();
+ for(let wave=1;wave<=300;wave++){
+  activate(w);const expected=w.current.items.filter(i=>Object.hasOwn(W.MATERIAL,i.type)).length;
+  for(let tries=0;tries<100&&w.s.wave===wave;tries++){
+   const targets=w.engine.bodies.filter(b=>Object.hasOwn(W.MATERIAL,b.type)).sort((a,b)=>Math.hypot(a.x-W.CENTER,a.y-W.CENTER)-Math.hypot(b.x-W.CENTER,b.y-W.CENTER));
+   const b=targets[tries%targets.length];assert.ok(w.fire(Math.atan2(b.y-W.CENTER,b.x-W.CENTER)+(tries>20?Math.sin(tries)*.05:0)));shots++;
+   for(let i=0;i<150&&w.s.wave===wave;i++)w.advance();
+  }
+  assert.equal(w.s.wave,wave+1,'wave '+wave+' did not clear');
+  const events=w.takeEvents();assert.equal(events.length,expected,'wave '+wave+' event conservation');
+  for(const e of events){assert.ok(!ids.has(e.id));ids.add(e.id);assert.equal(S.normalize(e).quantity,1);destroyed++;}w.takeEffects();
+  assert.equal(w.snapshot().bodies.length,0);assert.equal(w.prepared.length,3);
  }
- managedPrep(w,disk);w.stream();const meta=commit(w,disk),again=restore(meta,disk);assert.equal(again.metadata().distance,meta.distance);assert.ok(disk.size>100);assert.ok(w.stats.rebases>100);console.log('MANAGED MARATHON',JSON.stringify({simSeconds:w.time,rebases:w.stats.rebases,diskChunks:disk.size,maxCache,maxDirty,peak}));
+ console.log('replayed 300 waves:',shots,'real shots;',destroyed,'distinct destruction receipts');
+});
+test('warehouse receipt, transfer and goods issue conserve quantity and immutable lineage',()=>{
+ const w=make();activate(w);hit(w,w.engine.bodies[0]);const e=w.takeEvents()[0],row=S.normalize(e),p=S.receipt(row);assert.equal(p.quantity,1);assert.equal(p.sourceEvent,e.id);assert.equal(p.sourceEntity,e.entity);
+ assert.throws(()=>S.issue(p,1),/Invalid/);const stock=S.transfer(p,'STOCK');assert.equal(stock.quantity,p.quantity);const consumed=S.issue(stock,1);assert.equal(consumed.quantity,0);assert.equal(consumed.sourceEvent,p.sourceEvent);assert.throws(()=>S.issue(consumed,1),/Invalid/);
+ assert.throws(()=>S.normalize({...e,id:'fake'}),/Invalid/);assert.throws(()=>S.normalize({...e,objectType:'wall'}),/Invalid/);
+});
+test('save active moving bodies and armor state exactly; restore without replaying destroyed entities',()=>{
+ const w=make();activate(w);w.fire(0);for(let i=0;i<20;i++)w.advance();const snap=w.snapshot(),restored=new W.World(snap);assert.deepEqual(restored.snapshot(),snap);for(let i=0;i<90;i++){w.advance();restored.advance();}assert.deepEqual(restored.snapshot(),w.snapshot());
+});
+if(process.env.CREASE_FULL_REPLAY==='1')test('every source level independently clears through actual collisions with seeded radial placement',{timeout:540000},()=>{
+ const summary={waves:0,shots:0,destroyed:0};
+ for(let n=1;n<=10000;n++){
+  const state=W.initial('release-echo','run');state.wave=n;const w=new W.World(state);activate(w);
+  const expected=w.remaining;
+  for(let tries=0;tries<240&&w.s.wave===n;tries++){
+   const objs=w.engine.bodies.filter(b=>Object.hasOwn(W.MATERIAL,b.type)).sort((a,b)=>Math.hypot(a.x-W.CENTER,a.y-W.CENTER)-Math.hypot(b.x-W.CENTER,b.y-W.CENTER));
+   const b=objs[tries%objs.length];if(w.fire(Math.atan2(b.y-W.CENTER,b.x-W.CENTER)+(tries>20?Math.sin(tries)*.05:0)))summary.shots++;
+   for(let i=0;i<150&&w.s.wave===n;i++)w.advance();
+  }
+  assert.equal(w.s.wave,n+1,'wave '+n+' did not clear');summary.waves++;
+  const events=w.takeEvents();assert.equal(events.length,expected,'event conservation at '+n);assert.equal(new Set(events.map(e=>e.id)).size,expected);summary.destroyed+=events.length;
+  if(n%1000===0)console.log('FULL REPLAY',JSON.stringify(summary));
+ }
 });

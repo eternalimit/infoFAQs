@@ -1,24 +1,30 @@
-# Crease — continuous world
+# Crease — the world comes to you
 
-An original standalone top-down physics game, based on the user's Rushshot core. Explore, fight drones, salvage, and repair without level screens or arena resets. Rushshot's existing files and layout are unchanged.
+Original game design: the player remains in a fixed circular crease. Seeded Rushshot layouts are arranged as concentric wave recipes. A ring contracts inward; when its outside touches the crease radius, the elements activate in the original collision engine. Clear every destructible element in the diameter to release the next ring. Steel walls are retained as non-destructible obstacles until that diameter clears. No spaceship, avatar travel, level menu, loading screen, or stored world map.
 
-## Play
-Serve this directory on a static HTTP server, or use the production URL https://infofaqs.com/games/crease/ once the release is deployed. Desktop: WASD/arrows, mouse aim/fire. Mobile: drag left to move; hold and drag right to aim/fire. Save, repair, pause, and grid controls remain available.
+## Physics and generation
+- `rushshot-original.js` is byte-identical to `games/rushshot-multi/engine.js` (Git blob `1ac721db957a8861c90c19ea8d5dfedbe6482d5c`). No Rushshot files are modified.
+- Original certified layout recipes supply all 10,000 sets of objects; Crease places them into a radial arrangement with seed-derived rotation. Original puzzle shot solutions are **not** reused or assumed valid after radial rearrangement.
+- Three consecutive recipes are prepared; only the current ring enters the physics engine. After 10,000 source layouts, later wave IDs remain distinct while the source layout catalog cycles with new seeded rotations.
+- Collision stepping uses the original engine, plus circular containment. The central cannon rotates and fires infinitely available strikers, up to five in flight. Objects can move and collide inside the crease.
+- Tap directly toward a target, hold to continue firing, or use the Fire button. Pause and open the warehouse without advancing simulation.
 
-## Engine
-- Exact cloned Rushshot physics source: Git blob 7dcdee5dfe613175b62eebc8c0735df694c7801c; continuous physics extends its Engine independently.
-- 384-unit seeded chunks, 9 active blocks, up to 40 prepared blocks, four outstanding generation jobs. The local origin moves with the player and one collision space spans block boundaries.
-- Spatial hash broadphase, no reset/shot-settle lifecycle; 256-body and 24-projectile active caps. Excess entities sleep instead of disappearing.
-- Worker-based procedural generation. Direction-ranked prefetch hydrates stored changes before activation; if data is late, the player waits at the seam rather than seeing an incorrect regenerated block.
+## YOUR.ZONE — Eventhouse, Lakehouse, pipeline and inventory
+This release implements an original **browser-local** system inspired by architectural mechanisms in Microsoft Fabric (event ingestion, lakehouse and data pipeline), SAP EWM (goods receipt, storage bins, warehouse tasks, goods issue), and Metrc (source-to-package lineage and quantity). It does not embed or connect to those proprietary products and does not claim any regulated compliance.
 
-## Persistence
-- IndexedDB has separate metadata and compound-key chunk stores. No all-world scan on launch; only active and nearby prepared records enter RAM.
-- A checkpoint atomically writes dirty chunk changes and player metadata. When an object migrates, source removal and destination addition commit together; if destination storage is unread, commit waits. Destroyed entities remain destroyed, even after eviction and return.
-- Unmodified baseline chunks do not require storage. A one-time migration copies legacy browser-local JSON into IndexedDB and removes the old save only after a successful commit. Normal play never stores the whole world in localStorage.
-- Nearby cache uses up to 49 chunk slots. Dirty writes are backpressured; storage errors pause the game without silently discarding changes. A save is acknowledged only when the transaction completes. Checkpoints occur on block shifts, about every five simulated seconds, and on pause/save.
-- Browser disk quota is finite, and browser-data deletion removes local progress. It is not a cloud-synced world, and opening multiple concurrent play tabs is not supported. An abrupt termination can lose the uncommitted interval. An unusual chunk can accrue many parked objects, so bounded chunk count is not a fixed byte guarantee.
+1. A real Rushshot destruction event receives a stable run/wave/entity ID. No historical coordinates, dead body snapshots or generated world blocks are retained.
+2. Eventhouse stores that event once. Lakehouse normalizes/validates its identity and source against the seeded wave.
+3. The pipeline creates exactly one uniquely traceable handling unit per valid destruction event and records goods receipt in RECEIVING. The demo accounting unit is an **object-equivalent**, not a fabricated physical weight, cash value or recipe yield.
+4. Warehouse tasks move existing packages to STOCK. Goods issue can consume available stock through the storage API, but no arbitrary consumption/upgrade gameplay was added. Movement records maintain package and source-event lineage; receipt → task → issue preserves quantity.
+5. The eventhouse, lakehouse, pipeline receipts, inventory balances, movements and surviving active-wave checkpoint commit atomically in IndexedDB. Stale concurrent tabs, duplicate/conflicting events, invalid sources and resurrected destroyed entities are rejected. Genuine identical retries are idempotent.
+6. On reload, the active wave and inventory are restored. Future rings regenerate from seed; stored destruction accounting is not a physical world archive. Old rejected spaceship prototype saves are not migrated or deleted.
+
+The existing YOUR.ZONE shared company core documents same-origin, browser-local saves, not a deployed server-side eventhouse. This isolated Crease implementation does not alter those records, Rushshot records or existing games. No remote YOUR.ZONE endpoint was located/verified. Cross-device/cloud synchronization and production multi-user governance require a separately approved backend.
+
+References for mechanism design (not claims of actual product integration):
+- Microsoft Fabric: https://learn.microsoft.com/en-us/fabric/real-time-intelligence/eventhouse ; https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-overview ; https://learn.microsoft.com/en-us/fabric/data-factory/data-factory-overview
+- SAP EWM: https://help.sap.com/docs/SAP_EXTENDED_WAREHOUSE_MANAGEMENT
+- Metrc: https://www.metrc.com/
 
 ## Verification
-`node --test world.test.cjs` runs deterministic generation, physics, collision seams, persistent identity, 4,000 shifts back and forth over 2,000 modified chunk records, dirty checkpoint/backpressure, and two five-minute simulated runs. The browser suite exercises real IndexedDB including legacy migration, 5,000 keyed records, transaction abort, desktop play, and phone-size portrait/landscape touch control and save restoration on Chromium and WebKit.
-
-`node browser.test.cjs chromium` or `node browser.test.cjs webkit` uses installed Playwright browsers. Chromium tests native multi-pointer input with CDP; WebKit uses a native touchscreen tap and synthetic independent pointer drag streams because the automation API does not offer native multi-touch drag. Physical device performance is not measured.
+`node --test world.test.cjs`: deterministic generation across all 10,000 source levels; real sequential collision replay of 300 waves; exact activation boundary; no advance until clear; unique event conservation; resume and warehouse contract. Set `CREASE_FULL_REPLAY=1` to independently play and account for every one of the 10,000 radial source levels. The independent browser suite runs actual Chromium and WebKit at desktop and phone sizes 390×844, 844×390, 320×568. It exercises native touchscreen taps, real IndexedDB atomicity, stale writer checks, exactly-once accounting, package lineage, putaway, layout and reload. Physical mobile hardware is not measured. Public deployment is gated on independent passing results.

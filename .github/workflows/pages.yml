@@ -40,7 +40,7 @@ jobs:
           node --test scripts/rushshot-multi.test.cjs scripts/rushshot-multi-battery.test.cjs scripts/rushshot-multi-journey.test.cjs
       - name: Test standalone Crease engine and indexed storage
         run: |
-          cmp games/crease/rushshot-original.js games/your-engine-lab/engine.js
+          cmp games/crease/rushshot-original.js games/rushshot-multi/engine.js
           node --test games/crease/world.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000

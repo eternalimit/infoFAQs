@@ -16,9 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify exact cloned physics source
-        run: cmp games/crease/rushshot-original.js games/your-engine-lab/engine.js
+        run: cmp games/crease/rushshot-original.js games/rushshot-multi/engine.js
       - name: Run deterministic world and indexed-storage contract tests
-        run: node --test games/crease/world.test.cjs
+        run: CREASE_FULL_REPLAY=1 node --test games/crease/world.test.cjs
   crease-mobile:
     runs-on: ubuntu-latest
     timeout-minutes: 12
