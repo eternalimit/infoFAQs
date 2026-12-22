@@ -68,6 +68,14 @@ for links, label in [(home.links, "homepage"), (index.links, "HTML directory"),
     once(links, lab, label)
 lab_page = Page(root / "games" / "your-engine-lab" / "index.html")
 assert lab_page.canonicals == [lab] and not lab_page.noindex, "Noncanonical Engine Lab URL"
+multi = urljoin(site, "games/rushshot-multi/")
+for links, label in [(home.links, "homepage"), (index.links, "HTML directory"),
+                     (directory, "JSON directory"), (urls, "XML sitemap"),
+                     (human.links, "HTML sitemap")]:
+    once(links, multi, label)
+multi_page = Page(root / "games" / "rushshot-multi" / "index.html")
+assert multi_page.canonicals == [multi] and not multi_page.noindex, "Noncanonical Rushshot Multi URL"
+print("PASS: Rushshot Multi listed once across all five navigation surfaces and indexable")
 human_url = urljoin(site, "sitemap_index.html")
 assert human.canonicals == [human_url] and not human.noindex
 once(home.links, human_url, "homepage sitemap")

@@ -37,7 +37,7 @@ jobs:
         run: |
           node --check games/your-engine-lab/app.js
           node --test scripts/your-engine-lab.test.cjs scripts/your-engine-rush.test.cjs
-          node --test scripts/rushshot-multi.test.cjs
+          node --test scripts/rushshot-multi.test.cjs scripts/rushshot-multi-battery.test.cjs scripts/rushshot-multi-journey.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000
       - name: Prepare public allowlist only
@@ -344,3 +344,24 @@ jobs:
             sha256sum "$target" "$tmp"
           done
 
+      - name: Verify live Rushshot Multi assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for path in index.html engine.js app.js style.css art.js rush.js town.js; do
+            target="_site/games/rushshot-multi/$path"
+            url="https://infofaqs.com/games/rushshot-multi/$path"
+            ok=0
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --location --max-time 20 --header 'Cache-Control: no-cache' "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
+                ok=1
+                break
+              fi
+              sleep 10
+            done
+            test "$ok" = 1
+            sha256sum "$target" "$tmp"
+            echo "PASS: $url matches deployed artifact byte-for-byte"
+          done

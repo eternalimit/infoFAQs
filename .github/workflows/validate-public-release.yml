@@ -25,7 +25,7 @@ jobs:
         run: |
           node --check games/your-engine-lab/app.js
           node --test scripts/your-engine-lab.test.cjs scripts/your-engine-rush.test.cjs
-          node --test scripts/rushshot-multi.test.cjs
+          node --test scripts/rushshot-multi.test.cjs scripts/rushshot-multi-battery.test.cjs scripts/rushshot-multi-journey.test.cjs
       - name: Validate public site and crawl files
         run: |
           python3 - <<'PY'
@@ -82,6 +82,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.62.1
           npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Test rendered Rushshot Multi cannons across game modes
+        run: node scripts/rushshot-multi-battery-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered mobile touch and save restoration
         run: node scripts/your-shop-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered company and customer workflow
