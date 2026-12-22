@@ -38,6 +38,10 @@ jobs:
           node --check games/your-engine-lab/app.js
           node --test scripts/your-engine-lab.test.cjs scripts/your-engine-rush.test.cjs
           node --test scripts/rushshot-multi.test.cjs scripts/rushshot-multi-battery.test.cjs scripts/rushshot-multi-journey.test.cjs
+      - name: Test standalone Crease engine and indexed storage
+        run: |
+          cmp games/crease/rushshot-original.js games/your-engine-lab/engine.js
+          node --test games/crease/world.test.cjs
       - name: Generate ranked Top 1,000 directory data
         run: python3 tools/echo_miner.py --list-id latest --count 1000
       - name: Prepare public allowlist only
@@ -111,6 +115,12 @@ jobs:
             test ! -L "games/rushshot-multi/$file"
             cp "games/rushshot-multi/$file" "_site/games/rushshot-multi/$file"
           done
+          mkdir -p _site/games/crease
+          for file in index.html rushshot-original.js world.js storage.js game.js generator-worker.js; do
+            test -f "games/crease/$file"
+            test ! -L "games/crease/$file"
+            cp "games/crease/$file" "_site/games/crease/$file"
+          done
           mkdir -p _site/yci/console
           test -f yci/console/index.html
           test ! -L yci/console/index.html
@@ -130,7 +140,7 @@ jobs:
           cp yci/company/index.html _site/yci/company/index.html
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 61
+          test "$(find _site -type f | wc -l)" -eq 67
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
@@ -362,6 +372,32 @@ jobs:
               sleep 10
             done
             test "$ok" = 1
+            sha256sum "$target" "$tmp"
+            echo "PASS: $url matches deployed artifact byte-for-byte"
+          done
+
+
+      - name: Verify live standalone Crease assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          for path in index.html rushshot-original.js world.js storage.js game.js generator-worker.js; do
+            target="_site/games/crease/$path"
+            url="https://infofaqs.com/games/crease/$path"
+            ok=0
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --location --max-time 20 --header 'Cache-Control: no-cache' "$url" -o "$tmp" && cmp -s "$target" "$tmp"; then
+                ok=1
+                break
+              fi
+              sleep 10
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Published Crease asset unavailable or mismatched: $url"
+              exit 1
+            fi
             sha256sum "$target" "$tmp"
             echo "PASS: $url matches deployed artifact byte-for-byte"
           done

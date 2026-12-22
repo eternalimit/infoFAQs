@@ -1,0 +1,43 @@
+name: Crease independent validation
+on:
+  pull_request:
+    paths:
+      - 'games/crease/**'
+      - '.github/workflows/crease.yml'
+      - '.github/workflows/pages.yml'
+      - 'scripts/gate5_artifact_preflight.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crease-physics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact cloned physics source
+        run: cmp games/crease/rushshot-original.js games/your-engine-lab/engine.js
+      - name: Run deterministic world and indexed-storage contract tests
+        run: node --test games/crease/world.test.cjs
+  crease-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated real browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Play Crease using browser, phone-size controls and real IndexedDB
+        run: node games/crease/browser.test.cjs ${{ matrix.browser }}
+      - name: Retain rendered Crease screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crease-browser-${{ matrix.browser }}
+          path: crease-playtest/
+          if-no-files-found: ignore
