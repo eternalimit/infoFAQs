@@ -132,3 +132,5 @@ body:is([data-mode=rush],[data-mode=play],[data-mode=build],[data-mode=daily]) .
 @media(max-height:500px) and (orientation:landscape){body:is([data-mode=rush],[data-mode=play],[data-mode=daily]) .shell{max-width:min(100%,calc((100dvh - 240px)*12/7 + 20px))}}
 
 #cannonStrip[hidden],body[data-mode=build] #cannonStrip{display:none!important}#cannonStrip button,#cannonDialog button{touch-action:manipulation}
+
+button[data-touch-bound]{touch-action:manipulation}

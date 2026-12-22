@@ -157,13 +157,16 @@ function openBattery(){aim=null;if(!pads().length||$('cannonDialog').open)return
 // Activate touch buttons on a deliberate pointer release. A compatibility click
 // can be suppressed by the browser after a canvas gesture; keyboard and mouse
 // still use native button clicks. Never invoke one touch twice.
-function cannonButton(button,action){let start=null,lastTouch=-Infinity;
- button.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.isPrimary){start={id:e.pointerId,x:e.clientX,y:e.clientY};}});
+function cannonButton(button,action){if(button.dataset.touchBound)return;button.dataset.touchBound='true';let start=null,pending=null,suppressUntil=0;
+ const cancel=()=>{if(pending){clearTimeout(pending);pending=null;}};
+ button.addEventListener('pointerdown',e=>{suppressUntil=0;if(e.pointerType==='touch'&&e.isPrimary)start={id:e.pointerId,x:e.clientX,y:e.clientY};});
+ button.addEventListener('keydown',()=>{suppressUntil=0;});
  button.addEventListener('pointercancel',()=>{start=null;});
  button.addEventListener('pointerup',e=>{const a=start;start=null;if(e.pointerType!=='touch'||!a||a.id!==e.pointerId||Math.hypot(e.clientX-a.x,e.clientY-a.y)>12||button.disabled)return;
  const r=button.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
- lastTouch=performance.now();e.preventDefault();action();});
- button.addEventListener('click',e=>{if(e.detail!==0&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)&&performance.now()-lastTouch<800)return;action();});
+ // Let the native click win. Only fill in if the browser suppresses it.
+ cancel();pending=setTimeout(()=>{pending=null;if(!button.disabled&&button.isConnected){suppressUntil=performance.now()+750;action.call(button,e);}},90);});
+ button.onclick=e=>{cancel();if(performance.now()<suppressUntil)return;action.call(button,e);};
 }
 function renderBatteryDialog(){const list=$('cannonSlots');if(list.children.length!==pads().length)list.replaceChildren(...pads().map((p,i)=>{const b=document.createElement('button');b.type='button';cannonButton(b,()=>{loadoutIndex=i;selectCannon(i);renderBatteryDialog();});return b;}));for(const [i,p] of pads().entries()){const b=list.children[i];b.textContent=(i+1)+' · '+YEngine.CANNONS[p.type].name;b.setAttribute('aria-pressed',String(i===loadoutIndex));}$('cannonType').value=pads()[loadoutIndex].type;}
 cannonButton($('batteryPick'),openBattery);cannonButton($('cannonClose'),()=>$('cannonDialog').close());$('cannonType').replaceChildren(...Object.entries(YEngine.CANNONS).map(([id,t])=>{const o=document.createElement('option');o.value=id;o.textContent=t.name;return o;}));$('cannonType').onchange=()=>{const type=$('cannonType').value;if(!Object.hasOwn(YEngine.CANNONS,type))return;const p=pads()[loadoutIndex];p.type=type;profile.cannonLoadout[loadoutIndex]=type;persist();renderBatteryDialog();updateBattery();};
@@ -319,7 +322,7 @@ function playLevel(n,p=false){if(!Number.isInteger(n)||n<1||n>LEVEL_COUNT||(!p&&
 
 const modal=$('levelMap'), chapter=$('chapter'), practiceToggle=$('practiceMode');
 for(let i=1;i<=100;i++){let opt=document.createElement('option');opt.value=i;opt.textContent='Chapter '+i+' · '+THEMES[Math.floor((i-1)/10)][0];chapter.append(opt);}
-function renderMap(){let first=(Number(chapter.value)-1)*100+1;let grid=$('mapGrid');grid.replaceChildren();for(let n=first;n<first+100;n++){let b=document.createElement('button');b.className='levelTile';b.textContent=n.toLocaleString();b.title=YRush.isPrime(n)?'Boss battle':YRush.isMastery(n)?'Mastery challenge':levelFor(RushProgress.campaignBoardId(profile,n)).name;if(n%10===0||YRush.isMastery(n))b.classList.add('mastery');b.disabled=!practiceToggle.checked&&n>unlocked();if(records[n]){b.classList.add('cleared');b.textContent+=' ✦'.repeat(records[n]);}if(n===level)b.setAttribute('aria-current','true');b.onclick=()=>{modal.close();playLevel(n,practiceToggle.checked);};grid.append(b);} $('mapProgress').textContent=Object.keys(records).length.toLocaleString()+' / 10,000 completed';}
+function renderMap(){let first=(Number(chapter.value)-1)*100+1;let grid=$('mapGrid');grid.replaceChildren();for(let n=first;n<first+100;n++){let b=document.createElement('button');b.className='levelTile';b.textContent=n.toLocaleString();b.title=YRush.isPrime(n)?'Boss battle':YRush.isMastery(n)?'Mastery challenge':levelFor(RushProgress.campaignBoardId(profile,n)).name;if(n%10===0||YRush.isMastery(n))b.classList.add('mastery');b.disabled=!practiceToggle.checked&&n>unlocked();if(records[n]){b.classList.add('cleared');b.textContent+=' ✦'.repeat(records[n]);}if(n===level)b.setAttribute('aria-current','true');b.onclick=()=>{modal.close();playLevel(n,practiceToggle.checked);};cannonButton(b,b.onclick);grid.append(b);} $('mapProgress').textContent=Object.keys(records).length.toLocaleString()+' / 10,000 completed';}
 $('mapOpen').onclick=()=>{chapter.value=current.chapter;practiceToggle.checked=practice;renderMap();modal.showModal();};$('mapClose').onclick=()=>modal.close();chapter.onchange=renderMap;practiceToggle.onchange=renderMap;
 function startCampaign(){playLevel(profile.modes.campaign.checkpoint,false);}
 function saveBuildDraft(){profile.modes.build.draft=clone(layout);persist();}
@@ -456,6 +459,7 @@ function tick(now){let dt=Math.min(.15,(now-last)/1000);last=now;time+=dt;if(!pa
  acc+=dt*1.25;while(acc>=1/120){rush.step();acc-=1/120;}shots=rush.ammo;const events=rush.drain();effects(events);counters();
  if(rush.complete)finish(true);else if(rush.failed)finish(false);else{const boss=engine.bodies.find(b=>b.primeBoss);const message=activeCampaignMastery()?(engine.shot?'Striker launched!':'Ready for your next shot.'):engine.counter?.state==='flight'?'Counterattack incoming · fire to intercept':engine.counter?.state==='charge'?'Counterattack charging · fire now':YRush.bossShielded(boss)?'Shield active · time your shot':'Lead the moving boss';if($('status').textContent!==message)status(message);else canvas.dataset.ready=String(ready());}
  }else if((mode==='play'||mode==='daily')&&busy&&!outcome&&!paused()){acc+=dt*1.25;while(acc>=1/120&&shotState==='active'){shotState=engine.advanceShot();acc-=1/120;}effects(engine.drain());if(shotState==='won'){rest+=dt;if(rest>.48)finish(true);}else if(shotState==='ready'){acc=0;busy=false;if(shots===0)finish(false);else status('Ready for your next shot.');}}if(toastUntil&&time>=toastUntil){$('clearToast').hidden=true;toastUntil=0;}updateBattery();render(dt);requestAnimationFrame(tick);}
+for(const button of document.querySelectorAll('button'))if(button.onclick&&!button.dataset.touchBound)cannonButton(button,button.onclick);
 level=profile.modes.campaign.checkpoint;persist();({rush:startRush,campaign:startCampaign,build:buildMode,daily:startDaily}[profile.modes.active]||startRush)();requestAnimationFrame(tick);
 
 
