@@ -153,12 +153,23 @@ const ready=()=>canCannon(selectedCannon);
 let lastBatteryUI='';
 function updateBattery(){const p=pads()[selectedCannon],key=[mode,selectedCannon,p?.type,pads().length,lineMode,ready(),pads().map((_,i)=>canCannon(i)).join('')].join(':');if(key===lastBatteryUI)return;lastBatteryUI=key;$('cannonStrip').hidden=mode==='build'||!p;canvas.dataset.cannons=String(pads().length);canvas.dataset.cannon=String(selectedCannon+1);if(!p)return;$('batteryPick').textContent=(selectedCannon+1)+' · '+YEngine.CANNONS[p.type].name;$('batteryPick').setAttribute('aria-label','Cannon '+(selectedCannon+1)+' of '+pads().length+', '+YEngine.CANNONS[p.type].name+'. Open cannon loadout');$('lineUp').setAttribute('aria-pressed',String(lineMode));$('fireAll').disabled=!pads().some((_,i)=>canCannon(i));canvas.dataset.ready=String(ready());}
 function aimSave(a,p){angle=a;power=p;const pad=pads()[selectedCannon];if(pad){pad.angle=a;pad.power=p;}}
-function openBattery(){aim=null;if(!pads().length)return;loadoutIndex=selectedCannon;renderBatteryDialog();$('cannonDialog').showModal();}
-function renderBatteryDialog(){const list=$('cannonSlots');if(list.children.length!==pads().length)list.replaceChildren(...pads().map((p,i)=>{const b=document.createElement('button');b.type='button';b.onclick=()=>{loadoutIndex=i;selectCannon(i);renderBatteryDialog();};return b;}));for(const [i,p] of pads().entries()){const b=list.children[i];b.textContent=(i+1)+' · '+YEngine.CANNONS[p.type].name;b.setAttribute('aria-pressed',String(i===loadoutIndex));}$('cannonType').value=pads()[loadoutIndex].type;}
-$('batteryPick').onclick=openBattery;$('cannonClose').onclick=()=>$('cannonDialog').close();$('cannonType').replaceChildren(...Object.entries(YEngine.CANNONS).map(([id,t])=>{const o=document.createElement('option');o.value=id;o.textContent=t.name;return o;}));$('cannonType').onchange=()=>{const type=$('cannonType').value;if(!Object.hasOwn(YEngine.CANNONS,type))return;const p=pads()[loadoutIndex];p.type=type;profile.cannonLoadout[loadoutIndex]=type;persist();renderBatteryDialog();updateBattery();};
-$('lineUp').onclick=()=>{lineMode=!lineMode;status(lineMode?'Line up each cannon, then Fire all.':'Pull back and release to fire.');updateBattery();};
+function openBattery(){aim=null;if(!pads().length||$('cannonDialog').open)return;loadoutIndex=selectedCannon;renderBatteryDialog();$('cannonDialog').showModal();}
+// Activate touch buttons on a deliberate pointer release. A compatibility click
+// can be suppressed by the browser after a canvas gesture; keyboard and mouse
+// still use native button clicks. Never invoke one touch twice.
+function cannonButton(button,action){let start=null,lastTouch=-Infinity;
+ button.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.isPrimary){start={id:e.pointerId,x:e.clientX,y:e.clientY};}});
+ button.addEventListener('pointercancel',()=>{start=null;});
+ button.addEventListener('pointerup',e=>{const a=start;start=null;if(e.pointerType!=='touch'||!a||a.id!==e.pointerId||Math.hypot(e.clientX-a.x,e.clientY-a.y)>12||button.disabled)return;
+ const r=button.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+ lastTouch=performance.now();e.preventDefault();action();});
+ button.addEventListener('click',e=>{if(e.detail!==0&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)&&performance.now()-lastTouch<800)return;action();});
+}
+function renderBatteryDialog(){const list=$('cannonSlots');if(list.children.length!==pads().length)list.replaceChildren(...pads().map((p,i)=>{const b=document.createElement('button');b.type='button';cannonButton(b,()=>{loadoutIndex=i;selectCannon(i);renderBatteryDialog();});return b;}));for(const [i,p] of pads().entries()){const b=list.children[i];b.textContent=(i+1)+' · '+YEngine.CANNONS[p.type].name;b.setAttribute('aria-pressed',String(i===loadoutIndex));}$('cannonType').value=pads()[loadoutIndex].type;}
+cannonButton($('batteryPick'),openBattery);cannonButton($('cannonClose'),()=>$('cannonDialog').close());$('cannonType').replaceChildren(...Object.entries(YEngine.CANNONS).map(([id,t])=>{const o=document.createElement('option');o.value=id;o.textContent=t.name;return o;}));$('cannonType').onchange=()=>{const type=$('cannonType').value;if(!Object.hasOwn(YEngine.CANNONS,type))return;const p=pads()[loadoutIndex];p.type=type;profile.cannonLoadout[loadoutIndex]=type;persist();renderBatteryDialog();updateBattery();};
+cannonButton($('lineUp'),()=>{lineMode=!lineMode;status(lineMode?'Line up each cannon, then Fire all.':'Pull back and release to fire.');updateBattery();});
 function fireBattery(){if(paused()||outcome)return;queued=null;let count=0;const previous=selectedCannon;for(const i of [previous,...pads().map((_,i)=>i).filter(i=>i!==previous)]){const p=pads()[i];if(canCannon(i)&&fire(p.angle,p.power,i))count++;}selectedCannon=previous;putOrigin();lineMode=false;status(count?count+' cannons fired.':'Cannons reloading or out of ammo.');updateBattery();}
-$('fireAll').onclick=fireBattery;
+cannonButton($('fireAll'),fireBattery);
 
 function updateHintButton(){updateProgress();const b=$('hintBuy'),cost=RushProgress.hintCost(profile);b.hidden=!activeCombat()||activeBuildTest();b.textContent=shotHint?'Show current hint':cost?'Shooting hint · '+cost+' Energy':'Shooting hint · Free';b.disabled=!activeCombat()||!rush||!rush.canFire('normal')||!!rush.engine.shot||(!shotHint&&profile.coins<cost);$('hintFeedback').textContent=!b.hidden&&b.disabled&&profile.coins<cost?'Not enough Energy for another hint.':'';}
 $('hintBuy').onclick=()=>{

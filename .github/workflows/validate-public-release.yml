@@ -82,6 +82,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.62.1
           npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Test rendered Rushshot Multi cannons across game modes
+        run: node scripts/rushshot-multi-battery-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered mobile touch and save restoration
         run: node scripts/your-shop-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered company and customer workflow
@@ -90,8 +92,6 @@ jobs:
         run: node scripts/your-engine-lab-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered Rush and town delivery workflows
         run: node scripts/your-engine-rush-browser.test.cjs ${{ matrix.browser }}
-      - name: Test rendered Rushshot Multi cannons across game modes
-        run: node scripts/rushshot-multi-battery-browser.test.cjs ${{ matrix.browser }}
       - name: Retain Engine Lab playtest screenshots
         if: always()
         uses: actions/upload-artifact@v4
