@@ -130,3 +130,5 @@ body:is([data-mode=rush],[data-mode=play],[data-mode=build],[data-mode=daily]) .
 @media(max-width:700px) and (orientation:portrait){body:is([data-mode=rush],[data-mode=play],[data-mode=daily]) .game,body:is([data-mode=rush],[data-mode=play],[data-mode=daily]) .heading,body:is([data-mode=rush],[data-mode=play],[data-mode=daily]) #rushControls,body:is([data-mode=rush],[data-mode=play],[data-mode=daily]) #cannonStrip{width:min(100%,calc((100dvh - 230px)*7/12))}}
 @media(max-width:360px) and (orientation:portrait){body:is([data-mode=rush],[data-mode=play],[data-mode=daily]) .game{width:min(100%,calc((100dvh - 274px - env(safe-area-inset-bottom,0px))*7/12))}body:is([data-mode=rush],[data-mode=play],[data-mode=daily]) :is(#rushControls,#cannonStrip,.heading){width:100%}#modeName{font-size:16px!important}}
 @media(max-height:500px) and (orientation:landscape){body:is([data-mode=rush],[data-mode=play],[data-mode=daily]) .shell{max-width:min(100%,calc((100dvh - 240px)*12/7 + 20px))}}
+
+#cannonStrip[hidden],body[data-mode=build] #cannonStrip{display:none!important}#cannonStrip button,#cannonDialog button{touch-action:manipulation}
