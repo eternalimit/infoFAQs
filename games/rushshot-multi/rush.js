@@ -152,7 +152,7 @@ function evolvedBoard(n,genesis=false){
 }
 class CombatEngine extends Engine{
  reset(layout){super.reset(layout);this.counter=null;this.integrity=4;this.volleyResolved=false;}
- startCounter(shotId){
+ startCounter(shotId,pad){
   // A follow-up shot may intercept existing fire; it cannot reset the attack clock.
   if(this.counter)return;
   const bosses=this.bodies.filter(x=>x.primeBoss&&!x.dead&&x.bossAttack),b=bosses[(this.counterSelection||0)%bosses.length];if(this instanceof ArenaEngine&&b)this.counterSelection=(this.counterSelection||0)+1;
@@ -161,7 +161,7 @@ class CombatEngine extends Engine{
    const champion=tactic?.name==='Champion'&&enraged;
    const charge=(tactic?.charge??.72)*(enraged&&tactic?.name==='Ambush'?.88:1);
    const curve=(champion?42:tactic?.curve??0)*(volley%2===0?1:-1);
-   this.counter={shotId,bossId:b.id,state:'charge',age:0,x:b.x,y:b.y,vx:0,vy:0,charge,curve,speed:(tactic?.projectile??390)+(enraged?70:0)};
+   this.counter={shotId,targetX:pad?.x??105,targetY:pad?.y??315,bossId:b.id,state:'charge',age:0,x:b.x,y:b.y,vx:0,vy:0,charge,curve,speed:(tactic?.projectile??390)+(enraged?70:0)};
   }
  }
  step(dt){
@@ -176,20 +176,20 @@ class CombatEngine extends Engine{
   c.age+=dt;
   if(c.state==='charge'){
    c.x=boss.x;c.y=boss.y;
-   if(c.age>=c.charge){c.state='flight';const dx=105-c.x,dy=315-c.y,len=Math.hypot(dx,dy),speed=c.speed;c.vx=dx/len*speed;c.vy=dy/len*speed;c.startX=c.x;c.startY=c.y;c.duration=len/speed;c.flightAge=0;this.events.push({kind:'counterLaunch',x:c.x,y:c.y});}
+   if(c.age>=c.charge){c.state='flight';const dx=(c.targetX??105)-c.x,dy=(c.targetY??315)-c.y,len=Math.hypot(dx,dy),speed=c.speed;c.vx=dx/len*speed;c.vy=dy/len*speed;c.startX=c.x;c.startY=c.y;c.duration=len/speed;c.flightAge=0;this.events.push({kind:'counterLaunch',x:c.x,y:c.y});}
    return;
   }
   if(c.curve){
    c.flightAge+=dt;const t=Math.min(1,c.flightAge/c.duration),bend=Math.sin(Math.PI*t)*c.curve;
-   const x=c.startX+(105-c.startX)*t,y=c.startY+(315-c.startY)*t+bend;
+   const x=c.startX+((c.targetX??105)-c.startX)*t,y=c.startY+((c.targetY??315)-c.startY)*t+bend;
    c.vx=(x-c.x)/dt;c.vy=(y-c.y)/dt;c.x=x;c.y=y;
   }else{c.x+=c.vx*dt;c.y+=c.vy*dt;}
   const interceptor=this.bodies.find(b=>b.type==='striker'&&!b.dead&&Math.hypot(b.x-c.x,b.y-c.y)<b.r+(b.special==='pulse'?30:13));
   if(interceptor){
    this.retireVolley(interceptor.volleyId);this.counter=null;this.events.push({kind:'counterBlocked',x:c.x,y:c.y});return;
   }
-  if(Math.hypot(c.x-105,c.y-315)<25){
-   this.integrity=Math.max(0,this.integrity-1);this.retireVolley(c.shotId);this.counter=null;this.events.push({kind:'counterHit',x:105,y:315,integrity:this.integrity});
+  if(Math.hypot(c.x-(c.targetX??105),c.y-(c.targetY??315))<25){
+   this.integrity=Math.max(0,this.integrity-1);this.retireVolley(c.shotId);this.counter=null;this.events.push({kind:'counterHit',x:c.targetX??105,y:c.targetY??315,integrity:this.integrity});
   }
  }
  retireVolley(id){
@@ -228,13 +228,23 @@ class CombatEngine extends Engine{
    if(b.dead||b.hp<before){if(this.counter?.bossId===b.id)this.counter=null;this.events.push({kind:'bossDamage',x:b.x,y:b.y,hp:b.dead?0:b.hp,max:b.bossMax,enraged:!b.dead&&before>b.bossMax/2&&b.hp<=b.bossMax/2});}
    return;
   }
-  super.break(b,impact);
-  if(this.weapon==='pierce'&&b.type==='armored'&&!b.dead&&b.hp<before){b.lastArmorShot=-1;super.break(b,impact);}
+  const previousWeapon=this.weapon,previousSerial=this.shotSerial;if(this.battery){this.weapon=source?.special||this.weapon;this.shotSerial=source?.volleyId??this.shotSerial;}try{
+  super.break(b,impact,source);
+  if(this.weapon==='pierce'&&b.type==='armored'&&!b.dead&&b.hp<before){b.lastArmorShot=-1;if(this.battery)b.armorVolleys=(b.armorVolleys||[]).filter(id=>id!==this.shotSerial);super.break(b,impact,source);}
   if(this.weapon==='pulse'&&b.dead&&isTarget(b.type)&&this.pulseSerial!==this.shotSerial){
    this.pulseSerial=this.shotSerial;this.events.push({kind:'pulse',x:b.x,y:b.y});
-   for(const a of this.bodies){if(a.dead||!a.m||a.type==='striker')continue;const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);if(d>0&&d<110){a.vx+=dx/d*(110-d)*3/a.m;a.vy+=dy/d*(110-d)*3/a.m;if(isTarget(a.type)&&d<58)super.break(a,impact);}}
+   for(const a of this.bodies){if(a.dead||!a.m||a.type==='striker')continue;const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);if(d>0&&d<110){a.vx+=dx/d*(110-d)*3/a.m;a.vy+=dy/d*(110-d)*3/a.m;if(isTarget(a.type)&&d<58)super.break(a,impact,source);}}
   }
+  }finally{this.weapon=previousWeapon;this.shotSerial=previousSerial;}
  }
+}
+function canFireFrom(session,i,kind='normal'){
+ const pad=session.engine.battery?.[i],shot=SHOTS[kind];
+ return !!pad&&Object.hasOwn(SHOTS,kind)&&session.availableShots.includes(kind)&&!session.complete&&!session.failed&&session.ammo>=shot.cost&&session.tick>=pad.readyAt&&session.engine.bodies.filter(b=>b.type==='striker'&&!b.dead).length+Y.cannonCount(pad,kind)<=Math.max(session.engine.battery.length*3,session.capacity||8);
+}
+function fireFrom(session,i,a,p,kind='normal'){
+ if(!canFireFrom(session,i,kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1)return false;
+ const pad=session.engine.battery[i];session.engine.launchCannon(pad,a,p,kind,session.speed,session.mass);pad.angle=a;pad.power=p;pad.readyAt=session.tick+Math.max(1,Math.round(Y.CANNONS[pad.type].reload*(session.cooldown||24)/24));session.ammo-=SHOTS[kind].cost;session.spent+=SHOTS[kind].cost;session.lastAngle=a;session.launches=(session.launches||0)+1;return true;
 }
 function launchShot(engine,a,p,kind,speed,mass){
  const boss=engine.bodies.some(b=>b.primeBoss),volleyId=engine.shotSerial+1;
@@ -247,12 +257,12 @@ function launchShot(engine,a,p,kind,speed,mass){
 }
  // Preview only the selected shot's first contact, within the purchased guide distance.
  // No mutation, ammo use, auto-aim or answer to the puzzle.
- function previewShot(rush,a,p,kind,range){
-  if(!rush||!rush.canFire(kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1||!Number.isFinite(range)||range<=0)return [];
+ function previewShot(rush,a,p,kind,range,padIndex){
+  if(!rush||!(padIndex===undefined?rush.canFire(kind):canFireFrom(rush,padIndex,kind))||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1||!Number.isFinite(range)||range<=0)return [];
   const src=rush.engine,e=src instanceof ArenaEngine?new ArenaEngine():new CombatEngine();
   if(src instanceof ArenaEngine){e.devices=src.devices.map(d=>({...d}));e.age=src.age;e.maxIntegrity=src.maxIntegrity;e.ammoBonus=0;}
   e.bodies=src.bodies.map(b=>({...b,hitVolleys:b.hitVolleys?.slice()}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.pulseSerial=src.pulseSerial;e.integrity=src.integrity;e.counter=src.counter?{...src.counter}:null;
-  launchShot(e,a,p,kind,rush.speed,rush.mass);
+  if(padIndex!==undefined&&src.battery){e.battery=src.battery.map(p=>({...p}));e.wells=(src.wells||[]).map(w=>({...w}));e.launchCannon(e.battery[padIndex],a,p,kind,rush.speed,rush.mass);}else launchShot(e,a,p,kind,rush.speed,rush.mass);
   const paths=e.bodies.filter(b=>b.type==='striker'&&b.id>=src.nextId).map(b=>({id:b.id,x:b.x,y:b.y,d:0,points:[],done:false}));
   for(let tick=1;tick<=180&&paths.some(x=>!x.done);tick++){
    e.step(DT);const contact=e.drain().some(x=>['hit','break','armor','blast'].includes(x.kind));
@@ -268,19 +278,19 @@ function launchShot(engine,a,p,kind,speed,mass){
   return paths.map(x=>x.points);
  }
 class Rush{
- constructor({startLevel=1,points=0,complete=false,stats={},evolution=false,genesis=false,singleLevel=false,nonstop=false}={}){
-  this.nonstop=nonstop;
+ constructor({startLevel=1,points=0,complete=false,stats={},evolution=false,genesis=false,singleLevel=false,nonstop=false,multi=false}={}){
+  this.nonstop=nonstop;this.multi=multi;
   if(!Number.isInteger(startLevel)||startLevel<1||startLevel>LEVEL_COUNT)throw Error('Invalid Rush level');
   this.singleLevel=singleLevel;this.evolution=evolution||genesis||singleLevel;this.genesis=genesis;if(singleLevel&&!isPrime(startLevel)&&!isMastery(startLevel))throw Error('Campaign single arena must be a boss or mastery');this.engine=this.evolution?new CombatEngine():new Engine();this.wave=startLevel-1;this.tick=0;this.nextLaunch=0;this.total=0;this.points=Number.isSafeInteger(points)&&points>=0?points:0;this.best=0;this.launches=0;this.events=[];this.complete=false;this.failed=false;this.board=null;this.configure(stats);this.spawn();if(complete&&startLevel===LEVEL_COUNT){this.complete=true;this.engine.reset([]);this.events=[];this.ammo=0;}}
- configure(stats={}){this.cooldown=Math.round(bounded(stats.cooldown,5,24,COOLDOWN));this.capacity=Math.round(bounded(stats.capacity,8,18,MAX_STRIKERS));this.reserve=this.capacity-8;this.speed=bounded(stats.speed,1,1.4,1);this.mass=bounded(stats.mass,2.5,4.5,2.5);this.standard=stats.standard===true;this.unlockLevel=Math.round(bounded(stats.unlockLevel,1,LEVEL_COUNT,1));if(this.board&&!this.complete&&!this.failed){this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=Math.max(0,this.ammoMax-this.spent+(this.refilled||0));}}
+ configure(stats={}){this.cooldown=Math.round(bounded(stats.cooldown,5,24,COOLDOWN));this.capacity=Math.round(bounded(stats.capacity,8,18,MAX_STRIKERS));this.reserve=this.capacity-8;this.speed=bounded(stats.speed,1,1.4,1);this.mass=bounded(stats.mass,2.5,4.5,2.5);this.standard=stats.standard===true;this.unlockLevel=Math.round(bounded(stats.unlockLevel,1,LEVEL_COUNT,1));if(this.board&&!this.complete&&!this.failed){this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=Math.min(this.ammoMax,Math.max(0,this.ammoMax-this.spent+(this.refilled||0)));}}
  get availableShots(){if(this.singleLevel)return ['normal'];return this.evolution?Object.keys(SHOTS).filter(k=>this.board.director.unlocks.includes(k)||this.unlockLevel>=SHOTS[k].gate):['normal','heavy','split'];}
  get reloading(){return this.evolution&&this.tick<this.reloadUntil;}
  canFire(kind='normal'){const shot=Object.hasOwn(SHOTS,kind)?SHOTS[kind]:null;return !!shot&&this.availableShots.includes(kind)&&!this.complete&&!this.failed&&this.ammo>=shot.cost&&this.tick>=this.nextLaunch&&!this.reloading&&(this.board.primeBoss||!this.engine.shot||(!this.standard&&!['pierce','pulse'].includes(kind)&&!['pierce','pulse'].includes(this.engine.weapon)))&&this.engine.bodies.filter(b=>b.type==='striker'&&!b.dead).length+shot.count<=this.capacity;}
  get ready(){return this.canFire('normal');}
  get level(){return this.wave;}
- spawn(){const flying=this.nonstop?this.engine.bodies.filter(b=>b.type==='striker'&&!b.dead&&Math.hypot(b.vx,b.vy)>60):[];if(this.wave>=LEVEL_COUNT){this.complete=true;this.ammo=0;return;}this.wave++;this.board=this.evolution?(this.singleLevel&&isMastery(this.level)?masteryBoard(this.level,false,true):evolvedBoard(this.level,this.genesis)):levelFor(this.level);if(this.board.mastery)this.engine=new ArenaEngine();else if(this.engine instanceof ArenaEngine)this.engine=new CombatEngine();this.engine.reset(this.board.objects);this.engine.weapon='normal';this.engine.pulseSerial=-1;this.total=this.engine.remaining;this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=this.ammoMax;this.spent=0;this.refilled=0;this.refillAt=this.tick+REFILL;this.nextLaunch=this.tick;this.reloadUntil=this.tick;this.magazineUsed=0;this.lastAngle=0;
+ spawn(){const previousBattery=this.engine.battery;const flying=this.nonstop?this.engine.bodies.filter(b=>b.type==='striker'&&!b.dead&&Math.hypot(b.vx,b.vy)>60):[];if(this.wave>=LEVEL_COUNT){this.complete=true;this.ammo=0;return;}this.wave++;this.board=this.evolution?(this.singleLevel&&isMastery(this.level)?masteryBoard(this.level,false,true):evolvedBoard(this.level,this.genesis)):levelFor(this.level);if(this.board.mastery)this.engine=new ArenaEngine();else if(this.engine instanceof ArenaEngine)this.engine=new CombatEngine();this.engine.reset(this.board.objects);if(this.multi)this.engine.configureBattery(this.wave,previousBattery);this.engine.weapon='normal';this.engine.pulseSerial=-1;this.total=this.engine.remaining;this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=this.ammoMax;this.spent=0;this.refilled=0;this.refillAt=this.tick+REFILL;this.nextLaunch=this.tick;this.reloadUntil=this.tick;this.magazineUsed=0;this.lastAngle=0;
   if(this.evolution){const {director:d,bossTarget}=this.board;const guard=this.engine.bodies.find(b=>bossTarget&&b.x===bossTarget.x&&b.y===bossTarget.y);if(guard){guard.guardian=true;if(this.board.primeBoss)Object.assign(guard,this.board.primeBoss,{primeBoss:true,m:0,r:34});}const patrols=this.engine.bodies.filter(b=>b.type==='target').sort((a,b)=>a.x-b.x).slice(0,d.patrols);for(const b of patrols){b.patrol=true;b.patrolAxis=d.horizontal&&b.id%2===0?'x':'y';b.patrolOrigin=b[b.patrolAxis];b.patrolDir=b.id%2?1:-1;}}
-  if(flying.length){for(const [i,b] of flying.entries()){const c=this.engine.add('striker',b.x,b.y,{vx:b.vx,vy:b.vy,m:b.m,r:b.r,special:b.special});if(this.board.primeBoss){c.volleyId=-1-i;c.volleyAge=0;}}this.engine.shot={ticks:0,settled:0};}
+  if(flying.length){for(const [i,b] of flying.entries()){const c=this.engine.add('striker',b.x,b.y,{vx:b.vx,vy:b.vy,m:b.m,r:b.r,special:b.special});if(this.board.primeBoss||this.multi){c.volleyId=-1-i;c.volleyAge=0;}if(this.multi){c.cannon=b.cannon;c.heading=b.heading;c.bounce=b.bounce;c.flight=b.flight;c.flightLeft=b.flightLeft;}}this.engine.shot={ticks:0,settled:0};}
   this.events.push({kind:'wave',wave:this.wave,ammo:this.ammo,boss:!!this.board.bossTarget,primeBoss:!!this.board.primeBoss});}
  fire(a,p,kind='normal'){if(!this.canFire(kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1)return false;
   launchShot(this.engine,a,p,kind,this.speed,this.mass);
@@ -357,9 +367,9 @@ class ArenaEngine extends CombatEngine{
  }
 }
 class ArenaSession{
- constructor(layout,{ammo=6,integrity=4,goal="clear",seconds=60}={}){
+ constructor(layout,{ammo=6,integrity=4,goal="clear",seconds=60,multi=false}={}){
   this.goal=["timed","survive"].includes(goal)?goal:"clear";this.limit=seconds*120;
-  this.engine=new ArenaEngine();this.engine.reset(layout,integrity);this.ammo=this.ammoMax=ammo;this.spent=0;this.total=this.engine.remaining;this.tick=0;this.wave=0;this.speed=1;this.mass=2.5;this.complete=false;this.failed=false;this.events=[];this.availableShots=Object.keys(SHOTS);
+  this.engine=new ArenaEngine();this.engine.reset(layout,integrity);if(multi)this.engine.configureBattery(3000);this.ammo=this.ammoMax=ammo;this.spent=0;this.total=this.engine.remaining;this.tick=0;this.wave=0;this.speed=1;this.mass=2.5;this.complete=false;this.failed=false;this.events=[];this.availableShots=Object.keys(SHOTS);
   const boss=this.engine.bodies.find(b=>b.primeBoss);this.board={...levelFor(1),objects:layout,shots:ammo,par:Math.max(1,this.total),primeBoss:boss||null,bossDifficulty:{attack:!!boss?.bossAttack}};
  }
  canFire(kind='normal'){const s=SHOTS[kind];return !!s&&!this.complete&&!this.failed&&this.ammo>=s.cost&&(!this.engine.shot||!!this.board.primeBoss)&&this.engine.bodies.filter(b=>b.type==='striker').length+s.count<=8;}
@@ -369,7 +379,7 @@ class ArenaSession{
  drain(){return this.events.splice(0);}
 }
 
-return {isMastery,masteryBoard,certifyBoard,ArenaEngine,ArenaSession,BUILD_TYPES,buildRadius,buildTarget,Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,isPrime,bossDifficulty,bossShielded,director,evolvedBoard,findHint,earlyCover,earlyRicochet,previewShot};
+return {canFireFrom,fireFrom,isMastery,masteryBoard,certifyBoard,ArenaEngine,ArenaSession,BUILD_TYPES,buildRadius,buildTarget,Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,isPrime,bossDifficulty,bossShielded,director,evolvedBoard,findHint,earlyCover,earlyRicochet,previewShot};
 });
 
 

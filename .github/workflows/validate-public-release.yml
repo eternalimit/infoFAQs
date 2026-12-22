@@ -25,7 +25,7 @@ jobs:
         run: |
           node --check games/your-engine-lab/app.js
           node --test scripts/your-engine-lab.test.cjs scripts/your-engine-rush.test.cjs
-          node --test scripts/rushshot-multi.test.cjs
+          node --test scripts/rushshot-multi.test.cjs scripts/rushshot-multi-battery.test.cjs scripts/rushshot-multi-journey.test.cjs
       - name: Validate public site and crawl files
         run: |
           python3 - <<'PY'
@@ -90,6 +90,8 @@ jobs:
         run: node scripts/your-engine-lab-browser.test.cjs ${{ matrix.browser }}
       - name: Test rendered Rush and town delivery workflows
         run: node scripts/your-engine-rush-browser.test.cjs ${{ matrix.browser }}
+      - name: Test rendered Rushshot Multi cannons across game modes
+        run: node scripts/rushshot-multi-battery-browser.test.cjs ${{ matrix.browser }}
       - name: Retain Engine Lab playtest screenshots
         if: always()
         uses: actions/upload-artifact@v4
