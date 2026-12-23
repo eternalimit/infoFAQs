@@ -36,3 +36,14 @@ test('attack boss counterfire targets center, not the old launcher on left',()=>
  for(let i=0;i<360;i++){r.step();for(const e of r.drain()){if(e.kind==='counterLaunch')fired=true;if(e.kind==='counterHit'){assert.equal(e.x,480);assert.equal(e.y,315);hit=true;}}if(hit)break;}
  assert.ok(fired);assert.ok(hit||r.engine.counter===null);
 });
+
+test('Crease bosses enter without a jump, retain original path patterns, and roam inward in the playable radius',()=>{
+ for(const n of [2,3,5,11,31,53,101,257,1009,9973]){
+  const r=new R.Rush({startLevel:n,evolution:true,crease:true,seed:'smooth-entry'});ready(r);
+  const b=r.engine.bodies.find(b=>b.primeBoss),p={x:b.x,y:b.y},boundary=r.engine.crease.radius;
+  assert.equal(b.bossPattern,n%3);r.step();assert.ok(Math.hypot(b.x-p.x,b.y-p.y)<1,'visible activation jump at '+n);
+  let min=Infinity,max=0;for(let i=0;i<2400;i++){r.step();const d=Math.hypot(b.x-480,b.y-315);min=Math.min(min,d);max=Math.max(max,d);assert.ok(d+b.r<=boundary+1e-6);assert.ok(d>=b.r+25);}
+  assert.ok(max-min>40,'forced fixed-radius orbit at '+n);
+  const original=new R.Rush({startLevel:n,evolution:true});const o=original.engine.bodies.find(b=>b.primeBoss);assert.equal(o.creaseBossEntry,undefined);assert.equal(o.bossX,650);assert.equal(o.bossPattern,n%3);
+ }
+});
