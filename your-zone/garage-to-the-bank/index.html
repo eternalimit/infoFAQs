@@ -7,8 +7,52 @@
 <div>Multi-zone split system · Variable-speed air handlers</div>
 <canvas width=360 height=122 aria-label="Pixel art trailer workshop with test bench, air handler and parts shelves"></canvas>
 <div id=score></div><nav></nav><main></main>
-<footer>Records stay in this browser. Clearing site data removes them. XP tracks your entries only. Compatibility and safety require professional review. Purchases happen on supplier sites.<br><a href="/yci/company/">YOUR.COMPANY ↗</a></footer>
-<script>
+<footer>Stock tracks physical receipts separately from manager simulation orders. Records stay in this browser. Clearing site data removes them. XP tracks your entries only. Compatibility and safety require professional review. Purchases happen on supplier sites.<br><a href="/yci/company/">YOUR.COMPANY ↗</a> · <a href="/yci/console/">Manager</a> · <a href="/games/your-shop/">Shop</a> · <a href="/games/your-factory/">Factory</a> · <a href="/yci/customer/">Customers</a></footer>
+<script src="/yci/core/financial.js"></script><script src="/yci/core/customer.js"></script><script src="/yci/core/company.js"></script><script>
+function draft(p,db){
+ const k=CompanyHQ.KEYS.company,raw=db.getItem(k)
+ if(k!==Customer.COMPANY_KEY||db.getItem(CompanyHQ.PENDING)!==null)throw Error('Check company records and pending transfers first.')
+ let {state,receipt}=Customer.verifyCompany(raw,YCI)
+ const id='LAB-'+p.uid,sku='lab-'+YCI.sha256(p.model.trim().toLowerCase()).slice(0,16),qty=Number(p.q),unitCost=Customer.cents(p.price)
+ if(!Number.isSafeInteger(qty*unitCost)||!Number.isSafeInteger(qty)||qty<1||p.state!==2)throw Error('Check quantity and price.')
+ const prior=receipt.replenishment.orders.find(o=>o.id===id)
+ if(prior){
+ if(prior.sku!=='stock.'+sku||prior.qty!==qty||prior.unitCost!==unitCost)throw Error('Order mismatch')
+ return id
+ }
+ const item=receipt.catalog.find(x=>x.sku===sku)
+ if(item&&item.name.toLowerCase()!==p.model.trim().toLowerCase())throw Error('Product mismatch')
+ if(!item)state=YCI.workflow.transition(state,{action:'register-product',product:{sku,name:p.model.trim()}}).next
+ const result=YCI.workflow.transition(state,{action:'purchase-order',order:{id,sku,qty,unitCost}})
+ const next=Customer.envelope(result.next,YCI)
+ Customer.verifyCompany(next,YCI)
+ if(db.getItem(k)!==raw||db.getItem(CompanyHQ.PENDING)!==null)throw Error('Company changed. Reload first.')
+ db.setItem(k,next)
+ return id
+}
+async function send(i){
+ try{
+ if(!navigator.locks)throw Error('Browser locking unavailable. Use YOUR.MANAGER directly.')
+ if(!confirm('Create a draft in the local company simulation? No supplier order or payment will be made.'))return
+ await navigator.locks.request('yci-company-writer',()=>{
+ if(localStorage.getItem(key)!==snapshot)throw Error('Lab changed. Reload first.')
+ const p=parts[i]
+ if(!p.uid){p.uid=crypto.randomUUID().replaceAll('-','');save(2)}
+ draft(p,localStorage)
+ show(2)
+ })
+ }catch(e){alert(e.message)}
+}
+function action(p,i){
+ if(p.uid){
+ try{
+ const o=Customer.verifyCompany(localStorage.getItem(Customer.COMPANY_KEY),YCI).receipt.replenishment.orders.find(x=>x.id==='LAB-'+p.uid)
+ if(o)return '<a href="/yci/console/?order='+encodeURIComponent(o.id)+'">Manager · '+esc(o.status.replaceAll('_',' '))+' ↗</a>'
+ }catch{return 'Company records unavailable'}
+ }
+ return p.state===2?'<button onclick="send('+i+')">Draft in YOUR.MANAGER</button>':''
+}
+
 const c=document.querySelector('canvas').getContext('2d')
 function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
 rect(0,0,360,122,'#38505e')
@@ -26,21 +70,32 @@ for(let i=0;i<12;i++)rect(209,34+i*5,20,2,'#162832')
 for(let r of [28,23,7]){c.fillStyle=r===23?'#405967':'#1b303b';c.beginPath();c.arc(176,64,r,0,7);c.fill()}
 for(let i=0;i<5;i++){c.save();c.translate(176,64);c.rotate(i*1.257);rect(6,-3,14,8,'#9ec2bd');c.restore()}
 const cats=['Variable-speed blower','Coil','Controller','Sensors','Cabinet','Other'],tabs=['Lab','Toolbox','Cart','Stock'],main=document.querySelector('main'),key='yci.trailer.v1'
-let parts=JSON.parse(localStorage.getItem(key)||'[]'),tab=0
+let parts,snapshot,tab=0
+try{
+ snapshot=localStorage.getItem(key)
+ parts=JSON.parse(snapshot??'[]')
+ if(!Array.isArray(parts)||parts.some(p=>![1,2,3].includes(p.state)||typeof p.model!=='string'||!Number.isSafeInteger(Number(p.q))||Number(p.q)<1||!Number.isFinite(Number(p.price))||new URL(p.url).protocol!=='https:'))throw Error()
+}catch{
+ main.textContent='Lab records unavailable. Editing paused to preserve your saved data.'
+ throw Error('Invalid or unavailable lab storage')
+}
+window.addEventListener('pageshow',()=>{if(tab)show(tab)})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'})
 function show(t=0){
 tab=t
 let count=new Set(parts.map(p=>p.cat)).size
 score.innerHTML='<div class=line><b>Level '+(1+Math.floor(count/3))+' · Sourcing</b><small>'+count*50+' XP</small></div><progress max=6 value='+count+'></progress>'
 document.querySelector('nav').innerHTML=tabs.map((v,i)=>'<button class="'+(i===t?'active':'')+'" onclick="show('+i+')">'+v+'</button>').join('')
-if(!t){main.innerHTML='<article><small>FIRST QUEST · 50 XP PER CATEGORY</small><h2>Find a candidate part</h2>Choose a component, search the web, then bring the supplier listing back here. These categories are a starting list.</article><form id="entry"><label>Component<select name=cat onchange="searchLink()">'+cats.map(v=>'<option>'+v+'</option>').join('')+'</select></label><a id=find target=_blank rel=noreferrer>Search supplier listings ↗</a><p><label>Manufacturer and model<input required pattern=".*\\S.*" name=model></label><label>Supplier URL<input type=url required pattern="https://.+" name=url placeholder="https://"></label><label>Quantity<input required name=q type=number min=1 value=1></label><label>Unit price in USD<input required name=price type=number min=0 step=.01></label><label>Specs or review notes<input name=notes></label><button>Save to toolbox</button></form>'
-searchLink();entry.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(entry));if(!URL.canParse(p.url)||new URL(p.url).protocol!=='https:')return alert('Enter a valid HTTPS listing');parts.push({...p,state:1});save(1)};return}
+if(!t){main.innerHTML='<article><small>FIRST QUEST · 50 XP PER CATEGORY</small><h2>Find a candidate part</h2>Choose a component, search the web, then bring the supplier listing back here. These categories are a starting list.</article><form id="entry"><label>Component<select name=cat onchange="searchLink()">'+cats.map(v=>'<option>'+v+'</option>').join('')+'</select></label><a id=find target=_blank rel=noreferrer>Search supplier listings ↗</a><p><label>Manufacturer and model<input required pattern=".*\\S.*" maxlength=80 name=model></label><label>Supplier URL<input type=url required pattern="https://.+" name=url placeholder="https://"></label><label>Quantity<input required name=q type=number min=1 value=1></label><label>Unit price in USD<input required name=price type=number min=0.01 step=.01></label><label>Specs or review notes<input name=notes></label><button>Save to toolbox</button></form>'
+searchLink();entry.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(entry));if(!URL.canParse(p.url)||new URL(p.url).protocol!=='https:')return alert('Enter a valid HTTPS listing');Customer.cents(p.price);parts.push({...p,state:1});save(1)};return}
 let list=parts.filter(p=>p.state===t)
 main.innerHTML='<h2>'+tabs[t]+' · '+usd(list.reduce((s,p)=>s+p.price*p.q,0))+'</h2>Estimated parts cost before tax and shipping.'+(list.length?'':'<p>No parts here yet.</p><button onclick="show(0)">Research parts</button>')
-parts.forEach((p,i)=>{if(p.state!==t)return;main.innerHTML+='<article><small>'+esc(p.cat)+'</small><h2>'+esc(p.model)+'</h2>'+p.q+' × '+usd(+p.price)+' = '+usd(p.q*p.price)+'<br>'+esc(p.notes)+'<br><a target=_blank rel=noreferrer href="'+esc(p.url)+'">Open supplier ↗</a><div class=line><button onclick="move('+i+','+(t-1)+')">'+(t===1?'Remove':'Back to '+tabs[t-1])+'</button>'+(t<3?'<button class=active onclick="move('+i+','+(t+1)+')">'+(t===1?'Add to cart':'Mark received')+'</button>':'Received')+'</div></article>'})
+parts.forEach((p,i)=>{if(p.state!==t)return;main.innerHTML+='<article><small>'+esc(p.cat)+'</small><h2>'+esc(p.model)+'</h2>'+esc(p.q)+' × '+usd(+p.price)+' = '+usd(p.q*p.price)+'<br>'+esc(p.notes)+'<br><a target=_blank rel=noreferrer href="'+esc(p.url)+'">Open supplier ↗</a><div class=line>'+action(p,i)+(t===3?'Reported received':'<button onclick="move('+i+','+(t-1)+')">'+(t===1?'Remove':'Back to '+tabs[t-1])+'</button>'+(t<3?'<button class=active onclick="move('+i+','+(t+1)+')">'+(t===1?'Add to cart':'Log physical receipt')+'</button>':''))+'</div></article>'})
 }
 function searchLink(){document.getElementById('find').href='https://www.google.com/search?q='+encodeURIComponent('HVAC air handler '+entry.elements.cat.value+' supplier specifications price')}
-function save(t){localStorage.setItem(key,JSON.stringify(parts));show(t)}
-function move(i,t){if(!t){if(!confirm('Remove this part?'))return;parts.splice(i,1)}else{if(t===3&&!confirm('Did you receive the full quantity?'))return;parts[i].state=t}save(t||1)}
+function save(t){try{if(localStorage.getItem(key)!==snapshot)throw Error('Lab changed in another tab')
+const next=JSON.stringify(parts);localStorage.setItem(key,next);snapshot=next;show(t)}catch(e){alert('Save failed. Reload before continuing.');parts=JSON.parse(snapshot??'[]');show(tab);throw e}}
+function move(i,t){if(parts[i].state===3)return;if(!t){if(!confirm('Remove this part?'))return;parts.splice(i,1)}else{if(t===3&&!confirm('Did you receive the full quantity?'))return;parts[i].state=t}save(t||1)}
 show()
 </script></html>
+
