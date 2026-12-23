@@ -1,0 +1,46 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Garage to the Bank • YOUR.LAB</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:800px;padding:18px;background:#101c23;color:#f6f4e9;font:16px/1.5 system-ui}a,small{color:#8de3cf}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}h1{font-size:clamp(26px,6vw,48px);letter-spacing:-1.4px;margin:18px 0 4px}h2{margin:6px 0;font-size:20px}article,form{padding:16px;background:#1b303b;border:1px solid #38505c;border-radius:14px;margin:12px 0;overflow-wrap:anywhere}button,input,select,.go{font:inherit;min-height:46px;padding:10px;border-radius:8px;border:none}button,.go{background:#314955;color:white;cursor:pointer;text-decoration:none;font-weight:600;font-size:14px}nav button{flex:1;padding:7px}.active,.go,form button{background:#ffbb61;color:#14232b}input,select{width:100%;margin:4px 0 12px}canvas{width:100%;display:block;border-radius:14px;margin:14px 0;image-rendering:pixelated}progress{width:100%;accent-color:#83dfc5}footer{color:#abc0ca;font-size:14px;margin-top:24px}a{display:inline-block;padding:10px 0}
+</style>
+<header><a href="/#your-zone">← YOUR.ZONE</a><small>YOUR.LAB / R&D TRAILER</small></header>
+<h1>Garage to the Bank</h1>
+<div>Multi-zone split system · Variable-speed air handlers</div>
+<canvas width=360 height=122 aria-label="Pixel art trailer workshop with test bench, air handler and parts shelves"></canvas>
+<div id=score></div><nav></nav><main></main>
+<footer>Records stay in this browser. Clearing site data removes them. XP tracks your entries only. Compatibility and safety require professional review. Purchases happen on supplier sites.<br><a href="/yci/company/">YOUR.COMPANY ↗</a></footer>
+<script>
+const c=document.querySelector('canvas').getContext('2d')
+function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+rect(0,0,360,122,'#38505e')
+for(let i=0;i<360;i+=15)rect(i,0,2,96,'#304654')
+rect(0,96,360,26,'#263944')
+for(let i=0;i<360;i+=24)rect(i,96,1,26,'#182934')
+for(let x of [38,237]){rect(x,6,78,5,'#fff0bc');rect(x,11,78,2,'#cf985b')}
+for(let x of [14,119,257,340])rect(x,32,5,74,'#172630')
+for(let y of [50,74,98]){for(let i=0;i<3;i++){let x=264+i*26;rect(x,y-16,22,16,i===1?'#60aaac':'#ce8e51');rect(x+7,y-12,8,3,'#ffe1ad')}rect(255,y,92,4,'#162832')}
+rect(10,70,120,6,'#efa758');rect(23,34,57,35,'#142832');rect(27,38,49,26,'#226068')
+for(let x=0;x<45;x++)rect(29+x,50+Math.round(7*Math.sin(x/4)),1,2,'#94ffe0')
+rect(92,54,23,16,'#ed8641');rect(96,57,14,6,'#303b41')
+rect(144,26,96,80,'#98adb0');rect(144,26,91,75,'#e3dfc9');rect(208,31,22,65,'#435862')
+for(let i=0;i<12;i++)rect(209,34+i*5,20,2,'#162832')
+for(let r of [28,23,7]){c.fillStyle=r===23?'#405967':'#1b303b';c.beginPath();c.arc(176,64,r,0,7);c.fill()}
+for(let i=0;i<5;i++){c.save();c.translate(176,64);c.rotate(i*1.257);rect(6,-3,14,8,'#9ec2bd');c.restore()}
+const cats=['Variable-speed blower','Coil','Controller','Sensors','Cabinet','Other'],tabs=['Lab','Toolbox','Cart','Stock'],main=document.querySelector('main'),key='yci.trailer.v1'
+let parts=JSON.parse(localStorage.getItem(key)||'[]'),tab=0
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'})
+function show(t=0){
+tab=t
+let count=new Set(parts.map(p=>p.cat)).size
+score.innerHTML='<div class=line><b>Level '+(1+Math.floor(count/3))+' · Sourcing</b><small>'+count*50+' XP</small></div><progress max=6 value='+count+'></progress>'
+document.querySelector('nav').innerHTML=tabs.map((v,i)=>'<button class="'+(i===t?'active':'')+'" onclick="show('+i+')">'+v+'</button>').join('')
+if(!t){main.innerHTML='<article><small>FIRST QUEST · 50 XP PER CATEGORY</small><h2>Find a candidate part</h2>Choose a component, search the web, then bring the supplier listing back here. These categories are a starting list.</article><form id="entry"><label>Component<select name=cat onchange="searchLink()">'+cats.map(v=>'<option>'+v+'</option>').join('')+'</select></label><a id=find target=_blank rel=noreferrer>Search supplier listings ↗</a><p><label>Manufacturer and model<input required pattern=".*\\S.*" name=model></label><label>Supplier URL<input type=url required pattern="https://.+" name=url placeholder="https://"></label><label>Quantity<input required name=q type=number min=1 value=1></label><label>Unit price in USD<input required name=price type=number min=0 step=.01></label><label>Specs or review notes<input name=notes></label><button>Save to toolbox</button></form>'
+searchLink();entry.onsubmit=e=>{e.preventDefault();let p=Object.fromEntries(new FormData(entry));if(!URL.canParse(p.url)||new URL(p.url).protocol!=='https:')return alert('Enter a valid HTTPS listing');parts.push({...p,state:1});save(1)};return}
+let list=parts.filter(p=>p.state===t)
+main.innerHTML='<h2>'+tabs[t]+' · '+usd(list.reduce((s,p)=>s+p.price*p.q,0))+'</h2>Estimated parts cost before tax and shipping.'+(list.length?'':'<p>No parts here yet.</p><button onclick="show(0)">Research parts</button>')
+parts.forEach((p,i)=>{if(p.state!==t)return;main.innerHTML+='<article><small>'+esc(p.cat)+'</small><h2>'+esc(p.model)+'</h2>'+p.q+' × '+usd(+p.price)+' = '+usd(p.q*p.price)+'<br>'+esc(p.notes)+'<br><a target=_blank rel=noreferrer href="'+esc(p.url)+'">Open supplier ↗</a><div class=line><button onclick="move('+i+','+(t-1)+')">'+(t===1?'Remove':'Back to '+tabs[t-1])+'</button>'+(t<3?'<button class=active onclick="move('+i+','+(t+1)+')">'+(t===1?'Add to cart':'Mark received')+'</button>':'Received')+'</div></article>'})
+}
+function searchLink(){document.getElementById('find').href='https://www.google.com/search?q='+encodeURIComponent('HVAC air handler '+entry.elements.cat.value+' supplier specifications price')}
+function save(t){localStorage.setItem(key,JSON.stringify(parts));show(t)}
+function move(i,t){if(!t){if(!confirm('Remove this part?'))return;parts.splice(i,1)}else{if(t===3&&!confirm('Did you receive the full quantity?'))return;parts[i].state=t}save(t||1)}
+show()
+</script></html>
