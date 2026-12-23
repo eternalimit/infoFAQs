@@ -1,0 +1,40 @@
+name: Verify Crease mode in YOUR.ENGINE LAB
+on:
+  pull_request:
+    paths:
+      - 'games/your-engine-lab/**'
+      - 'scripts/crease-mode*.cjs'
+      - '.github/workflows/crease-mode.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crease-physics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify physics, radial activation, moving prime bosses, counterfire, source parity
+        run: node --test scripts/crease-mode.test.cjs
+  crease-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install independent actual browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Play Crease and independently verify mobile controls, storage and other mode isolation
+        run: node scripts/crease-mode.browser.cjs ${{ matrix.browser }}
+      - name: Retain game screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crease-mode-${{ matrix.browser }}
+          path: crease-mode-playtest/
+          if-no-files-found: ignore

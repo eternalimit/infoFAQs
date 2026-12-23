@@ -170,26 +170,26 @@ class CombatEngine extends Engine{
    b.x=pos.x;b.y=pos.y;
   }
   super.step(dt);
-  const c=this.counter;if(!c)return;
+  const c=this.counter;if(!c)return;const ox=this.crease?.x??105,oy=this.crease?.y??315;
   const boss=this.bodies.find(x=>x.id===c.bossId&&x.primeBoss&&!x.dead);
   if(!boss){this.counter=null;return;}
   c.age+=dt;
   if(c.state==='charge'){
    c.x=boss.x;c.y=boss.y;
-   if(c.age>=c.charge){c.state='flight';const dx=105-c.x,dy=315-c.y,len=Math.hypot(dx,dy),speed=c.speed;c.vx=dx/len*speed;c.vy=dy/len*speed;c.startX=c.x;c.startY=c.y;c.duration=len/speed;c.flightAge=0;this.events.push({kind:'counterLaunch',x:c.x,y:c.y});}
+   if(c.age>=c.charge){c.state='flight';const dx=ox-c.x,dy=oy-c.y,len=Math.hypot(dx,dy),speed=c.speed;c.vx=dx/len*speed;c.vy=dy/len*speed;c.startX=c.x;c.startY=c.y;c.duration=len/speed;c.flightAge=0;this.events.push({kind:'counterLaunch',x:c.x,y:c.y});}
    return;
   }
   if(c.curve){
    c.flightAge+=dt;const t=Math.min(1,c.flightAge/c.duration),bend=Math.sin(Math.PI*t)*c.curve;
-   const x=c.startX+(105-c.startX)*t,y=c.startY+(315-c.startY)*t+bend;
+   const x=c.startX+(ox-c.startX)*t,y=c.startY+(oy-c.startY)*t+bend;
    c.vx=(x-c.x)/dt;c.vy=(y-c.y)/dt;c.x=x;c.y=y;
   }else{c.x+=c.vx*dt;c.y+=c.vy*dt;}
   const interceptor=this.bodies.find(b=>b.type==='striker'&&!b.dead&&Math.hypot(b.x-c.x,b.y-c.y)<b.r+(b.special==='pulse'?30:13));
   if(interceptor){
    this.retireVolley(interceptor.volleyId);this.counter=null;this.events.push({kind:'counterBlocked',x:c.x,y:c.y});return;
   }
-  if(Math.hypot(c.x-105,c.y-315)<25){
-   this.integrity=Math.max(0,this.integrity-1);this.retireVolley(c.shotId);this.counter=null;this.events.push({kind:'counterHit',x:105,y:315,integrity:this.integrity});
+  if(Math.hypot(c.x-ox,c.y-oy)<25){
+   this.integrity=Math.max(0,this.integrity-1);this.retireVolley(c.shotId);this.counter=null;this.events.push({kind:'counterHit',x:ox,y:oy,integrity:this.integrity});
   }
  }
  retireVolley(id){
@@ -240,7 +240,7 @@ function launchShot(engine,a,p,kind,speed,mass){
  const boss=engine.bodies.some(b=>b.primeBoss),volleyId=engine.shotSerial+1;
  const v=(320+p*1120)*speed*(kind==='pierce'?1.12:kind==='pulse'?.92:1);
  for(const angle of kind==='split'?[a-.055,a+.055]:[a]){
-  const b=engine.launch(105,315,Math.cos(angle)*v,Math.sin(angle)*v);
+  const b=engine.launch(engine.crease?.x??105,engine.crease?.y??315,Math.cos(angle)*v,Math.sin(angle)*v);
   b.m=kind==='heavy'?Math.min(6,mass*1.5):kind==='split'?mass*.75:kind==='pierce'?mass*.8:mass;b.special=kind;if(boss){b.volleyId=volleyId;b.volleyAge=0;}
  }
  engine.weapon=kind;engine.shot={ticks:0,settled:0};engine.volleyResolved=false;if(engine.startCounter)engine.startCounter(volleyId);
@@ -251,7 +251,7 @@ function launchShot(engine,a,p,kind,speed,mass){
   if(!rush||!rush.canFire(kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1||!Number.isFinite(range)||range<=0)return [];
   const src=rush.engine,e=src instanceof ArenaEngine?new ArenaEngine():new CombatEngine();
   if(src instanceof ArenaEngine){e.devices=src.devices.map(d=>({...d}));e.age=src.age;e.maxIntegrity=src.maxIntegrity;e.ammoBonus=0;}
-  e.bodies=src.bodies.map(b=>({...b,hitVolleys:b.hitVolleys?.slice()}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.pulseSerial=src.pulseSerial;e.integrity=src.integrity;e.counter=src.counter?{...src.counter}:null;
+  if(src.crease)e.crease={...src.crease};e.bodies=src.bodies.map(b=>({...b,hitVolleys:b.hitVolleys?.slice()}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.pulseSerial=src.pulseSerial;e.integrity=src.integrity;e.counter=src.counter?{...src.counter}:null;
   launchShot(e,a,p,kind,rush.speed,rush.mass);
   const paths=e.bodies.filter(b=>b.type==='striker'&&b.id>=src.nextId).map(b=>({id:b.id,x:b.x,y:b.y,d:0,points:[],done:false}));
   for(let tick=1;tick<=180&&paths.some(x=>!x.done);tick++){
@@ -267,43 +267,67 @@ function launchShot(engine,a,p,kind,speed,mass){
   }
   return paths.map(x=>x.points);
  }
+function seedAngle(seed,wave){let h=2166136261;for(const c of seed+'|'+wave){h=Math.imul(h^c.charCodeAt(0),16777619);}return (h>>>0)/4294967296*Math.PI*2;}
 class Rush{
- constructor({startLevel=1,points=0,complete=false,stats={},evolution=false,genesis=false,singleLevel=false}={}){
+ constructor({startLevel=1,points=0,complete=false,stats={},evolution=false,genesis=false,singleLevel=false,crease=false,seed='crease'}={}){
   if(!Number.isInteger(startLevel)||startLevel<1||startLevel>LEVEL_COUNT)throw Error('Invalid Rush level');
-  this.singleLevel=singleLevel;this.evolution=evolution||genesis||singleLevel;this.genesis=genesis;if(singleLevel&&!isPrime(startLevel)&&!isMastery(startLevel))throw Error('Campaign single arena must be a boss or mastery');this.engine=this.evolution?new CombatEngine():new Engine();this.wave=startLevel-1;this.tick=0;this.nextLaunch=0;this.total=0;this.points=Number.isSafeInteger(points)&&points>=0?points:0;this.best=0;this.launches=0;this.events=[];this.complete=false;this.failed=false;this.board=null;this.configure(stats);this.spawn();if(complete&&startLevel===LEVEL_COUNT){this.complete=true;this.engine.reset([]);this.events=[];this.ammo=0;}}
- configure(stats={}){this.cooldown=Math.round(bounded(stats.cooldown,5,24,COOLDOWN));this.capacity=Math.round(bounded(stats.capacity,8,18,MAX_STRIKERS));this.reserve=this.capacity-8;this.speed=bounded(stats.speed,1,1.4,1);this.mass=bounded(stats.mass,2.5,4.5,2.5);this.standard=stats.standard===true;this.unlockLevel=Math.round(bounded(stats.unlockLevel,1,LEVEL_COUNT,1));if(this.board&&!this.complete&&!this.failed){this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=Math.max(0,this.ammoMax-this.spent);}}
+  this.crease=!!crease;this.seed=String(seed);this.singleLevel=singleLevel;this.evolution=evolution||genesis||singleLevel;this.genesis=genesis;if(singleLevel&&!isPrime(startLevel)&&!isMastery(startLevel))throw Error('Campaign single arena must be a boss or mastery');this.engine=this.evolution?new CombatEngine():new Engine();this.wave=startLevel-1;this.tick=0;this.nextLaunch=0;this.total=0;this.points=Number.isSafeInteger(points)&&points>=0?points:0;this.best=0;this.launches=0;this.events=[];this.complete=false;this.failed=false;this.board=null;this.configure(stats);this.spawn();if(complete&&startLevel===LEVEL_COUNT){this.complete=true;this.engine.reset([]);this.events=[];this.ammo=0;}}
+ configure(stats={}){this.cooldown=Math.round(bounded(stats.cooldown,5,24,COOLDOWN));this.capacity=Math.round(bounded(stats.capacity,8,18,MAX_STRIKERS));this.reserve=this.capacity-8;this.speed=bounded(stats.speed,1,1.4,1);this.mass=bounded(stats.mass,2.5,4.5,2.5);this.standard=stats.standard===true;this.unlockLevel=Math.round(bounded(stats.unlockLevel,1,LEVEL_COUNT,1));if(this.board&&!this.complete&&!this.failed){this.ammoMax=this.crease?this.creaseAmmo():ammoFor(this.board,this.reserve);this.ammo=Math.max(0,this.ammoMax-this.spent);}}
  get availableShots(){if(this.singleLevel)return ['normal'];return this.evolution?Object.keys(SHOTS).filter(k=>this.board.director.unlocks.includes(k)||this.unlockLevel>=SHOTS[k].gate):['normal','heavy','split'];}
  get reloading(){return this.evolution&&this.tick<this.reloadUntil;}
- canFire(kind='normal'){const shot=Object.hasOwn(SHOTS,kind)?SHOTS[kind]:null;return !!shot&&this.availableShots.includes(kind)&&!this.complete&&!this.failed&&this.ammo>=shot.cost&&this.tick>=this.nextLaunch&&!this.reloading&&(this.board.primeBoss||!this.engine.shot||(!this.standard&&!['pierce','pulse'].includes(kind)&&!['pierce','pulse'].includes(this.engine.weapon)))&&this.engine.bodies.filter(b=>b.type==='striker'&&!b.dead).length+shot.count<=this.capacity;}
+ canFire(kind='normal'){const shot=Object.hasOwn(SHOTS,kind)?SHOTS[kind]:null;return (!this.crease||!this.incoming)&&!!shot&&this.availableShots.includes(kind)&&!this.complete&&!this.failed&&this.ammo>=shot.cost&&this.tick>=this.nextLaunch&&!this.reloading&&(this.board.primeBoss||!this.engine.shot||(!this.standard&&!['pierce','pulse'].includes(kind)&&!['pierce','pulse'].includes(this.engine.weapon)))&&this.engine.bodies.filter(b=>b.type==='striker'&&!b.dead).length+shot.count<=this.capacity;}
  get ready(){return this.canFire('normal');}
  get level(){return this.wave;}
  spawn(){if(this.wave>=LEVEL_COUNT){this.complete=true;this.ammo=0;return;}this.wave++;this.board=this.evolution?(this.singleLevel&&isMastery(this.level)?masteryBoard(this.level,false,true):evolvedBoard(this.level,this.genesis)):levelFor(this.level);if(this.board.mastery)this.engine=new ArenaEngine();else if(this.engine instanceof ArenaEngine)this.engine=new CombatEngine();this.engine.reset(this.board.objects);this.engine.weapon='normal';this.engine.pulseSerial=-1;this.total=this.engine.remaining;this.ammoMax=ammoFor(this.board,this.reserve);this.ammo=this.ammoMax;this.spent=0;this.nextLaunch=this.tick;this.reloadUntil=this.tick;this.magazineUsed=0;this.lastAngle=0;
   if(this.evolution){const {director:d,bossTarget}=this.board;const guard=this.engine.bodies.find(b=>bossTarget&&b.x===bossTarget.x&&b.y===bossTarget.y);if(guard){guard.guardian=true;if(this.board.primeBoss)Object.assign(guard,this.board.primeBoss,{primeBoss:true,m:0,r:34});}const patrols=this.engine.bodies.filter(b=>b.type==='target').sort((a,b)=>a.x-b.x).slice(0,d.patrols);for(const b of patrols){b.patrol=true;b.patrolAxis=d.horizontal&&b.id%2===0?'x':'y';b.patrolOrigin=b[b.patrolAxis];b.patrolDir=b.id%2?1:-1;}}
-  this.events.push({kind:'wave',wave:this.wave,ammo:this.ammo,boss:!!this.board.bossTarget,primeBoss:!!this.board.primeBoss});}
+  if(this.crease)this.prepareCrease();this.events.push({kind:'wave',wave:this.wave,ammo:this.ammo,boss:!!this.board.bossTarget,primeBoss:!!this.board.primeBoss});}
  fire(a,p,kind='normal'){if(!this.canFire(kind)||!Number.isFinite(a)||!Number.isFinite(p)||p<.1||p>1)return false;
   launchShot(this.engine,a,p,kind,this.speed,this.mass);
   this.lastAngle=a;this.spent+=SHOTS[kind].cost;this.ammo-=SHOTS[kind].cost;this.nextLaunch=this.tick+(this.board.primeBoss?0:this.cooldown);this.launches++;
   // No forced magazine reload anywhere in Rushshot; ammo still limits every level.
   return true;}
- patrol(){if(!this.evolution||this.standard||this.engine.shot)return;for(const b of this.engine.bodies){if(!b.patrol||b.dead)continue;const axis=b.patrolAxis||'y',d=b.patrolDir*this.board.director.patrolSpeed*DT,x=b.x+(axis==='x'?d:0),y=b.y+(axis==='y'?d:0);if(Math.abs((axis==='x'?x:y)-b.patrolOrigin)>this.board.director.patrolRange||x<240||x>931-b.r||y<100+b.r||y>522-b.r||this.engine.bodies.some(a=>a!==b&&!a.dead&&Math.hypot(a.x-x,a.y-y)<a.r+b.r+2)){b.patrolDir*=-1;continue;}b.x=x;b.y=y;}}
- step(){if(this.complete||this.failed)return;this.tick++;if(this.goal==='survive'&&this.tick%360===1&&!this.engine.counter)this.engine.startCounter(-this.tick);if(this.engine.shot){this.engine.advanceShot();if(!this.engine.shot)for(const b of this.engine.bodies)if(b.patrol){b.patrolOrigin=b[b.patrolAxis||'y'];if(this.board.director.evasion&&b.patrolAxis==='y'&&Math.cos(this.lastAngle)>.2){const line=315+Math.tan(this.lastAngle)*(b.x-105);if(Math.abs(b.y-line)<60)b.patrolDir=b.y>=line?1:-1;}}}else{this.patrol();this.engine.step(DT);}
-  for(const e of this.engine.drain()){this.events.push(e);if(e.kind==='break'&&isTarget(e.type)){this.points+=100*Math.min(12,e.chain);this.best=Math.max(this.best,e.chain);}}
+ creaseAmmo(){const bodies=this.incoming?.bodies||this.engine.bodies;return this.wave===1?ammoFor(this.board,this.reserve):Math.max(ammoFor(this.board,this.reserve),bodies.filter(b=>b.type!=='wall'&&b.type!=='striker').reduce((n,b)=>n+b.hp,0)*3+4+this.reserve);}
+ prepareCrease(){
+  const e=this.engine,ox=480,oy=315,bodies=e.bodies,devices=e.devices||[],all=[...bodies,...devices],maxR=Math.max(20,...all.map(b=>b.r)),radius=Math.max(148,Math.ceil(all.length*(maxR*2+8)/(2*Math.PI)+maxR+12)),rotation=this.wave===1?0:seedAngle(this.seed,this.wave);
+  e.crease={x:ox,y:oy,radius};this.creaseScale=Math.min(1,148/radius);
+  for(const [i,b] of all.entries()){
+   const a=rotation+i*2*Math.PI/all.length,r=radius-b.r-1;
+   b.x=ox+Math.cos(a)*r;b.y=oy+Math.sin(a)*r;b.creaseAngle=a;b.creaseDirection=i%2?-1:1;
+   if(b.primeBoss){const orbit=Math.max(30,radius-b.r-30);b.bossX=ox;b.bossY=oy;b.bossRX=orbit;b.bossRY=orbit;b.bossPhase=a;b.bossPattern=0;}
+   if(b.buildMotion){b.buildMotion={...b.buildMotion,x:b.x,y:b.y,range:Math.min(16,b.buildMotion.range)};}
+   if(b.type==='target')b.patrol=true;
+  }
+  this.total=e.remaining;this.incoming={radius:radius+(this.wave===1?60:36/this.creaseScale),bodies,devices};e.bodies=[];if(e.devices)e.devices=[];
+  this.future=Array.from({length:Math.min(2,LEVEL_COUNT-this.wave)},(_,i)=>{const n=this.wave+i+1,b=evolvedBoard(n,this.genesis);return {wave:n,rotation:seedAngle(this.seed,n),objects:b.objects.map(o=>({type:({moving:'target',guardian:'armored',boss:'armored',movingWall:'wall',gate:'wall'}[o.type]||o.type),r:o.type==='boss'?34:Y.TYPES[({moving:'target',guardian:'armored',boss:'armored',movingWall:'wall',gate:'wall'}[o.type]||o.type)]?.r||18}))};});
+  this.ammoMax=this.creaseAmmo();this.ammo=this.ammoMax;
+ }
+ creasePatrol(){
+  const e=this.engine,c=e.crease;for(const b of e.bodies){
+   if(!b.patrol||b.primeBoss||b.dead||b.buildMotion||Math.hypot(b.vx,b.vy)>12)continue;
+   const dx=b.x-c.x,dy=b.y-c.y,r=Math.hypot(dx,dy);if(r<40)continue;
+   const a=Math.atan2(dy,dx)+(b.creaseDirection||1)*(.16+Math.min(.34,this.wave/2000))*DT,x=c.x+Math.cos(a)*r,y=c.y+Math.sin(a)*r;
+   if(e.bodies.some(o=>o!==b&&!o.dead&&Math.hypot(o.x-x,o.y-y)<o.r+b.r+1)){b.creaseDirection=-(b.creaseDirection||1);continue;}b.x=x;b.y=y;
+  }
+ }
+ patrol(){if(this.crease)return;if(!this.evolution||this.standard||this.engine.shot)return;for(const b of this.engine.bodies){if(!b.patrol||b.dead)continue;const axis=b.patrolAxis||'y',d=b.patrolDir*this.board.director.patrolSpeed*DT,x=b.x+(axis==='x'?d:0),y=b.y+(axis==='y'?d:0);if(Math.abs((axis==='x'?x:y)-b.patrolOrigin)>this.board.director.patrolRange||x<240||x>931-b.r||y<100+b.r||y>522-b.r||this.engine.bodies.some(a=>a!==b&&!a.dead&&Math.hypot(a.x-x,a.y-y)<a.r+b.r+2)){b.patrolDir*=-1;continue;}b.x=x;b.y=y;}}
+ step(){if(this.complete||this.failed)return;this.tick++;if(this.crease){if(this.incoming){const c=this.engine.crease;this.incoming.radius=Math.max(c.radius,this.incoming.radius-(c.radius*.48+42)*DT);if(this.incoming.radius<=c.radius){this.engine.bodies=this.incoming.bodies;if(this.engine.devices)this.engine.devices=this.incoming.devices;this.incoming=null;this.events.push({kind:'activate',wave:this.wave});}return;}this.creasePatrol();}if(this.goal==='survive'&&this.tick%360===1&&!this.engine.counter)this.engine.startCounter(-this.tick);if(this.engine.shot){this.engine.advanceShot();if(!this.engine.shot)for(const b of this.engine.bodies)if(b.patrol){b.patrolOrigin=b[b.patrolAxis||'y'];if(this.board.director.evasion&&b.patrolAxis==='y'&&Math.cos(this.lastAngle)>.2){const line=315+Math.tan(this.lastAngle)*(b.x-105);if(Math.abs(b.y-line)<60)b.patrolDir=b.y>=line?1:-1;}}}else{this.patrol();this.engine.step(DT);}
+  for(const e of this.engine.drain()){if(this.crease&&e.kind==='break')Object.assign(e,{wave:this.wave,sourceEntity:this.wave+':'+e.id});this.events.push(e);if(e.kind==='break'&&isTarget(e.type)){this.points+=100*Math.min(12,e.chain);this.best=Math.max(this.best,e.chain);}}
   if(this.engine.remaining===0){const medals=this.spent<=this.board.par?3:this.spent<=this.board.shots?2:1;this.events.push({kind:'clear',level:this.wave,points:this.points,targets:this.total,spent:this.spent,medals,genesis:this.genesis,boss:!!this.board.bossTarget,primeBoss:!!this.board.primeBoss,integrity:this.board.primeBoss?this.engine.integrity:undefined});if(this.singleLevel)this.complete=true;else this.spawn();}
   else if((this.board.primeBoss&&this.engine.integrity===0)||(this.ammo===0&&!this.engine.shot&&!this.engine.counter)){this.failed=true;this.events.push({kind:'failed',level:this.wave,remaining:this.engine.remaining,spent:this.spent,reason:this.engine.integrity===0?'launcher':'ammo'});}}
  drain(){return this.events.splice(0)}
 }
 function findHint(rush){
  if(!rush||rush.complete||rush.failed||rush.engine.shot||!rush.canFire('normal'))return null;
- const src=rush.engine, candidates=[],seen=new Set();
+ const src=rush.engine, candidates=[],seen=new Set(),ox=src.crease?.x??105,oy=src.crease?.y??315;
  const boss=src.bodies.find(b=>b.primeBoss);if(boss&&[45,60,75,90,105].every(t=>bossShielded(boss,t)))return null;
  const add=a=>{a=Math.atan2(Math.round(Math.sin(a)*58),Math.round(Math.cos(a)*58));const k=a.toFixed(5);if(!seen.has(k)){seen.add(k);candidates.push(a);}};
- for(const b of [...src.bodies.filter(b=>isTarget(b.type)||b.type==='barrel'),...(src.devices||[]).filter(d=>!d.used&&['portal','switch'].includes(d.type))]){
-  if(b.primeBoss){for(const ticks of [55,65,75,85,95,105,45,115,0]){const pos=bossPosition(b,ticks);const a=Math.atan2(pos.y-315,pos.x-105);for(const d of [0,-.025,.025,-.05,.05])add(a+d);}}
-  for(const y of [b.y,230-b.y,1014-b.y]){const a=Math.atan2(y-315,b.x-105);for(const d of [0,-.035,.035,-.07,.07])add(a+d);}
+ for(const b of [...src.bodies.filter(b=>isTarget(b.type)||b.type==='barrel'||(src.crease&&b.type==='crate')),...(src.devices||[]).filter(d=>!d.used&&['portal','switch'].includes(d.type))]){
+  if(b.primeBoss){for(const ticks of [55,65,75,85,95,105,45,115,0]){const pos=bossPosition(b,ticks);const a=Math.atan2(pos.y-oy,pos.x-ox);for(const d of [0,-.025,.025,-.05,.05])add(a+d);}}
+  for(const y of src.crease?[b.y]:[b.y,230-b.y,1014-b.y]){const a=Math.atan2(y-oy,b.x-ox);for(const d of [0,-.035,.035,-.07,.07])add(a+d);}
  }
  let best=null;
  for(const a of candidates){
-  const e=src instanceof ArenaEngine?new ArenaEngine():new CombatEngine();if(src instanceof ArenaEngine){e.devices=src.devices.map(d=>({...d}));e.age=src.age;e.maxIntegrity=src.maxIntegrity;e.ammoBonus=0;e.counterSelection=src.counterSelection;}e.bodies=src.bodies.map(b=>({...b,hitVolleys:b.hitVolleys?.slice()}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.integrity=src.integrity;e.counter=src.counter?{...src.counter}:null;
+  const e=src instanceof ArenaEngine?new ArenaEngine():new CombatEngine();if(src instanceof ArenaEngine){e.devices=src.devices.map(d=>({...d}));e.age=src.age;e.maxIntegrity=src.maxIntegrity;e.ammoBonus=0;e.counterSelection=src.counterSelection;}if(src.crease)e.crease={...src.crease};e.bodies=src.bodies.map(b=>({...b,hitVolleys:b.hitVolleys?.slice()}));e.nextId=src.nextId;e.shotSerial=src.shotSerial;e.integrity=src.integrity;e.counter=src.counter?{...src.counter}:null;
   launchShot(e,a,1,'normal',rush.speed,rush.mass);
   const path=[];let armor=0,remaining=src.remaining;while(e.shot){e.advanceShot();const striker=e.bodies.find(b=>b.type==='striker');if(striker&&e.shot?.ticks%8===0)path.push({x:striker.x,y:striker.y});const events=e.drain();armor+=events.filter(x=>x.kind==='armor').length;if(e.remaining<remaining||armor||events.some(x=>x.kind==='bossShield'))break;}
   const score=(remaining-e.remaining)*10+armor;
@@ -369,5 +393,6 @@ class ArenaSession{
 
 return {isMastery,masteryBoard,certifyBoard,ArenaEngine,ArenaSession,BUILD_TYPES,buildRadius,buildTarget,Rush,DT,MAX_STRIKERS,COOLDOWN,SHOTS,ammoFor,isPrime,bossDifficulty,bossShielded,director,evolvedBoard,findHint,earlyCover,earlyRicochet,previewShot};
 });
+
 
 
