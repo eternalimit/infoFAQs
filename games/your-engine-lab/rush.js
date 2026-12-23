@@ -107,6 +107,12 @@ function bossDifficulty(n,genesis=false){
 function bossMotion(b){const enraged=b.hp<=b.bossMax/2;return b.bossSpeed*(enraged?(b.bossTactic?.name==='Rampage'?1.60:1.30):1)*(enraged&&b.bossReverse?-1:1);}
 function bossPosition(b,t=0){
  const phase=b.bossPhase+t*bossMotion(b)*DT;
+ if(b.creaseBossEntry!==undefined){
+  // The original boss pattern is expressed in local radial/tangential axes.
+  // Phase zero is exactly the arrival point; no teleport or center orbit.
+  const radial=b.creaseBossRadius-b.bossRX*(1-Math.cos(phase)),tangent=b.bossRY*Math.sin(phase*(b.bossPattern===2?2:1)),a=b.creaseBossEntry;
+  return {x:b.bossX+radial*Math.cos(a)-tangent*Math.sin(a),y:b.bossY+radial*Math.sin(a)+tangent*Math.cos(a)};
+ }
  return {x:b.bossX+Math.cos(phase)*b.bossRX,y:(b.bossY??315)+Math.sin(phase*(b.bossPattern===2?2:1))*b.bossRY};
 }
 function bossShielded(b,t=0){
@@ -293,7 +299,7 @@ class Rush{
   for(const [i,b] of all.entries()){
    const a=rotation+i*2*Math.PI/all.length,r=radius-b.r-1;
    b.x=ox+Math.cos(a)*r;b.y=oy+Math.sin(a)*r;b.creaseAngle=a;b.creaseDirection=i%2?-1:1;
-   if(b.primeBoss){const orbit=Math.max(30,radius-b.r-30);b.bossX=ox;b.bossY=oy;b.bossRX=orbit;b.bossRY=orbit;b.bossPhase=a;b.bossPattern=0;}
+   if(b.primeBoss){const minRadius=b.r+26,rx=Math.min(b.bossRX,(r-minRadius)/2),ry=Math.min(b.bossRY,Math.sqrt(r*rx)*.90/(b.bossPattern===2?2:1));b.creaseBossEntry=a;b.creaseBossRadius=r;b.bossX=ox;b.bossY=oy;b.bossRX=rx;b.bossRY=ry;b.bossPhase=0;}
    if(b.buildMotion){b.buildMotion={...b.buildMotion,x:b.x,y:b.y,range:Math.min(16,b.buildMotion.range)};}
    if(b.type==='target')b.patrol=true;
   }
