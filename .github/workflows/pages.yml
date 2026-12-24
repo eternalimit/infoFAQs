@@ -111,6 +111,10 @@ jobs:
             test ! -L "games/rushshot-multi/$file"
             cp "games/rushshot-multi/$file" "_site/games/rushshot-multi/$file"
           done
+          mkdir -p _site/games/operations-lab
+          test -f games/operations-lab/index.html
+          test ! -L games/operations-lab/index.html
+          cp games/operations-lab/index.html _site/games/operations-lab/index.html
           mkdir -p _site/yci/console
           test -f yci/console/index.html
           test ! -L yci/console/index.html
@@ -130,7 +134,7 @@ jobs:
           cp yci/company/index.html _site/yci/company/index.html
           cmp robots.txt robot.txt
           touch _site/.nojekyll
-          test "$(find _site -type f | wc -l)" -eq 61
+          test "$(find _site -type f | wc -l)" -eq 62
           test ! -e _site/marketplace
           test ! -e _site/ARCHIVE
           test ! -e _site/the-cube
